@@ -1,0 +1,277 @@
+package dz.chetaibi.guide
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Route
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import dz.chetaibi.guide.ui.MainViewModel
+import dz.chetaibi.guide.ui.i18n.stringsFor
+import dz.chetaibi.guide.ui.screens.EmergencyScreen
+import dz.chetaibi.guide.ui.screens.ExploreScreen
+import dz.chetaibi.guide.ui.screens.FavoritesScreen
+import dz.chetaibi.guide.ui.screens.HomeScreen
+import dz.chetaibi.guide.ui.screens.MapScreen
+import dz.chetaibi.guide.ui.screens.MoreHubScreen
+import dz.chetaibi.guide.ui.screens.OnboardingScreen
+import dz.chetaibi.guide.ui.screens.PlaceDetailScreen
+import dz.chetaibi.guide.ui.screens.ReportScreen
+import dz.chetaibi.guide.ui.screens.RoutesAndHistoryScreen
+import dz.chetaibi.guide.ui.screens.SettingsScreen
+import dz.chetaibi.guide.ui.theme.ChetaibiTheme
+
+class MainActivity : ComponentActivity() {
+    private val viewModel: MainViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            ChetaibiRoot(viewModel)
+        }
+    }
+}
+
+@Composable
+private fun ChetaibiRoot(vm: MainViewModel) {
+    val language by vm.language.collectAsState()
+    val darkMode by vm.darkMode.collectAsState()
+    val onboardingDone by vm.onboardingDone.collectAsState()
+    val categories by vm.categories.collectAsState()
+    val places by vm.places.collectAsState()
+    val itineraries by vm.itineraries.collectAsState()
+    val events by vm.events.collectAsState()
+    val emergencyContacts by vm.emergencyContacts.collectAsState()
+    val historyEntries by vm.historyEntries.collectAsState()
+    val favoriteIds by vm.favoriteIds.collectAsState()
+    val pendingCount by vm.pendingCount.collectAsState()
+    val lastSyncVersion by vm.lastSyncVersion.collectAsState()
+    val serverUrl by vm.serverUrl.collectAsState()
+    val isSyncing by vm.isSyncing.collectAsState()
+    val syncStatus by vm.syncStatus.collectAsState()
+    val liveReviews by vm.liveReviews.collectAsState()
+
+    val s = stringsFor(language)
+    val layoutDir = if (language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr
+
+    var selectedCategoryForExplore by remember { mutableStateOf<String?>(null) }
+
+    CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
+        ChetaibiTheme(darkTheme = darkMode, isArabic = s.isArabic) {
+            if (!onboardingDone) {
+                OnboardingScreen(
+                    language = language,
+                    s = s,
+                    onLanguageChange = vm::setLanguage,
+                    onDone = vm::completeOnboarding,
+                )
+            } else {
+                val navController = rememberNavController()
+                val backStack by navController.currentBackStackEntryAsState()
+                val currentRoute = backStack?.destination?.route
+
+                val topRoutes = setOf("home", "explore", "map", "routes", "more")
+
+                Scaffold(
+                    bottomBar = {
+                        if (currentRoute in topRoutes) {
+                            NavigationBar {
+                                NavigationBarItem(
+                                    selected = currentRoute == "home",
+                                    onClick = { navController.navigate("home") { popUpTo("home") { inclusive = false }; launchSingleTop = true } },
+                                    icon = { Icon(Icons.Default.Home, contentDescription = s.navHome) },
+                                    label = { Text(s.navHome) },
+                                )
+                                NavigationBarItem(
+                                    selected = currentRoute == "explore",
+                                    onClick = { navController.navigate("explore") { popUpTo("home") { inclusive = false }; launchSingleTop = true } },
+                                    icon = { Icon(Icons.Default.Explore, contentDescription = s.navExplore) },
+                                    label = { Text(s.navExplore) },
+                                )
+                                NavigationBarItem(
+                                    selected = currentRoute == "map",
+                                    onClick = { navController.navigate("map") { popUpTo("home") { inclusive = false }; launchSingleTop = true } },
+                                    icon = { Icon(Icons.Default.Map, contentDescription = s.navMap) },
+                                    label = { Text(s.navMap) },
+                                )
+                                NavigationBarItem(
+                                    selected = currentRoute == "routes",
+                                    onClick = { navController.navigate("routes") { popUpTo("home") { inclusive = false }; launchSingleTop = true } },
+                                    icon = { Icon(Icons.Default.Route, contentDescription = s.navRoutes) },
+                                    label = { Text(s.navRoutes) },
+                                )
+                                NavigationBarItem(
+                                    selected = currentRoute == "more",
+                                    onClick = { navController.navigate("more") { popUpTo("home") { inclusive = false }; launchSingleTop = true } },
+                                    icon = { Icon(Icons.Default.MoreHoriz, contentDescription = s.navMore) },
+                                    label = { Text(s.navMore) },
+                                )
+                            }
+                        }
+                    },
+                ) { padding ->
+                    NavHost(
+                        navController = navController,
+                        startDestination = "home",
+                        modifier = Modifier.padding(padding),
+                    ) {
+                        composable("home") {
+                            HomeScreen(
+                                categories = categories,
+                                places = places,
+                                events = events,
+                                favoriteIds = favoriteIds,
+                                serverApiBase = serverUrl,
+                                isSyncing = isSyncing,
+                                pendingCount = pendingCount,
+                                lastSyncVersion = lastSyncVersion,
+                                s = s,
+                                onSelectCategory = { catId ->
+                                    selectedCategoryForExplore = catId
+                                    navController.navigate("explore")
+                                },
+                                onOpenExploreSearch = {
+                                    selectedCategoryForExplore = "all"
+                                    navController.navigate("explore")
+                                },
+                                onOpenPlace = { id -> navController.navigate("place/$id") },
+                                onToggleFavorite = vm::toggleFavorite,
+                                onOpenMap = { navController.navigate("map") },
+                                onOpenEmergency = { navController.navigate("emergency") },
+                                onTriggerSync = vm::triggerSync,
+                            )
+                        }
+                        composable("explore") {
+                            ExploreScreen(
+                                categories = categories,
+                                places = places,
+                                favoriteIds = favoriteIds,
+                                initialCategoryId = selectedCategoryForExplore,
+                                serverApiBase = serverUrl,
+                                s = s,
+                                onOpenPlace = { id -> navController.navigate("place/$id") },
+                                onToggleFavorite = vm::toggleFavorite,
+                            )
+                        }
+                        composable("map") {
+                            MapScreen(
+                                places = places,
+                                serverApiBase = serverUrl,
+                                s = s,
+                                onOpenPlace = { id -> navController.navigate("place/$id") },
+                            )
+                        }
+                        composable("routes") {
+                            RoutesAndHistoryScreen(
+                                itineraries = itineraries,
+                                historyEntries = historyEntries,
+                                places = places,
+                                s = s,
+                                onOpenPlace = { id -> navController.navigate("place/$id") },
+                            )
+                        }
+                        composable("more") {
+                            MoreHubScreen(
+                                favoriteCount = favoriteIds.size,
+                                pendingCount = pendingCount,
+                                s = s,
+                                onOpenFavorites = { navController.navigate("favorites") },
+                                onOpenEmergency = { navController.navigate("emergency") },
+                                onOpenReport = { navController.navigate("report") },
+                                onOpenSettings = { navController.navigate("settings") },
+                            )
+                        }
+                        composable(
+                            route = "place/{id}",
+                            arguments = listOf(navArgument("id") { type = NavType.StringType }),
+                        ) { entry ->
+                            val placeId = entry.arguments?.getString("id") ?: return@composable
+                            val place = places.find { it.id == placeId } ?: return@composable
+                            PlaceDetailScreen(
+                                place = place,
+                                isFavorite = favoriteIds.contains(place.id),
+                                serverApiBase = serverUrl,
+                                reviews = liveReviews,
+                                s = s,
+                                onBack = { navController.popBackStack() },
+                                onToggleFavorite = { vm.toggleFavorite(place.id) },
+                                onLoadReviews = vm::loadPlaceReviews,
+                                onSubmitReview = vm::submitReview,
+                            )
+                        }
+                        composable("favorites") {
+                            FavoritesScreen(
+                                places = places,
+                                favoriteIds = favoriteIds,
+                                serverApiBase = serverUrl,
+                                s = s,
+                                onBack = { navController.popBackStack() },
+                                onOpenPlace = { id -> navController.navigate("place/$id") },
+                                onToggleFavorite = vm::toggleFavorite,
+                            )
+                        }
+                        composable("emergency") {
+                            EmergencyScreen(
+                                contacts = emergencyContacts,
+                                s = s,
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
+                        composable("report") {
+                            ReportScreen(
+                                s = s,
+                                onBack = { navController.popBackStack() },
+                                onSubmitReport = { type, title, details, contact, cb ->
+                                    vm.submitReport(type, null, title, details, contact, cb)
+                                },
+                            )
+                        }
+                        composable("settings") {
+                            SettingsScreen(
+                                language = language,
+                                darkMode = darkMode,
+                                serverUrl = serverUrl,
+                                lastSyncVersion = lastSyncVersion,
+                                pendingCount = pendingCount,
+                                isSyncing = isSyncing,
+                                syncStatus = syncStatus,
+                                s = s,
+                                onBack = { navController.popBackStack() },
+                                onLanguageChange = vm::setLanguage,
+                                onDarkModeChange = vm::setDarkMode,
+                                onSaveServerUrl = vm::updateServerUrl,
+                                onSyncNow = vm::triggerSync,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

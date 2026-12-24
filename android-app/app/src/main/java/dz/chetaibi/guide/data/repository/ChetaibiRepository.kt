@@ -1,0 +1,288 @@
+package dz.chetaibi.guide.data.repository
+
+import androidx.room.withTransaction
+import com.google.gson.Gson
+import dz.chetaibi.guide.data.local.AppDatabase
+import dz.chetaibi.guide.data.local.CategoryEntity
+import dz.chetaibi.guide.data.local.ChetaibiSeedData
+import dz.chetaibi.guide.data.local.EmergencyContactEntity
+import dz.chetaibi.guide.data.local.EventEntity
+import dz.chetaibi.guide.data.local.FavoriteEntity
+import dz.chetaibi.guide.data.local.HistoryEntryEntity
+import dz.chetaibi.guide.data.local.ItineraryEntity
+import dz.chetaibi.guide.data.local.PendingSubmissionEntity
+import dz.chetaibi.guide.data.local.PlaceEntity
+import dz.chetaibi.guide.data.preferences.AppPreferences
+import dz.chetaibi.guide.data.remote.ChetaibiApi
+import dz.chetaibi.guide.data.remote.PublicReviewDto
+import dz.chetaibi.guide.data.remote.ReportSubmitDto
+import dz.chetaibi.guide.data.remote.ReviewSubmitDto
+import kotlinx.coroutines.flow.Flow
+import okhttp3.OkHttpClient
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+
+sealed class SyncResult {
+    data class Success(val updatedPlaces: Int, val latestVersion: Int, val pushedCount: Int) : SyncResult()
+    data class OfflineError(val message: String) : SyncResult()
+}
+
+class ChetaibiRepository(
+    private val db: AppDatabase,
+    private val prefs: AppPreferences,
+) {
+    private val dao = db.guideDao()
+    private val gson = Gson()
+
+    val categories: Flow<List<CategoryEntity>> = dao.observeCategories()
+    val places: Flow<List<PlaceEntity>> = dao.observeAllPlaces()
+    val itineraries: Flow<List<ItineraryEntity>> = dao.observeItineraries()
+    val events: Flow<List<EventEntity>> = dao.observeEvents()
+    val emergencyContacts: Flow<List<EmergencyContactEntity>> = dao.observeEmergencyContacts()
+    val historyEntries: Flow<List<HistoryEntryEntity>> = dao.observeHistory()
+    val favoriteIds: Flow<List<String>> = dao.observeFavoriteIds()
+    val pendingCount: Flow<Int> = dao.observePendingCount()
+
+    fun observePlace(id: String): Flow<PlaceEntity?> = dao.observePlaceById(id)
+
+    suspend fun ensureSeeded() {
+        if (dao.countPlaces() == 0) {
+            db.withTransaction {
+                dao.upsertCategories(ChetaibiSeedData.categories)
+                dao.upsertPlaces(ChetaibiSeedData.places)
+                dao.upsertItineraries(ChetaibiSeedData.itineraries)
+                dao.upsertEvents(ChetaibiSeedData.events)
+                dao.upsertEmergencyContacts(ChetaibiSeedData.emergencyContacts)
+                dao.upsertHistory(ChetaibiSeedData.historyEntries)
+            }
+        }
+    }
+
+    suspend fun toggleFavorite(placeId: String, currentlyFavorite: Boolean) {
+        if (currentlyFavorite) dao.removeFavorite(placeId)
+        else dao.insertFavorite(FavoriteEntity(placeId, System.currentTimeMillis()))
+    }
+
+    private fun buildApi(baseUrl: String): ChetaibiApi {
+        val client = OkHttpClient.Builder()
+            .connectTimeout(6, TimeUnit.SECONDS)
+            .readTimeout(10, TimeUnit.SECONDS)
+            .build()
+        return Retrofit.Builder()
+            .baseUrl(baseUrl)
+            .client(client)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(ChetaibiApi::class.java)
+    }
+
+    suspend fun fetchLiveReviews(placeId: String): List<PublicReviewDto> {
+        return try {
+            val api = buildApi(prefs.getServerUrl())
+            api.getPlaceDetail(placeId).reviews
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    suspend fun queueOrSendReview(
+        placeId: String,
+        authorName: String,
+        rating: Int,
+        comment: String,
+    ): Boolean {
+        val dto = ReviewSubmitDto(
+            placeId = placeId,
+            authorName = authorName.trim(),
+            rating = rating.coerceIn(1, 5),
+            comment = comment.trim(),
+            clientUuid = UUID.randomUUID().toString(),
+        )
+        return try {
+            buildApi(prefs.getServerUrl()).submitReview(dto)
+            true // Sent immediately
+        } catch (_: Exception) {
+            dao.enqueueSubmission(
+                PendingSubmissionEntity(
+                    clientUuid = dto.clientUuid,
+                    kind = "review",
+                    payloadJson = gson.toJson(dto),
+                    createdAt = System.currentTimeMillis(),
+                )
+            )
+            false // Queued for offline retry
+        }
+    }
+
+    suspend fun queueOrSendReport(
+        reportType: String,
+        placeId: String?,
+        title: String,
+        details: String,
+        contact: String,
+        lat: Double? = null,
+        lng: Double? = null,
+    ): Boolean {
+        val dto = ReportSubmitDto(
+            reportType = reportType,
+            placeId = placeId,
+            title = title.trim(),
+            details = details.trim(),
+            reporterContact = contact.trim(),
+            latitude = lat,
+            longitude = lng,
+            clientUuid = UUID.randomUUID().toString(),
+        )
+        return try {
+            buildApi(prefs.getServerUrl()).submitReport(dto)
+            true
+        } catch (_: Exception) {
+            dao.enqueueSubmission(
+                PendingSubmissionEntity(
+                    clientUuid = dto.clientUuid,
+                    kind = "report",
+                    payloadJson = gson.toJson(dto),
+                    createdAt = System.currentTimeMillis(),
+                )
+            )
+            false
+        }
+    }
+
+    suspend fun syncWithServer(): SyncResult {
+        return try {
+            val api = buildApi(prefs.getServerUrl())
+
+            // 1. Push queued offline submissions first (idempotent via client_uuid)
+            var pushed = 0
+            for (pending in dao.getPendingSubmissions()) {
+                try {
+                    if (pending.kind == "review") {
+                        val dto = gson.fromJson(pending.payloadJson, ReviewSubmitDto::class.java)
+                        api.submitReview(dto)
+                    } else {
+                        val dto = gson.fromJson(pending.payloadJson, ReportSubmitDto::class.java)
+                        api.submitReport(dto)
+                    }
+                    dao.deleteSubmission(pending.clientUuid)
+                    pushed++
+                } catch (e: Exception) {
+                    dao.markSubmissionAttempt(pending.clientUuid, e.message ?: "error")
+                }
+            }
+
+            // 2. Pull delta changes since last version
+            val sinceVersion = prefs.getLastSyncVersion()
+            val response = api.sync(sinceVersion)
+
+            db.withTransaction {
+                if (response.categories.isNotEmpty()) {
+                    dao.upsertCategories(
+                        response.categories.map {
+                            CategoryEntity(it.id, it.slug, it.nameAr, it.nameFr, it.iconKey, it.sortOrder)
+                        }
+                    )
+                }
+
+                val activePlaces = mutableListOf<PlaceEntity>()
+                for (p in response.places) {
+                    if (p.deletedAt != null) {
+                        dao.deletePlaceById(p.id)
+                    } else {
+                        activePlaces.add(
+                            PlaceEntity(
+                                id = p.id,
+                                categoryId = p.categoryId,
+                                slug = p.slug,
+                                nameAr = p.nameAr,
+                                nameFr = p.nameFr,
+                                summaryAr = p.summaryAr,
+                                summaryFr = p.summaryFr,
+                                descriptionAr = p.descriptionAr,
+                                descriptionFr = p.descriptionFr,
+                                tipsAr = p.tipsAr,
+                                tipsFr = p.tipsFr,
+                                latitude = p.latitude,
+                                longitude = p.longitude,
+                                coordinatesVerified = p.coordinatesVerified,
+                                accessDifficulty = p.accessDifficulty,
+                                swimmingStatus = p.swimmingStatus,
+                                verificationStatus = p.verificationStatus,
+                                sourceNote = p.sourceNote,
+                                phone = p.phone,
+                                openingHours = p.openingHours,
+                                amenitiesCsv = p.amenities.joinToString(","),
+                                imageKey = p.imageKey,
+                                imageUrl = p.imageUrl,
+                                mediaJson = gson.toJson(p.media),
+                                isFeatured = p.isFeatured,
+                                avgRating = p.avgRating,
+                                reviewCount = p.reviewCount,
+                                version = p.version,
+                                updatedAt = p.updatedAt,
+                            )
+                        )
+                    }
+                }
+                if (activePlaces.isNotEmpty()) dao.upsertPlaces(activePlaces)
+
+                val activeItn = mutableListOf<ItineraryEntity>()
+                for (it in response.itineraries) {
+                    if (it.deletedAt != null) {
+                        dao.deleteItineraryById(it.id)
+                    } else {
+                        activeItn.add(
+                            ItineraryEntity(
+                                id = it.id,
+                                titleAr = it.titleAr,
+                                titleFr = it.titleFr,
+                                summaryAr = it.summaryAr,
+                                summaryFr = it.summaryFr,
+                                distanceKm = it.distanceKm,
+                                durationMinutes = it.durationMinutes,
+                                difficulty = it.difficulty,
+                                imageKey = it.imageKey,
+                                stopsJson = gson.toJson(it.stops),
+                                version = it.version,
+                            )
+                        )
+                    }
+                }
+                if (activeItn.isNotEmpty()) dao.upsertItineraries(activeItn)
+
+                val activeEvents = mutableListOf<EventEntity>()
+                for (ev in response.events) {
+                    if (ev.deletedAt != null) dao.deleteEventById(ev.id)
+                    else activeEvents.add(
+                        EventEntity(ev.id, ev.titleAr, ev.titleFr, ev.bodyAr, ev.bodyFr, ev.eventType, ev.startsAt, ev.endsAt, ev.version)
+                    )
+                }
+                if (activeEvents.isNotEmpty()) dao.upsertEvents(activeEvents)
+
+                val activeEmg = mutableListOf<EmergencyContactEntity>()
+                for (em in response.emergencyContacts) {
+                    if (em.deletedAt != null) dao.deleteEmergencyById(em.id)
+                    else activeEmg.add(
+                        EmergencyContactEntity(em.id, em.labelAr, em.labelFr, em.number, em.category, em.descriptionAr, em.descriptionFr, em.priority, em.version)
+                    )
+                }
+                if (activeEmg.isNotEmpty()) dao.upsertEmergencyContacts(activeEmg)
+
+                if (response.historyEntries.isNotEmpty()) {
+                    dao.upsertHistory(
+                        response.historyEntries.map {
+                            HistoryEntryEntity(it.id, it.eraLabelAr, it.eraLabelFr, it.yearRange, it.titleAr, it.titleFr, it.bodyAr, it.bodyFr, it.sortOrder, it.sourceNote)
+                        }
+                    )
+                }
+            }
+
+            prefs.updateSyncCursor(response.latestVersion, response.serverTime)
+            SyncResult.Success(response.places.size, response.latestVersion, pushed)
+        } catch (e: Exception) {
+            SyncResult.OfflineError(e.message ?: "offline")
+        }
+    }
+}

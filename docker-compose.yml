@@ -1,0 +1,24 @@
+services:
+  chetaibi-api:
+    build: ./backend
+    container_name: chetaibi-guide-api
+    restart: unless-stopped
+    ports:
+      - "4000:4000"
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DB_PATH: /app/data/chetaibi.db
+      UPLOAD_DIR: /app/uploads
+      JWT_SECRET: ${JWT_SECRET:?Set a 32+ char random JWT_SECRET in .env}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:4000}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-admin@chetaibi-guide.dz}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:?Set a strong BOOTSTRAP_ADMIN_PASSWORD in .env}
+    volumes:
+      - chetaibi_data:/app/data
+      - chetaibi_uploads:/app/uploads
+      - ./admin-web/dist:/admin-web/dist:ro
+
+volumes:
+  chetaibi_data:
+  chetaibi_uploads:

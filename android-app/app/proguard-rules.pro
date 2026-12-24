@@ -1,0 +1,5 @@
+-keepattributes Signature, *Annotation*
+-keep class dz.chetaibi.guide.data.remote.** { *; }
+-keep class dz.chetaibi.guide.data.local.** { *; }
+-dontwarn okhttp3.**
+-dontwarn okio.**

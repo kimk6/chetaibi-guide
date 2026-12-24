@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.ChetaibiGuide" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#0C5E6E</item>
+        <item name="android:navigationBarColor">#F8F6F1</item>
+    </style>
+</resources>

@@ -1,0 +1,33 @@
+# Dependencies & local caches
+node_modules/
+.npm/
+.wrangler/
+
+# Build outputs (keep cloudflare-worker/public/ committed for instant Workers Builds deploy)
+/admin-web/dist/
+android-app/.gradle/
+android-app/build/
+android-app/app/build/
+android-app/local.properties
+*.apk
+*.aab
+
+# Secrets, keys, and local runtime state
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.pem
+backend/data/
+backend/uploads/*
+!backend/uploads/.gitkeep
+*.db
+*.db-shm
+*.db-wal
+.dev_jwt_secret
+
+# OS & logs
+.DS_Store
+*.log
+npm-debug.log*

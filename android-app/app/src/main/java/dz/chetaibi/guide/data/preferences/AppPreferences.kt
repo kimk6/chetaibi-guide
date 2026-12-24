@@ -1,0 +1,62 @@
+package dz.chetaibi.guide.data.preferences
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "chetaibi_prefs")
+
+class AppPreferences(private val context: Context) {
+    companion object {
+        val KEY_LANGUAGE = stringPreferencesKey("language")
+        val KEY_DARK_MODE = booleanPreferencesKey("dark_mode")
+        val KEY_ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
+        val KEY_LAST_SYNC_VERSION = intPreferencesKey("last_sync_version")
+        val KEY_LAST_SYNC_TIME = stringPreferencesKey("last_sync_time")
+        val KEY_SERVER_URL = stringPreferencesKey("server_url")
+    }
+
+    val language: Flow<String> = context.dataStore.data.map { it[KEY_LANGUAGE] ?: "ar" }
+    val darkMode: Flow<Boolean> = context.dataStore.data.map { it[KEY_DARK_MODE] ?: false }
+    val onboardingDone: Flow<Boolean> = context.dataStore.data.map { it[KEY_ONBOARDING_DONE] ?: false }
+    val lastSyncVersion: Flow<Int> = context.dataStore.data.map { it[KEY_LAST_SYNC_VERSION] ?: 1 }
+    val lastSyncTime: Flow<String> = context.dataStore.data.map { it[KEY_LAST_SYNC_TIME] ?: "" }
+    val serverUrl: Flow<String> = context.dataStore.data.map {
+        it[KEY_SERVER_URL] ?: dz.chetaibi.guide.BuildConfig.API_BASE_URL
+    }
+
+    suspend fun getLastSyncVersion(): Int = lastSyncVersion.first()
+    suspend fun getServerUrl(): String = serverUrl.first()
+
+    suspend fun setLanguage(lang: String) {
+        context.dataStore.edit { it[KEY_LANGUAGE] = if (lang == "fr") "fr" else "ar" }
+    }
+
+    suspend fun setDarkMode(enabled: Boolean) {
+        context.dataStore.edit { it[KEY_DARK_MODE] = enabled }
+    }
+
+    suspend fun setOnboardingDone() {
+        context.dataStore.edit { it[KEY_ONBOARDING_DONE] = true }
+    }
+
+    suspend fun updateSyncCursor(version: Int, isoTime: String) {
+        context.dataStore.edit {
+            it[KEY_LAST_SYNC_VERSION] = version
+            it[KEY_LAST_SYNC_TIME] = isoTime
+        }
+    }
+
+    suspend fun setServerUrl(url: String) {
+        val cleaned = url.trim().let { if (it.endsWith("/")) it else "$it/" }
+        context.dataStore.edit { it[KEY_SERVER_URL] = cleaned }
+    }
+}

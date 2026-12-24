@@ -1,0 +1,369 @@
+package dz.chetaibi.guide.ui.screens
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
+import dz.chetaibi.guide.data.local.PlaceEntity
+import dz.chetaibi.guide.data.remote.PlaceMediaDto
+import dz.chetaibi.guide.data.remote.PublicReviewDto
+import dz.chetaibi.guide.data.repository.GeoUtils
+import dz.chetaibi.guide.ui.components.PlaceMediaImage
+import dz.chetaibi.guide.ui.components.StatusPill
+import dz.chetaibi.guide.ui.components.SwimStatusBadge
+import dz.chetaibi.guide.ui.components.VerificationBadge
+import dz.chetaibi.guide.ui.i18n.AppStrings
+import dz.chetaibi.guide.ui.theme.HarborTerracotta
+import dz.chetaibi.guide.ui.theme.SandGold
+import dz.chetaibi.guide.ui.theme.TealDeep
+
+@Composable
+fun PlaceDetailScreen(
+    place: PlaceEntity,
+    isFavorite: Boolean,
+    serverApiBase: String,
+    reviews: List<PublicReviewDto>,
+    s: AppStrings,
+    onBack: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onLoadReviews: (String) -> Unit,
+    onSubmitReview: (placeId: String, author: String, rating: Int, comment: String, onDone: (Boolean) -> Unit) -> Unit,
+) {
+    val context = LocalContext.current
+    var showReviewDialog by remember { mutableStateOf(false) }
+    var feedbackBanner by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(place.id) { onLoadReviews(place.id) }
+
+    val galleryUrls = remember(place.imageUrl, place.mediaJson) {
+        val list = mutableListOf<String>()
+        if (place.imageUrl.isNotBlank()) list.add(place.imageUrl)
+        try {
+            val type = object : TypeToken<List<PlaceMediaDto>>() {}.type
+            val extra: List<PlaceMediaDto> = Gson().fromJson(place.mediaJson, type) ?: emptyList()
+            for (m in extra) if (m.url.isNotBlank() && !list.contains(m.url)) list.add(m.url)
+        } catch (_: Exception) {
+        }
+        if (list.isEmpty()) list.add("") // Fallback to bundled artwork
+        list
+    }
+
+    val pagerState = rememberPagerState(pageCount = { galleryUrls.size })
+
+    val diffText = when (place.accessDifficulty) {
+        "easy" -> s.diffEasy
+        "moderate" -> s.diffModerate
+        else -> s.diffRugged
+    }
+    val distKm = if (place.latitude != null && place.longitude != null) {
+        GeoUtils.haversineKm(GeoUtils.CHETAIBI_CENTER_LAT, GeoUtils.CHETAIBI_CENTER_LNG, place.latitude, place.longitude)
+    } else null
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
+        Box(modifier = Modifier.fillMaxWidth().height(300.dp)) {
+            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+                PlaceMediaImage(
+                    imageUrl = galleryUrls[page],
+                    fallbackKey = place.imageKey,
+                    serverApiBase = serverApiBase,
+                    contentDescription = if (s.isArabic) place.nameAr else place.nameFr,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(14.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.92f)),
+            ) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = TealDeep)
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(14.dp),
+            ) {
+                IconButton(
+                    onClick = {
+                        val name = if (s.isArabic) place.nameAr else place.nameFr
+                        val share = "$name\n${GeoUtils.formatCoordsLtr(place.latitude, place.longitude)}"
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, share)
+                        }
+                        context.startActivity(Intent.createChooser(intent, name))
+                    },
+                    modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.92f)),
+                ) {
+                    Icon(Icons.Default.Share, contentDescription = null, tint = TealDeep)
+                }
+                IconButton(
+                    onClick = onToggleFavorite,
+                    modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.92f)),
+                ) {
+                    Icon(
+                        imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        contentDescription = null,
+                        tint = if (isFavorite) HarborTerracotta else TealDeep,
+                    )
+                }
+            }
+
+            if (galleryUrls.size > 1) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 14.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color.Black.copy(alpha = 0.45f))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                ) {
+                    repeat(galleryUrls.size) { idx ->
+                        Box(
+                            modifier = Modifier
+                                .size(if (pagerState.currentPage == idx) 9.dp else 7.dp)
+                                .clip(CircleShape)
+                                .background(if (pagerState.currentPage == idx) Color.White else Color.White.copy(alpha = 0.45f))
+                        )
+                    }
+                }
+            } else if (place.imageUrl.isBlank()) {
+                Surface(
+                    color = Color.Black.copy(alpha = 0.58f),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
+                ) {
+                    Text(s.illustrationNote, style = MaterialTheme.typography.labelMedium, color = Color.White, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(if (s.isArabic) place.nameAr else place.nameFr, style = MaterialTheme.typography.headlineMedium)
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                VerificationBadge(place.verificationStatus, s)
+                SwimStatusBadge(place.swimmingStatus, s)
+            }
+
+            // 3-stat summary strip
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    StatCell(if (s.isArabic) "الوصول" else "Accès", diffText)
+                    if (distKm != null) {
+                        StatCell(if (s.isArabic) "المسافة" else "Distance", String.format(java.util.Locale.US, "%.1f %s", distKm, s.kmUnit))
+                    }
+                    StatCell(
+                        if (s.isArabic) "التقييم" else "Note",
+                        if (place.avgRating > 0) String.format(java.util.Locale.US, "%.1f ★", place.avgRating) else "—",
+                    )
+                }
+            }
+
+            if (feedbackBanner != null) {
+                Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    Text(feedbackBanner!!, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+
+            Text(if (s.isArabic) place.descriptionAr else place.descriptionFr, style = MaterialTheme.typography.bodyLarge)
+
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                if (place.latitude != null && place.longitude != null) {
+                    Button(
+                        shape = RoundedCornerShape(14.dp),
+                        onClick = {
+                            val label = Uri.encode(if (s.isArabic) place.nameAr else place.nameFr)
+                            val uri = Uri.parse("geo:${place.latitude},${place.longitude}?q=${place.latitude},${place.longitude}($label)")
+                            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Default.Navigation, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(s.openInMaps)
+                    }
+                }
+                if (place.phone.isNotBlank()) {
+                    OutlinedButton(
+                        shape = RoundedCornerShape(14.dp),
+                        onClick = { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${place.phone}"))) },
+                    ) {
+                        Icon(Icons.Default.Phone, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(s.callNow)
+                    }
+                }
+            }
+
+            val tips = if (s.isArabic) place.tipsAr else place.tipsFr
+            if (tips.isNotBlank()) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(s.visitTips, style = MaterialTheme.typography.titleMedium)
+                        Text(tips, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                shape = RoundedCornerShape(16.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(s.coordinatesLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Text(GeoUtils.formatCoordsLtr(place.latitude, place.longitude), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                    }
+                    if (place.sourceNote.isNotBlank()) {
+                        Text("${s.sourceLabel}: ${place.sourceNote}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(s.reviewsTitle, style = MaterialTheme.typography.titleMedium)
+                OutlinedButton(shape = RoundedCornerShape(12.dp), onClick = { showReviewDialog = true }) { Text(s.addReview) }
+            }
+
+            if (reviews.isEmpty()) {
+                Text("—", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                reviews.forEach { rev ->
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                                Text(rev.authorName, fontWeight = FontWeight.Bold)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Star, contentDescription = null, tint = SandGold, modifier = Modifier.size(16.dp))
+                                    Text("${rev.rating}/5", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                            Text(rev.comment, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+
+    if (showReviewDialog) {
+        var author by remember { mutableStateOf("") }
+        var comment by remember { mutableStateOf("") }
+        var rating by remember { mutableFloatStateOf(5f) }
+
+        AlertDialog(
+            onDismissRequest = { showReviewDialog = false },
+            title = { Text(s.addReview) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(value = author, onValueChange = { author = it }, label = { Text(s.authorName) }, singleLine = true)
+                    Text("${rating.toInt()} / 5 ★")
+                    Slider(value = rating, onValueChange = { rating = it }, valueRange = 1f..5f, steps = 3)
+                    OutlinedTextField(value = comment, onValueChange = { comment = it }, label = { Text(s.commentHint) }, minLines = 3)
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = author.trim().length >= 2 && comment.trim().length >= 4,
+                    onClick = {
+                        onSubmitReview(place.id, author, rating.toInt(), comment) { sentLive ->
+                            feedbackBanner = if (sentLive) s.sentModeration else s.queuedOffline
+                        }
+                        showReviewDialog = false
+                    },
+                ) { Text(s.send) }
+            },
+            dismissButton = { TextButton(onClick = { showReviewDialog = false }) { Text("×") } },
+        )
+    }
+}
+
+@Composable
+private fun StatCell(label: String, value: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    }
+}

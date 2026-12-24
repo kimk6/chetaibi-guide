@@ -1,0 +1,1174 @@
+import { useEffect, useState, useCallback, type FormEvent } from 'react';
+import {
+  addPlaceMedia,
+  apiRequest,
+  deletePlaceMedia,
+  getToken,
+  resolveMediaUrl,
+  setToken,
+  updatePlaceLocation,
+  uploadImage,
+  uploadPlaceCover,
+  type AdminUser,
+  type Category,
+  type Place,
+  type PlaceMedia,
+} from './api/client';
+import { TRANSLATIONS, type Lang } from './i18n/translations';
+import { Modal } from './components/Modal';
+import { BarChart } from './components/BarChart';
+import { AdminMapManager, PlaceLocationPicker } from './components/AdminLeafletMap';
+
+type Tab = 'dashboard' | 'map' | 'places' | 'itineraries' | 'events' | 'emergency' | 'reviews' | 'reports' | 'users' | 'audit';
+
+interface Stats {
+  sync: { global_version: number; last_changed_at: string };
+  counts: {
+    totalPlaces: number;
+    publishedPlaces: number;
+    pendingCheckPlaces: number;
+    totalItineraries: number;
+    totalEvents: number;
+    pendingReviews: number;
+    openReports: number;
+    activeUsers: number;
+    totalMedia?: number;
+  };
+  byCategory: { id: string; name_ar: string; name_fr: string; count: number }[];
+  byVerification: { status: string; count: number }[];
+}
+
+interface ReviewItem {
+  id: string;
+  place_id: string;
+  place_name_ar: string;
+  place_name_fr: string;
+  author_name: string;
+  rating: number;
+  comment: string;
+  status: 'pending' | 'approved' | 'rejected';
+  created_at: string;
+}
+
+interface ReportItem {
+  id: string;
+  report_type: string;
+  place_name_ar?: string;
+  place_name_fr?: string;
+  title: string;
+  details: string;
+  reporter_contact: string;
+  status: 'open' | 'in_review' | 'resolved' | 'rejected';
+  admin_note: string;
+  created_at: string;
+}
+
+interface EventItem {
+  id: string;
+  title_ar: string;
+  title_fr: string;
+  body_ar: string;
+  body_fr: string;
+  event_type: string;
+  starts_at: string | null;
+  ends_at: string | null;
+}
+
+interface EmergencyItem {
+  id: string;
+  label_ar: string;
+  label_fr: string;
+  number: string;
+  category: string;
+  priority: number;
+}
+
+interface ItineraryItem {
+  id: string;
+  title_ar: string;
+  title_fr: string;
+  summary_ar: string;
+  summary_fr: string;
+  distance_km: number;
+  duration_minutes: number;
+  difficulty: string;
+  stops: { id: string; place_id: string; stop_order: number }[];
+}
+
+interface AuditItem {
+  id: string;
+  actor_email: string;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  created_at: string;
+}
+
+const IMAGE_KEYS = [
+  'chetaibi_hero_baie',
+  'chetaibi_sables_dor',
+  'chetaibi_fishing_port',
+  'chetaibi_sainte_piastre',
+  'chetaibi_tacatua_heritage',
+  'chetaibi_cap_de_fer',
+];
+
+function emptyPlaceForm(lat = '37.06504', lng = '7.37998', coordsVerified = false) {
+  return {
+    category_id: 'cat-beaches',
+    slug: '',
+    name_ar: '',
+    name_fr: '',
+    summary_ar: '',
+    summary_fr: '',
+    description_ar: '',
+    description_fr: '',
+    tips_ar: '',
+    tips_fr: '',
+    latitude: lat,
+    longitude: lng,
+    coordinates_verified: coordsVerified,
+    access_difficulty: 'easy' as 'easy' | 'moderate' | 'rugged',
+    swimming_status: 'allowed' as 'allowed' | 'caution' | 'prohibited' | 'not_applicable',
+    verification_status: (coordsVerified ? 'verified' : 'pending_field_check') as 'verified' | 'pending_field_check' | 'seasonal_update',
+    source_note: '',
+    phone: '',
+    opening_hours: '',
+    image_key: 'chetaibi_hero_baie',
+    image_url: '',
+    is_featured: false,
+    is_published: true,
+  };
+}
+
+export default function App() {
+  const [lang, setLang] = useState<Lang>('ar');
+  const t = TRANSLATIONS[lang];
+
+  const [user, setUser] = useState<AdminUser | null>(null);
+  const [authChecking, setAuthChecking] = useState(true);
+  const [loginEmail, setLoginEmail] = useState('admin@chetaibi-guide.dz');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [loginBusy, setLoginBusy] = useState(false);
+
+  const [tab, setTab] = useState<Tab>('dashboard');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [search, setSearch] = useState('');
+
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [places, setPlaces] = useState<Place[]>([]);
+  const [itineraries, setItineraries] = useState<ItineraryItem[]>([]);
+  const [events, setEvents] = useState<EventItem[]>([]);
+  const [emergency, setEmergency] = useState<EmergencyItem[]>([]);
+  const [reviews, setReviews] = useState<ReviewItem[]>([]);
+  const [reports, setReports] = useState<ReportItem[]>([]);
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditItem[]>([]);
+
+  // Modals
+  const [placeModalOpen, setPlaceModalOpen] = useState(false);
+  const [editingPlaceId, setEditingPlaceId] = useState<string | null>(null);
+  const [placeForm, setPlaceForm] = useState(emptyPlaceForm());
+  const [placeGallery, setPlaceGallery] = useState<PlaceMedia[]>([]);
+  const [modalError, setModalError] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [galleryUploading, setGalleryUploading] = useState(false);
+  const [quickUploadId, setQuickUploadId] = useState<string | null>(null);
+
+  const [eventModalOpen, setEventModalOpen] = useState(false);
+  const [eventForm, setEventForm] = useState({ title_ar: '', title_fr: '', body_ar: '', body_fr: '', event_type: 'alert', starts_at: '', ends_at: '' });
+
+  const [emgModalOpen, setEmgModalOpen] = useState(false);
+  const [emgForm, setEmgForm] = useState({ label_ar: '', label_fr: '', number: '', category: 'municipality', priority: '10' });
+
+  const [userModalOpen, setUserModalOpen] = useState(false);
+  const [userForm, setUserForm] = useState({ email: '', full_name: '', password: '', role: 'editor' });
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  }, [lang]);
+
+  const showToast = useCallback((kind: 'ok' | 'err', text: string) => {
+    setToast({ kind, text });
+    window.setTimeout(() => setToast(null), 5000);
+  }, []);
+
+  const loadAllData = useCallback(async (currentUser: AdminUser) => {
+    const [statsRes, catsRes, placesRes, itnRes, evtRes, emgRes, revRes, repRes] = await Promise.all([
+      apiRequest<Stats>('/admin/stats'),
+      apiRequest<{ items: Category[] }>('/categories'),
+      apiRequest<{ items: Place[] }>('/admin/places'),
+      apiRequest<{ items: ItineraryItem[] }>('/admin/itineraries'),
+      apiRequest<{ items: EventItem[] }>('/admin/events'),
+      apiRequest<{ items: EmergencyItem[] }>('/admin/emergency'),
+      apiRequest<{ items: ReviewItem[] }>('/admin/reviews'),
+      apiRequest<{ items: ReportItem[] }>('/admin/reports'),
+    ]);
+    setStats(statsRes);
+    setCategories(catsRes.items);
+    setPlaces(placesRes.items);
+    setItineraries(itnRes.items);
+    setEvents(evtRes.items);
+    setEmergency(emgRes.items);
+    setReviews(revRes.items);
+    setReports(repRes.items);
+
+    if (currentUser.role === 'super_admin') {
+      const [uRes, aRes] = await Promise.all([
+        apiRequest<{ items: AdminUser[] }>('/admin/users'),
+        apiRequest<{ items: AuditItem[] }>('/admin/audit-logs'),
+      ]);
+      setUsers(uRes.items);
+      setAuditLogs(aRes.items);
+    }
+  }, []);
+
+  useEffect(() => {
+    const existing = getToken();
+    if (!existing) {
+      setAuthChecking(false);
+      return;
+    }
+    apiRequest<{ user: AdminUser }>('/auth/me')
+      .then((res) => {
+        setUser(res.user);
+        return loadAllData(res.user);
+      })
+      .catch(() => setToken(null))
+      .finally(() => setAuthChecking(false));
+  }, [loadAllData]);
+
+  async function handleLogin(e: FormEvent) {
+    e.preventDefault();
+    setLoginBusy(true);
+    setLoginError('');
+    try {
+      const res = await apiRequest<{ token: string; user: AdminUser }>('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email: loginEmail.trim(), password: loginPassword }),
+      });
+      setToken(res.token);
+      setUser(res.user);
+      setLoginPassword('');
+      await loadAllData(res.user);
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : t.errorGeneric);
+    } finally {
+      setLoginBusy(false);
+    }
+  }
+
+  function handleLogout() {
+    setToken(null);
+    setUser(null);
+    setStats(null);
+    setTab('dashboard');
+  }
+
+  function openCreatePlace(lat?: number, lng?: number) {
+    setEditingPlaceId(null);
+    setPlaceGallery([]);
+    setModalError('');
+    setPlaceForm(
+      lat != null && lng != null
+        ? emptyPlaceForm(String(lat), String(lng), true)
+        : emptyPlaceForm()
+    );
+    setPlaceModalOpen(true);
+  }
+
+  function openEditPlace(p: Place) {
+    setEditingPlaceId(p.id);
+    setPlaceGallery(p.media || []);
+    setModalError('');
+    setPlaceForm({
+      category_id: p.category_id,
+      slug: p.slug,
+      name_ar: p.name_ar,
+      name_fr: p.name_fr,
+      summary_ar: p.summary_ar,
+      summary_fr: p.summary_fr,
+      description_ar: p.description_ar,
+      description_fr: p.description_fr,
+      tips_ar: p.tips_ar,
+      tips_fr: p.tips_fr,
+      latitude: p.latitude == null ? '' : String(p.latitude),
+      longitude: p.longitude == null ? '' : String(p.longitude),
+      coordinates_verified: p.coordinates_verified,
+      access_difficulty: p.access_difficulty,
+      swimming_status: p.swimming_status,
+      verification_status: p.verification_status,
+      source_note: p.source_note,
+      phone: p.phone,
+      opening_hours: p.opening_hours,
+      image_key: p.image_key,
+      image_url: p.image_url,
+      is_featured: p.is_featured,
+      is_published: p.is_published,
+    });
+    setPlaceModalOpen(true);
+  }
+
+  async function handleSavePlace(e: FormEvent) {
+    e.preventDefault();
+    if (!user) return;
+    setModalError('');
+    try {
+      const cleanedSlug = placeForm.slug
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, '-')
+        .replace(/^-|-$/g, '');
+      const payload = {
+        ...placeForm,
+        slug: cleanedSlug || `place-${Date.now()}`,
+        latitude: placeForm.latitude.trim() ? Number(placeForm.latitude) : null,
+        longitude: placeForm.longitude.trim() ? Number(placeForm.longitude) : null,
+        amenities: [],
+      };
+      if (editingPlaceId) {
+        await apiRequest(`/admin/places/${editingPlaceId}`, { method: 'PUT', body: JSON.stringify(payload) });
+      } else {
+        await apiRequest('/admin/places', { method: 'POST', body: JSON.stringify(payload) });
+      }
+      setPlaceModalOpen(false);
+      await loadAllData(user);
+      showToast('ok', t.savedOk);
+    } catch (err) {
+      setModalError(err instanceof Error ? err.message : t.errorGeneric);
+    }
+  }
+
+  async function handleDeletePlace(id: string) {
+    if (!user || !window.confirm(t.deleteConfirm)) return;
+    try {
+      await apiRequest(`/admin/places/${id}`, { method: 'DELETE' });
+      await loadAllData(user);
+      showToast('ok', t.savedOk);
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : t.errorGeneric);
+    }
+  }
+
+  async function handleImagePick(file: File | undefined) {
+    if (!file || !user) return;
+    setModalError('');
+    setUploading(true);
+    try {
+      // If editing an existing place, save cover directly to DB immediately so photo is published in 1 click!
+      if (editingPlaceId) {
+        const res = await uploadPlaceCover(editingPlaceId, file);
+        setPlaceForm((prev) => ({ ...prev, image_url: res.url }));
+        await loadAllData(user);
+        showToast('ok', lang === 'ar' ? 'تم نشر الصورة وتحديث نسخة المزامنة فوراً.' : 'Photo publiée et synchronisée.');
+      } else {
+        const res = await uploadImage(file);
+        setPlaceForm((prev) => ({ ...prev, image_url: res.url }));
+        showToast('ok', lang === 'ar' ? 'تم رفع الصورة. اضغط حفظ لنشر المعلم.' : 'Photo importée. Enregistrez pour publier.');
+      }
+    } catch (err) {
+      setModalError(err instanceof Error ? err.message : t.errorGeneric);
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function handleQuickRowCoverUpload(placeId: string, file: File | undefined) {
+    if (!file || !user) return;
+    setQuickUploadId(placeId);
+    try {
+      await uploadPlaceCover(placeId, file);
+      await loadAllData(user);
+      showToast('ok', lang === 'ar' ? 'تم نشر صورة الشاطئ/المعلم بنجاح.' : 'Photo publiée avec succès.');
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : t.errorGeneric);
+    } finally {
+      setQuickUploadId(null);
+    }
+  }
+
+  async function handleGalleryUpload(file: File | undefined) {
+    if (!file || !editingPlaceId || !user) return;
+    setGalleryUploading(true);
+    setModalError('');
+    try {
+      const res = await addPlaceMedia(editingPlaceId, file);
+      setPlaceGallery((prev) => [...prev, res.item]);
+      await loadAllData(user);
+      showToast('ok', lang === 'ar' ? 'تمت إضافة الصورة إلى المعرض.' : 'Photo ajoutée à la galerie.');
+    } catch (err) {
+      setModalError(err instanceof Error ? err.message : t.errorGeneric);
+    } finally {
+      setGalleryUploading(false);
+    }
+  }
+
+  async function handleGalleryDelete(mediaId: string) {
+    if (!user) return;
+    try {
+      await deletePlaceMedia(mediaId);
+      setPlaceGallery((prev) => prev.filter((m) => m.id !== mediaId));
+      await loadAllData(user);
+    } catch (err) {
+      setModalError(err instanceof Error ? err.message : t.errorGeneric);
+    }
+  }
+
+  async function handleSaveMovedPin(placeId: string, lat: number, lng: number) {
+    if (!user) return;
+    try {
+      await updatePlaceLocation(placeId, lat, lng, true);
+      await loadAllData(user);
+      showToast('ok', lang === 'ar' ? 'تم تحديث وتأكيد الموقع على الخريطة والمزامنة.' : 'Position mise à jour et synchronisée.');
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : t.errorGeneric);
+    }
+  }
+
+  async function handleModerateReview(id: string, status: 'approved' | 'rejected') {
+    if (!user) return;
+    try {
+      await apiRequest(`/admin/reviews/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
+      await loadAllData(user);
+      showToast('ok', t.savedOk);
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : t.errorGeneric);
+    }
+  }
+
+  async function handleReportStatus(id: string, status: 'in_review' | 'resolved' | 'rejected') {
+    if (!user) return;
+    try {
+      await apiRequest(`/admin/reports/${id}`, { method: 'PATCH', body: JSON.stringify({ status, admin_note: '' }) });
+      await loadAllData(user);
+      showToast('ok', t.savedOk);
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : t.errorGeneric);
+    }
+  }
+
+  async function handleCreateEvent(e: FormEvent) {
+    e.preventDefault();
+    if (!user) return;
+    try {
+      await apiRequest('/admin/events', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...eventForm,
+          starts_at: eventForm.starts_at || null,
+          ends_at: eventForm.ends_at || null,
+          is_published: true,
+        }),
+      });
+      setEventModalOpen(false);
+      setEventForm({ title_ar: '', title_fr: '', body_ar: '', body_fr: '', event_type: 'alert', starts_at: '', ends_at: '' });
+      await loadAllData(user);
+      showToast('ok', t.savedOk);
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : t.errorGeneric);
+    }
+  }
+
+  async function handleCreateEmergency(e: FormEvent) {
+    e.preventDefault();
+    if (!user) return;
+    try {
+      await apiRequest('/admin/emergency', {
+        method: 'POST',
+        body: JSON.stringify({ ...emgForm, priority: Number(emgForm.priority) || 10 }),
+      });
+      setEmgModalOpen(false);
+      setEmgForm({ label_ar: '', label_fr: '', number: '', category: 'municipality', priority: '10' });
+      await loadAllData(user);
+      showToast('ok', t.savedOk);
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : t.errorGeneric);
+    }
+  }
+
+  async function handleCreateUser(e: FormEvent) {
+    e.preventDefault();
+    if (!user) return;
+    try {
+      await apiRequest('/admin/users', { method: 'POST', body: JSON.stringify(userForm) });
+      setUserModalOpen(false);
+      setUserForm({ email: '', full_name: '', password: '', role: 'editor' });
+      await loadAllData(user);
+      showToast('ok', t.savedOk);
+    } catch (err) {
+      showToast('err', err instanceof Error ? err.message : t.errorGeneric);
+    }
+  }
+
+  if (authChecking) {
+    return <div className="login-shell"><div className="card">...</div></div>;
+  }
+
+  if (!user) {
+    return (
+      <div className="login-shell">
+        <div className="login-card">
+          <div className="login-hero">
+            <img src="./assets/chetaibi_hero_baie.jpg" alt="" className="login-hero-img" />
+            <div className="login-hero-overlay" />
+            <div className="login-hero-content">
+              <h1 style={{ margin: 0, fontSize: '1.4rem' }}>{t.brandTitle}</h1>
+              <p style={{ margin: '0.2rem 0 0', opacity: 0.92, fontSize: '0.88rem' }}>{t.brandSubtitle}</p>
+            </div>
+          </div>
+          <div className="login-body">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBlockEnd: '1rem' }}>
+              <h2 style={{ margin: 0, fontSize: '1.12rem' }}>{t.loginTitle}</h2>
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => setLang(lang === 'ar' ? 'fr' : 'ar')}>
+                {t.langSwitch}
+              </button>
+            </div>
+            <p style={{ marginBlock: '0 1rem', color: 'var(--ink-muted)', fontSize: '0.88rem' }}>{t.loginSubtitle}</p>
+            {loginError && <div className="toast err" style={{ marginBlockEnd: '0.9rem' }}>{loginError}</div>}
+            <form onSubmit={handleLogin} style={{ display: 'grid', gap: '0.9rem' }}>
+              <div className="form-field">
+                <label htmlFor="login-email">{t.email}</label>
+                <input id="login-email" className="ltr" type="email" required value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} autoComplete="username" />
+              </div>
+              <div className="form-field">
+                <label htmlFor="login-pass">{t.password}</label>
+                <input id="login-pass" className="ltr" type="password" required value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} autoComplete="current-password" />
+              </div>
+              <button type="submit" className="btn btn-primary" disabled={loginBusy}>
+                {loginBusy ? t.signingIn : t.signIn}
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const canEdit = user.role === 'super_admin' || user.role === 'editor';
+  const isSuper = user.role === 'super_admin';
+
+  const navItems: { key: Tab; label: string; badge?: number; superOnly?: boolean }[] = [
+    { key: 'dashboard', label: t.navDashboard },
+    { key: 'map', label: t.navMap },
+    { key: 'places', label: t.navPlaces, badge: stats?.counts.pendingCheckPlaces || 0 },
+    { key: 'itineraries', label: t.navItineraries },
+    { key: 'events', label: t.navEvents },
+    { key: 'emergency', label: t.navEmergency },
+    { key: 'reviews', label: t.navReviews, badge: stats?.counts.pendingReviews || 0 },
+    { key: 'reports', label: t.navReports, badge: stats?.counts.openReports || 0 },
+    { key: 'users', label: t.navUsers, superOnly: true },
+    { key: 'audit', label: t.navAudit, superOnly: true },
+  ];
+
+  const filteredPlaces = places.filter((p) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return p.name_ar.toLowerCase().includes(q) || p.name_fr.toLowerCase().includes(q) || p.slug.toLowerCase().includes(q);
+  });
+
+  const catName = (id: string) => {
+    const c = categories.find((x) => x.id === id);
+    return c ? (lang === 'ar' ? c.name_ar : c.name_fr) : id;
+  };
+
+  return (
+    <div className="app-shell">
+      <div className={`drawer-backdrop ${drawerOpen ? 'open' : ''}`} onClick={() => setDrawerOpen(false)} />
+      <aside className={`sidebar ${drawerOpen ? 'open' : ''}`} aria-label="Navigation">
+        <div className="brand-box">
+          <div className="brand-mark" aria-hidden="true">ش</div>
+          <div>
+            <h2>{t.brandTitle}</h2>
+            <span>{t.brandSubtitle}</span>
+          </div>
+        </div>
+
+        <nav aria-label={t.brandSubtitle}>
+          <ul className="nav-list">
+            {navItems.filter((n) => !n.superOnly || isSuper).map((item) => (
+              <li key={item.key}>
+                <button
+                  type="button"
+                  className={`nav-btn ${tab === item.key ? 'active' : ''}`}
+                  aria-current={tab === item.key ? 'page' : undefined}
+                  onClick={() => { setTab(item.key); setDrawerOpen(false); }}
+                >
+                  <span>{item.label}</span>
+                  {item.badge ? <span className="nav-count">{item.badge}</span> : null}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <div className="sidebar-footer">
+          <div className="user-chip">
+            <strong>{user.full_name}</strong>
+            <span className="ltr">{user.email}</span>
+            <div>
+              {user.role === 'super_admin' ? t.roleSuperAdmin : user.role === 'editor' ? t.roleEditor : t.roleModerator}
+            </div>
+          </div>
+          <button type="button" className="btn btn-outline btn-sm" onClick={handleLogout}>{t.logout}</button>
+        </div>
+      </aside>
+
+      <div className="main-col">
+        <header className="topbar">
+          <div className="topbar-left">
+            <button
+              type="button"
+              className="menu-toggle"
+              aria-label={drawerOpen ? t.menuClose : t.menuOpen}
+              aria-expanded={drawerOpen}
+              onClick={() => setDrawerOpen(!drawerOpen)}
+            >
+              ☰
+            </button>
+            <h1 className="topbar-title">{navItems.find((n) => n.key === tab)?.label}</h1>
+          </div>
+          <div className="topbar-actions">
+            {stats && (
+              <span className="badge badge-teal ltr">
+                {t.syncBadge}: v{stats.sync.global_version}
+              </span>
+            )}
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => setLang(lang === 'ar' ? 'fr' : 'ar')}>
+              {t.langSwitch}
+            </button>
+          </div>
+        </header>
+
+        <main className="content">
+          {toast && <div className={`toast ${toast.kind}`} role="status">{toast.text}</div>}
+
+          {tab === 'dashboard' && stats && (
+            <>
+              <div className="notice-banner">{t.editorialNotice}</div>
+              <section className="kpi-grid" aria-label="KPIs">
+                <div className="card"><div className="kpi-label">{t.kpiPlaces}</div><div className="kpi-value">{stats.counts.totalPlaces}</div></div>
+                <div className="card"><div className="kpi-label">{t.kpiPendingCheck}</div><div className="kpi-value accent">{stats.counts.pendingCheckPlaces}</div></div>
+                <div className="card"><div className="kpi-label">{t.kpiReviews}</div><div className="kpi-value accent">{stats.counts.pendingReviews}</div></div>
+                <div className="card"><div className="kpi-label">{t.kpiReports}</div><div className="kpi-value accent">{stats.counts.openReports}</div></div>
+                <div className="card"><div className="kpi-label">{t.kpiItineraries}</div><div className="kpi-value pine">{stats.counts.totalItineraries}</div></div>
+                <div className="card"><div className="kpi-label">{lang === 'ar' ? 'صور المعرض المنشورة' : 'Photos galerie'}</div><div className="kpi-value pine">{stats.counts.totalMedia ?? 0}</div></div>
+              </section>
+
+              <section className="charts-grid">
+                <div className="card">
+                  <h3>{t.placesByCategory}</h3>
+                  <BarChart
+                    items={stats.byCategory.map((c, idx) => ({
+                      label: lang === 'ar' ? c.name_ar : c.name_fr,
+                      value: c.count,
+                      color: idx % 3 === 0 ? '#0c5e6e' : idx % 3 === 1 ? '#2d6a4f' : '#c85a32',
+                    }))}
+                  />
+                </div>
+                <div className="card">
+                  <h3>{t.verificationBreakdown}</h3>
+                  <BarChart
+                    items={stats.byVerification.map((v) => ({
+                      label: t[v.status] || v.status,
+                      value: v.count,
+                      color: v.status === 'verified' ? '#2d6a4f' : v.status === 'seasonal_update' ? '#1b8c9c' : '#b54708',
+                    }))}
+                  />
+                </div>
+              </section>
+            </>
+          )}
+
+          {tab === 'map' && (
+            <AdminMapManager
+              places={places}
+              lang={lang}
+              canEdit={canEdit}
+              onAddAtLocation={(lat, lng) => openCreatePlace(lat, lng)}
+              onSaveMovedPin={handleSaveMovedPin}
+              onSelectEdit={openEditPlace}
+            />
+          )}
+
+          {tab === 'places' && (
+            <>
+              <div className="toolbar">
+                <input
+                  type="search"
+                  className="search-input"
+                  placeholder={t.searchPlaceholder}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+                <div className="row-actions">
+                  <button type="button" className="btn btn-outline" onClick={() => setTab('map')}>
+                    {t.navMap}
+                  </button>
+                  {canEdit && (
+                    <button type="button" className="btn btn-primary" onClick={() => openCreatePlace()}>
+                      + {t.addPlace}
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div tabIndex={0} role="region" aria-labelledby="places-caption" className="table-wrapper">
+                <table className="data-table">
+                  <caption id="places-caption">{t.navPlaces} ({filteredPlaces.length})</caption>
+                  <thead>
+                    <tr>
+                      <th>{t.colName}</th>
+                      <th>{t.colCategory}</th>
+                      <th>{t.colStatus}</th>
+                      <th>{t.colSwim}</th>
+                      <th>{t.colCoords}</th>
+                      <th>{t.colVersion}</th>
+                      <th>{t.colActions}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredPlaces.length === 0 ? (
+                      <tr><td colSpan={7}>{t.noData}</td></tr>
+                    ) : filteredPlaces.map((p) => (
+                      <tr key={p.id}>
+                        <th>
+                          <img
+                            className="place-thumb"
+                            src={resolveMediaUrl(p.image_url, p.image_key)}
+                            alt=""
+                          />
+                          {lang === 'ar' ? p.name_ar : p.name_fr}
+                          {p.media && p.media.length > 0 ? (
+                            <span className="badge badge-teal" style={{ marginInlineStart: '0.45rem' }}>+{p.media.length}</span>
+                          ) : null}
+                        </th>
+                        <td data-label={t.colCategory}>{catName(p.category_id)}</td>
+                        <td data-label={t.colStatus}>
+                          <span className={`badge ${p.verification_status === 'verified' ? 'badge-pine' : p.verification_status === 'seasonal_update' ? 'badge-teal' : 'badge-caution'}`}>
+                            {t[p.verification_status]}
+                          </span>
+                        </td>
+                        <td data-label={t.colSwim}>{t[p.swimming_status]}</td>
+                        <td data-label={t.colCoords}>
+                          <span className="ltr">{p.latitude != null && p.longitude != null ? `${p.latitude.toFixed(4)}, ${p.longitude.toFixed(4)}` : '—'}</span>
+                        </td>
+                        <td data-label={t.colVersion}><span className="ltr">v{p.version}</span></td>
+                        <td data-label={t.colActions}>
+                          <div className="row-actions">
+                            {canEdit && (
+                              <label className="btn btn-outline btn-sm upload-inline-label">
+                                {quickUploadId === p.id ? t.uploading : (lang === 'ar' ? '📷 نشر صورة' : '📷 Photo')}
+                                <input
+                                  type="file"
+                                  accept="image/jpeg,image/png,image/webp,image/gif"
+                                  style={{ display: 'none' }}
+                                  onChange={(e) => {
+                                    handleQuickRowCoverUpload(p.id, e.target.files?.[0]);
+                                    e.currentTarget.value = '';
+                                  }}
+                                />
+                              </label>
+                            )}
+                            {canEdit && <button type="button" className="btn btn-outline btn-sm" onClick={() => openEditPlace(p)}>{t.edit}</button>}
+                            {isSuper && <button type="button" className="btn btn-danger btn-sm" onClick={() => handleDeletePlace(p.id)}>{t.delete}</button>}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+
+          {tab === 'itineraries' && (
+            <div tabIndex={0} role="region" aria-labelledby="itn-caption" className="table-wrapper">
+              <table className="data-table">
+                <caption id="itn-caption">{t.navItineraries} ({itineraries.length})</caption>
+                <thead><tr><th>{t.colTitle}</th><th>{t.fieldDistance}</th><th>{t.fieldDuration}</th><th>{t.fieldDifficulty}</th><th>#</th></tr></thead>
+                <tbody>
+                  {itineraries.map((it) => (
+                    <tr key={it.id}>
+                      <th>{lang === 'ar' ? it.title_ar : it.title_fr}</th>
+                      <td data-label={t.fieldDistance}>{it.distance_km} km</td>
+                      <td data-label={t.fieldDuration}>{it.duration_minutes} min</td>
+                      <td data-label={t.fieldDifficulty}>{t[it.difficulty] || it.difficulty}</td>
+                      <td data-label="#">{it.stops.length}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {tab === 'events' && (
+            <>
+              <div className="toolbar">
+                <span />
+                {canEdit && <button type="button" className="btn btn-primary" onClick={() => setEventModalOpen(true)}>+ {t.addEvent}</button>}
+              </div>
+              <div tabIndex={0} role="region" aria-labelledby="evt-caption" className="table-wrapper">
+                <table className="data-table">
+                  <caption id="evt-caption">{t.navEvents}</caption>
+                  <thead><tr><th>{t.colTitle}</th><th>{t.colType}</th><th>{t.fieldStart}</th><th>{t.colActions}</th></tr></thead>
+                  <tbody>
+                    {events.map((ev) => (
+                      <tr key={ev.id}>
+                        <th>{lang === 'ar' ? ev.title_ar : ev.title_fr}</th>
+                        <td data-label={t.colType}><span className="badge badge-terra">{ev.event_type}</span></td>
+                        <td data-label={t.fieldStart}><span className="ltr">{ev.starts_at || '—'}</span></td>
+                        <td data-label={t.colActions}>
+                          {canEdit && (
+                            <button
+                              type="button"
+                              className="btn btn-danger btn-sm"
+                              onClick={async () => {
+                                await apiRequest(`/admin/events/${ev.id}`, { method: 'DELETE' });
+                                await loadAllData(user);
+                                showToast('ok', t.savedOk);
+                              }}
+                            >
+                              {t.delete}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+
+          {tab === 'emergency' && (
+            <>
+              <div className="toolbar">
+                <span />
+                {canEdit && <button type="button" className="btn btn-primary" onClick={() => setEmgModalOpen(true)}>+ {t.addEmergency}</button>}
+              </div>
+              <div tabIndex={0} role="region" aria-labelledby="emg-caption" className="table-wrapper">
+                <table className="data-table">
+                  <caption id="emg-caption">{t.navEmergency}</caption>
+                  <thead><tr><th>{t.colName}</th><th>{t.fieldNumber}</th><th>{t.colCategory}</th><th>{t.fieldPriority}</th></tr></thead>
+                  <tbody>
+                    {emergency.map((em) => (
+                      <tr key={em.id}>
+                        <th>{lang === 'ar' ? em.label_ar : em.label_fr}</th>
+                        <td data-label={t.fieldNumber}><strong className="ltr">{em.number}</strong></td>
+                        <td data-label={t.colCategory}>{em.category}</td>
+                        <td data-label={t.fieldPriority}>{em.priority}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+
+          {tab === 'reviews' && (
+            <div tabIndex={0} role="region" aria-labelledby="rev-caption" className="table-wrapper">
+              <table className="data-table">
+                <caption id="rev-caption">{t.navReviews} ({reviews.length})</caption>
+                <thead><tr><th>{t.colAuthor}</th><th>{t.colName}</th><th>{t.colRating}</th><th>{t.colComment}</th><th>{t.colStatus}</th><th>{t.colActions}</th></tr></thead>
+                <tbody>
+                  {reviews.length === 0 ? <tr><td colSpan={6}>{t.noData}</td></tr> : reviews.map((r) => (
+                    <tr key={r.id}>
+                      <th>{r.author_name}</th>
+                      <td data-label={t.colName}>{lang === 'ar' ? r.place_name_ar : r.place_name_fr}</td>
+                      <td data-label={t.colRating}>{'★'.repeat(r.rating)}</td>
+                      <td data-label={t.colComment}>{r.comment}</td>
+                      <td data-label={t.colStatus}>
+                        <span className={`badge ${r.status === 'approved' ? 'badge-pine' : r.status === 'rejected' ? 'badge-danger' : 'badge-caution'}`}>{t[r.status]}</span>
+                      </td>
+                      <td data-label={t.colActions}>
+                        <div className="row-actions">
+                          {r.status !== 'approved' && <button type="button" className="btn btn-success btn-sm" onClick={() => handleModerateReview(r.id, 'approved')}>{t.approve}</button>}
+                          {r.status !== 'rejected' && <button type="button" className="btn btn-danger btn-sm" onClick={() => handleModerateReview(r.id, 'rejected')}>{t.reject}</button>}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {tab === 'reports' && (
+            <div tabIndex={0} role="region" aria-labelledby="rep-caption" className="table-wrapper">
+              <table className="data-table">
+                <caption id="rep-caption">{t.navReports} ({reports.length})</caption>
+                <thead><tr><th>{t.colTitle}</th><th>{t.colType}</th><th>{t.colDetails}</th><th>{t.colStatus}</th><th>{t.colActions}</th></tr></thead>
+                <tbody>
+                  {reports.length === 0 ? <tr><td colSpan={5}>{t.noData}</td></tr> : reports.map((rep) => (
+                    <tr key={rep.id}>
+                      <th>{rep.title}</th>
+                      <td data-label={t.colType}><span className="badge badge-teal">{rep.report_type}</span></td>
+                      <td data-label={t.colDetails}>{rep.details}</td>
+                      <td data-label={t.colStatus}><span className={`badge ${rep.status === 'resolved' ? 'badge-pine' : rep.status === 'rejected' ? 'badge-danger' : 'badge-caution'}`}>{t[rep.status]}</span></td>
+                      <td data-label={t.colActions}>
+                        <div className="row-actions">
+                          <button type="button" className="btn btn-outline btn-sm" onClick={() => handleReportStatus(rep.id, 'in_review')}>{t.in_review}</button>
+                          <button type="button" className="btn btn-success btn-sm" onClick={() => handleReportStatus(rep.id, 'resolved')}>{t.resolved}</button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {tab === 'users' && isSuper && (
+            <>
+              <div className="toolbar">
+                <span />
+                <button type="button" className="btn btn-primary" onClick={() => setUserModalOpen(true)}>+ {t.addUser}</button>
+              </div>
+              <div tabIndex={0} role="region" aria-labelledby="users-caption" className="table-wrapper">
+                <table className="data-table">
+                  <caption id="users-caption">{t.navUsers}</caption>
+                  <thead><tr><th>{t.fieldFullName}</th><th>{t.email}</th><th>{t.fieldRole}</th><th>{t.colActive}</th></tr></thead>
+                  <tbody>
+                    {users.map((u) => (
+                      <tr key={u.id}>
+                        <th>{u.full_name}</th>
+                        <td data-label={t.email}><span className="ltr">{u.email}</span></td>
+                        <td data-label={t.fieldRole}><span className="badge badge-teal">{u.role}</span></td>
+                        <td data-label={t.colActive}>{u.is_active ? t.active : t.inactive}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+
+          {tab === 'audit' && isSuper && (
+            <div tabIndex={0} role="region" aria-labelledby="audit-caption" className="table-wrapper">
+              <table className="data-table">
+                <caption id="audit-caption">{t.navAudit}</caption>
+                <thead><tr><th>{t.colAction}</th><th>{t.colActor}</th><th>{t.colEntity}</th><th>{t.colTime}</th></tr></thead>
+                <tbody>
+                  {auditLogs.map((a) => (
+                    <tr key={a.id}>
+                      <th><span className="ltr">{a.action}</span></th>
+                      <td data-label={t.colActor}><span className="ltr">{a.actor_email}</span></td>
+                      <td data-label={t.colEntity}><span className="ltr">{a.entity_type} {a.entity_id}</span></td>
+                      <td data-label={t.colTime}><span className="ltr">{new Date(a.created_at).toLocaleString()}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* Place Create/Edit Modal with Real Image Preview, Gallery, and Leaflet Coordinate Picker */}
+      <Modal
+        open={placeModalOpen}
+        titleId="place-modal-title"
+        title={editingPlaceId ? t.editPlace : t.addPlace}
+        onClose={() => setPlaceModalOpen(false)}
+      >
+        {modalError && <div className="toast err" style={{ marginBlockEnd: '0.9rem' }}>{modalError}</div>}
+        <form onSubmit={handleSavePlace} className="form-grid">
+          <div className="form-field full">
+            <label>{t.uploadImage} (JPEG / PNG / WebP / GIF ≤ 10MB)</label>
+            <div className="cover-upload-box">
+              <img
+                src={resolveMediaUrl(placeForm.image_url, placeForm.image_key)}
+                alt=""
+                className="cover-preview-img"
+              />
+              <div style={{ display: 'grid', gap: '0.5rem' }}>
+                <label className="btn btn-primary btn-sm upload-inline-label" style={{ width: 'fit-content' }}>
+                  {uploading ? t.uploading : (lang === 'ar' ? 'اختيار ونشر صورة الغلاف' : 'Choisir & publier la photo')}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      handleImagePick(e.target.files?.[0]);
+                      e.currentTarget.value = '';
+                    }}
+                  />
+                </label>
+                {placeForm.image_url && (
+                  <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span className="ltr" style={{ fontSize: '0.78rem', color: 'var(--pine)' }}>{placeForm.image_url}</span>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setPlaceForm((prev) => ({ ...prev, image_url: '' }))}>
+                      {lang === 'ar' ? 'إزالة واسترجاع الافتراضي' : 'Réinitialiser'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {editingPlaceId && (
+            <div className="form-field full">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <label>{lang === 'ar' ? 'معرض الصور الإضافية للمعلم/الشاطئ' : 'Galerie photo supplémentaire'} ({placeGallery.length})</label>
+                <label className="btn btn-outline btn-sm upload-inline-label">
+                  {galleryUploading ? t.uploading : (lang === 'ar' ? '+ إضافة صورة للمعرض' : '+ Ajouter à la galerie')}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      handleGalleryUpload(e.target.files?.[0]);
+                      e.currentTarget.value = '';
+                    }}
+                  />
+                </label>
+              </div>
+              {placeGallery.length > 0 && (
+                <div className="gallery-grid">
+                  {placeGallery.map((m) => (
+                    <div key={m.id} className="gallery-item">
+                      <img src={resolveMediaUrl(m.url)} alt="" />
+                      <button type="button" className="gallery-del-btn" aria-label="Delete" onClick={() => handleGalleryDelete(m.id)}>×</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="form-field"><label>{t.fieldNameAr}</label><input required value={placeForm.name_ar} onChange={(e) => setPlaceForm({ ...placeForm, name_ar: e.target.value })} /></div>
+          <div className="form-field"><label>{t.fieldNameFr}</label><input className="ltr" required value={placeForm.name_fr} onChange={(e) => setPlaceForm({ ...placeForm, name_fr: e.target.value })} /></div>
+          <div className="form-field"><label>{t.fieldSlug}</label><input className="ltr" required pattern="[a-z0-9-]+" value={placeForm.slug} onChange={(e) => setPlaceForm({ ...placeForm, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, '-') })} /></div>
+          <div className="form-field">
+            <label>{t.colCategory}</label>
+            <select value={placeForm.category_id} onChange={(e) => setPlaceForm({ ...placeForm, category_id: e.target.value })}>
+              {categories.map((c) => <option key={c.id} value={c.id}>{lang === 'ar' ? c.name_ar : c.name_fr}</option>)}
+            </select>
+          </div>
+          <div className="form-field"><label>{t.fieldSummaryAr}</label><input required value={placeForm.summary_ar} onChange={(e) => setPlaceForm({ ...placeForm, summary_ar: e.target.value })} /></div>
+          <div className="form-field"><label>{t.fieldSummaryFr}</label><input className="ltr" required value={placeForm.summary_fr} onChange={(e) => setPlaceForm({ ...placeForm, summary_fr: e.target.value })} /></div>
+          <div className="form-field full"><label>{t.fieldDescAr}</label><textarea required minLength={10} value={placeForm.description_ar} onChange={(e) => setPlaceForm({ ...placeForm, description_ar: e.target.value })} /></div>
+          <div className="form-field full"><label>{t.fieldDescFr}</label><textarea className="ltr" required minLength={10} value={placeForm.description_fr} onChange={(e) => setPlaceForm({ ...placeForm, description_fr: e.target.value })} /></div>
+
+          {placeModalOpen && (
+            <div className="form-field full">
+              <label>{lang === 'ar' ? 'تحديد الموقع على الخريطة الواقعية' : 'Position sur la carte réelle'}</label>
+              <PlaceLocationPicker
+                latitude={placeForm.latitude ? Number(placeForm.latitude) : 37.06504}
+                longitude={placeForm.longitude ? Number(placeForm.longitude) : 7.37998}
+                lang={lang}
+                onChange={(lat, lng) => setPlaceForm((prev) => ({ ...prev, latitude: String(lat), longitude: String(lng), coordinates_verified: true }))}
+              />
+            </div>
+          )}
+
+          <div className="form-field"><label>{t.fieldLat}</label><input className="ltr" type="number" step="0.00001" value={placeForm.latitude} onChange={(e) => setPlaceForm({ ...placeForm, latitude: e.target.value })} /></div>
+          <div className="form-field"><label>{t.fieldLng}</label><input className="ltr" type="number" step="0.00001" value={placeForm.longitude} onChange={(e) => setPlaceForm({ ...placeForm, longitude: e.target.value })} /></div>
+          <div className="form-field">
+            <label>{t.colStatus}</label>
+            <select value={placeForm.verification_status} onChange={(e) => setPlaceForm({ ...placeForm, verification_status: e.target.value as 'verified' | 'pending_field_check' | 'seasonal_update' })}>
+              <option value="verified">{t.verified}</option>
+              <option value="pending_field_check">{t.pending_field_check}</option>
+              <option value="seasonal_update">{t.seasonal_update}</option>
+            </select>
+          </div>
+          <div className="form-field">
+            <label>{t.colSwim}</label>
+            <select value={placeForm.swimming_status} onChange={(e) => setPlaceForm({ ...placeForm, swimming_status: e.target.value as 'allowed' | 'caution' | 'prohibited' | 'not_applicable' })}>
+              <option value="allowed">{t.allowed}</option>
+              <option value="caution">{t.caution}</option>
+              <option value="prohibited">{t.prohibited}</option>
+              <option value="not_applicable">{t.not_applicable}</option>
+            </select>
+          </div>
+          <div className="form-field">
+            <label>{t.fieldDifficulty}</label>
+            <select value={placeForm.access_difficulty} onChange={(e) => setPlaceForm({ ...placeForm, access_difficulty: e.target.value as 'easy' | 'moderate' | 'rugged' })}>
+              <option value="easy">{t.easy}</option>
+              <option value="moderate">{t.moderate}</option>
+              <option value="rugged">{t.rugged}</option>
+            </select>
+          </div>
+          <div className="form-field">
+            <label>{t.fieldImageKey}</label>
+            <select className="ltr" value={placeForm.image_key} onChange={(e) => setPlaceForm({ ...placeForm, image_key: e.target.value })}>
+              {IMAGE_KEYS.map((k) => <option key={k} value={k}>{k}</option>)}
+            </select>
+          </div>
+          <div className="form-field full"><label>{t.fieldSource}</label><input value={placeForm.source_note} onChange={(e) => setPlaceForm({ ...placeForm, source_note: e.target.value })} /></div>
+          <div className="checkbox-row">
+            <label><input type="checkbox" checked={placeForm.coordinates_verified} onChange={(e) => setPlaceForm({ ...placeForm, coordinates_verified: e.target.checked })} /> {t.fieldCoordsVerified}</label>
+            <label><input type="checkbox" checked={placeForm.is_featured} onChange={(e) => setPlaceForm({ ...placeForm, is_featured: e.target.checked })} /> {t.fieldFeatured}</label>
+            <label><input type="checkbox" checked={placeForm.is_published} onChange={(e) => setPlaceForm({ ...placeForm, is_published: e.target.checked })} /> {t.fieldPublished}</label>
+          </div>
+          <div className="form-footer full">
+            <button type="button" className="btn btn-outline" onClick={() => setPlaceModalOpen(false)}>{t.cancel}</button>
+            <button type="submit" className="btn btn-primary">{t.save}</button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Event Modal */}
+      <Modal open={eventModalOpen} titleId="evt-modal-title" title={t.addEvent} onClose={() => setEventModalOpen(false)}>
+        <form onSubmit={handleCreateEvent} className="form-grid">
+          <div className="form-field"><label>{t.fieldNameAr}</label><input required value={eventForm.title_ar} onChange={(e) => setEventForm({ ...eventForm, title_ar: e.target.value })} /></div>
+          <div className="form-field"><label>{t.fieldNameFr}</label><input className="ltr" required value={eventForm.title_fr} onChange={(e) => setEventForm({ ...eventForm, title_fr: e.target.value })} /></div>
+          <div className="form-field full"><label>{t.fieldDescAr}</label><textarea required value={eventForm.body_ar} onChange={(e) => setEventForm({ ...eventForm, body_ar: e.target.value })} /></div>
+          <div className="form-field full"><label>{t.fieldDescFr}</label><textarea className="ltr" required value={eventForm.body_fr} onChange={(e) => setEventForm({ ...eventForm, body_fr: e.target.value })} /></div>
+          <div className="form-field">
+            <label>{t.colType}</label>
+            <select value={eventForm.event_type} onChange={(e) => setEventForm({ ...eventForm, event_type: e.target.value })}>
+              <option value="alert">alert</option><option value="season">season</option><option value="heritage">heritage</option><option value="festival">festival</option>
+            </select>
+          </div>
+          <div className="form-field"><label>{t.fieldStart}</label><input className="ltr" type="date" value={eventForm.starts_at} onChange={(e) => setEventForm({ ...eventForm, starts_at: e.target.value })} /></div>
+          <div className="form-footer full">
+            <button type="button" className="btn btn-outline" onClick={() => setEventModalOpen(false)}>{t.cancel}</button>
+            <button type="submit" className="btn btn-primary">{t.save}</button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Emergency Modal */}
+      <Modal open={emgModalOpen} titleId="emg-modal-title" title={t.addEmergency} onClose={() => setEmgModalOpen(false)}>
+        <form onSubmit={handleCreateEmergency} className="form-grid">
+          <div className="form-field"><label>{t.fieldNameAr}</label><input required value={emgForm.label_ar} onChange={(e) => setEmgForm({ ...emgForm, label_ar: e.target.value })} /></div>
+          <div className="form-field"><label>{t.fieldNameFr}</label><input className="ltr" required value={emgForm.label_fr} onChange={(e) => setEmgForm({ ...emgForm, label_fr: e.target.value })} /></div>
+          <div className="form-field"><label>{t.fieldNumber}</label><input className="ltr" required value={emgForm.number} onChange={(e) => setEmgForm({ ...emgForm, number: e.target.value })} /></div>
+          <div className="form-field">
+            <label>{t.colCategory}</label>
+            <select value={emgForm.category} onChange={(e) => setEmgForm({ ...emgForm, category: e.target.value })}>
+              <option value="municipality">municipality</option><option value="civil_protection">civil_protection</option><option value="police">police</option><option value="gendarmerie">gendarmerie</option><option value="medical">medical</option><option value="maritime">maritime</option>
+            </select>
+          </div>
+          <div className="form-footer full">
+            <button type="button" className="btn btn-outline" onClick={() => setEmgModalOpen(false)}>{t.cancel}</button>
+            <button type="submit" className="btn btn-primary">{t.save}</button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* User Modal */}
+      <Modal open={userModalOpen} titleId="user-modal-title" title={t.addUser} onClose={() => setUserModalOpen(false)}>
+        <form onSubmit={handleCreateUser} className="form-grid">
+          <div className="form-field"><label>{t.fieldFullName}</label><input required value={userForm.full_name} onChange={(e) => setUserForm({ ...userForm, full_name: e.target.value })} /></div>
+          <div className="form-field"><label>{t.email}</label><input className="ltr" type="email" required value={userForm.email} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} /></div>
+          <div className="form-field"><label>{t.password} (≥ 10)</label><input className="ltr" type="password" minLength={10} required value={userForm.password} onChange={(e) => setUserForm({ ...userForm, password: e.target.value })} /></div>
+          <div className="form-field">
+            <label>{t.fieldRole}</label>
+            <select value={userForm.role} onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}>
+              <option value="editor">{t.roleEditor}</option><option value="moderator">{t.roleModerator}</option><option value="super_admin">{t.roleSuperAdmin}</option>
+            </select>
+          </div>
+          <div className="form-footer full">
+            <button type="button" className="btn btn-outline" onClick={() => setUserModalOpen(false)}>{t.cancel}</button>
+            <button type="submit" className="btn btn-primary">{t.save}</button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}

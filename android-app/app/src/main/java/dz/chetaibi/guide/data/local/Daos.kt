@@ -1,0 +1,89 @@
+package dz.chetaibi.guide.data.local
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface GuideDao {
+    @Query("SELECT * FROM categories ORDER BY sortOrder ASC")
+    fun observeCategories(): Flow<List<CategoryEntity>>
+
+    @Query("SELECT COUNT(*) FROM places")
+    suspend fun countPlaces(): Int
+
+    @Query("SELECT * FROM places ORDER BY isFeatured DESC, nameAr ASC")
+    fun observeAllPlaces(): Flow<List<PlaceEntity>>
+
+    @Query("SELECT * FROM places WHERE id = :id LIMIT 1")
+    fun observePlaceById(id: String): Flow<PlaceEntity?>
+
+    @Query("SELECT * FROM itineraries ORDER BY distanceKm ASC")
+    fun observeItineraries(): Flow<List<ItineraryEntity>>
+
+    @Query("SELECT * FROM events ORDER BY eventType ASC, id ASC")
+    fun observeEvents(): Flow<List<EventEntity>>
+
+    @Query("SELECT * FROM emergency_contacts ORDER BY priority ASC")
+    fun observeEmergencyContacts(): Flow<List<EmergencyContactEntity>>
+
+    @Query("SELECT * FROM history_entries ORDER BY sortOrder ASC")
+    fun observeHistory(): Flow<List<HistoryEntryEntity>>
+
+    @Query("SELECT placeId FROM favorites")
+    fun observeFavoriteIds(): Flow<List<String>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertFavorite(fav: FavoriteEntity)
+
+    @Query("DELETE FROM favorites WHERE placeId = :placeId")
+    suspend fun removeFavorite(placeId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCategories(items: List<CategoryEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertPlaces(items: List<PlaceEntity>)
+
+    @Query("DELETE FROM places WHERE id = :id")
+    suspend fun deletePlaceById(id: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertItineraries(items: List<ItineraryEntity>)
+
+    @Query("DELETE FROM itineraries WHERE id = :id")
+    suspend fun deleteItineraryById(id: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertEvents(items: List<EventEntity>)
+
+    @Query("DELETE FROM events WHERE id = :id")
+    suspend fun deleteEventById(id: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertEmergencyContacts(items: List<EmergencyContactEntity>)
+
+    @Query("DELETE FROM emergency_contacts WHERE id = :id")
+    suspend fun deleteEmergencyById(id: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertHistory(items: List<HistoryEntryEntity>)
+
+    // Pending offline outbox
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun enqueueSubmission(item: PendingSubmissionEntity)
+
+    @Query("SELECT * FROM pending_submissions ORDER BY createdAt ASC")
+    suspend fun getPendingSubmissions(): List<PendingSubmissionEntity>
+
+    @Query("SELECT COUNT(*) FROM pending_submissions")
+    fun observePendingCount(): Flow<Int>
+
+    @Query("DELETE FROM pending_submissions WHERE clientUuid = :uuid")
+    suspend fun deleteSubmission(uuid: String)
+
+    @Query("UPDATE pending_submissions SET attempts = attempts + 1, lastError = :error WHERE clientUuid = :uuid")
+    suspend fun markSubmissionAttempt(uuid: String, error: String)
+}
