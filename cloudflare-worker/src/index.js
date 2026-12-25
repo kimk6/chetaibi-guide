@@ -469,10 +469,10 @@ async function handleApi(request, env, url) {
     );
   }
 
-  // LIVE WEATHER & SEA CONDITIONS (Chétaïbi ONLY — Open-Meteo + Marine model, 15-min edge cache)
+  // LIVE WEATHER & SEA CONDITIONS (Chétaïbi ONLY — Open-Meteo + Marine + Smart Seasonal Engine: June 2 - Sep 30)
   if (method === 'GET' && path === '/api/v1/weather') {
     const cache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
-    const cacheKey = new Request(`${url.origin}/api/v1/weather?zone=chetaibi-v1`, { method: 'GET' });
+    const cacheKey = new Request(`${url.origin}/api/v1/weather?zone=chetaibi-v2`, { method: 'GET' });
     if (cache) {
       const hit = await cache.match(cacheKey);
       if (hit) {
@@ -508,36 +508,145 @@ async function handleApi(request, env, url) {
     const cur = w.current || {};
     const mCur = m?.current || {};
     const waveH = typeof mCur.wave_height === 'number' ? mCur.wave_height : null;
+    const waveP = typeof mCur.wave_period === 'number' ? mCur.wave_period : null;
+    const seaTemp = typeof mCur.sea_surface_temperature === 'number' ? mCur.sea_surface_temperature : null;
     const windSpd = typeof cur.wind_speed_10m === 'number' ? cur.wind_speed_10m : 0;
     const gusts = typeof cur.wind_gusts_10m === 'number' ? cur.wind_gusts_10m : 0;
     const code = typeof cur.weather_code === 'number' ? cur.weather_code : 0;
     const stormy = code >= 95 || (code >= 63 && code <= 67) || (code >= 81 && code <= 82);
+    const rainy = code >= 51 && code <= 82;
+
+    // Determine Algeria local month/day from current weather timestamp (timezone=Africa/Algiers)
+    const curDatePart = String(cur.time || '').slice(0, 10);
+    const parts = curDatePart.split('-').map((n) => Number.parseInt(n, 10));
+    const month = parts.length === 3 && !Number.isNaN(parts[1]) ? parts[1] : new Date().getUTCMonth() + 1;
+    const day = parts.length === 3 && !Number.isNaN(parts[2]) ? parts[2] : new Date().getUTCDate();
+
+    // Official Chétaïbi swimming season: June 2 -> September 30
+    const isSummerSeason = (month === 6 && day >= 2) || (month >= 7 && month <= 9);
+    const isShoulderSeason = month === 5 || (month === 6 && day === 1) || month === 10;
+    const seasonId = isSummerSeason ? 'summer' : (isShoulderSeason ? 'shoulder' : 'off_season');
+
+    const season = {
+      id: seasonId,
+      is_swimming_season: isSummerSeason,
+      label_ar: isSummerSeason
+        ? 'موسم الاصطياف الرسمي (2 جوان – 30 سبتمبر)'
+        : isShoulderSeason
+          ? 'فترة انتقالية · خارج الحراسة الرسمية'
+          : 'خارج موسم السباحة المحروسة',
+      label_fr: isSummerSeason
+        ? 'Saison estivale officielle (2 juin – 30 sept.)'
+        : isShoulderSeason
+          ? 'Inter-saison · plages non surveillées'
+          : 'Hors saison balnéaire surveillée',
+      dates_ar: '2 جوان – 30 سبتمبر',
+      dates_fr: '2 juin – 30 septembre',
+    };
+
+    const isRoughSea = stormy || (waveH != null && waveH >= 1.5) || windSpd >= 35 || gusts >= 55;
+    const isModerateSea = (waveH != null && waveH >= 0.9) || windSpd >= 24 || gusts >= 40;
+    const isLightChop = (waveH != null && waveH >= 0.5) || windSpd >= 16;
 
     let level = 'safe';
-    let labelAr = 'مناسب وهادئ للسباحة';
-    let labelFr = 'Mer calme — propice à la baignade';
-    let adviceAr = 'الأمواج خفيفة والرياح معتدلة. يُرجى احترام رايات الحراسة البحرية دائماً.';
-    let adviceFr = 'Houle faible et vent modéré. Respectez toujours les drapeaux de plage.';
+    let labelAr = '';
+    let labelFr = '';
+    let adviceAr = '';
+    let adviceFr = '';
 
-    if (stormy || (waveH != null && waveH >= 1.5) || windSpd >= 35 || gusts >= 55) {
-      level = 'dangerous';
-      labelAr = 'بحر هائج — السباحة غير منصوح بها';
-      labelFr = 'Mer agitée — baignade déconseillée';
-      adviceAr = 'ارتفاع أمواج ملحوظ أو رياح قوية قد تسبب تيارات ساحبة خطرة. التزم بالراية الحمراء.';
-      adviceFr = 'Vagues élevées ou vents forts. Risque de courants dangereux — prudence absolue.';
-    } else if ((waveH != null && waveH >= 0.9) || windSpd >= 24 || gusts >= 40) {
-      level = 'rough';
-      labelAr = 'متموّج — حذر شديد عند السباحة';
-      labelFr = 'Mer peu agitée — grande prudence';
-      adviceAr = 'البحر متموّج نسبياً وغير مناسب للأطفال أو غير المتقنين للسباحة.';
-      adviceFr = 'Mer formée, déconseillée aux enfants et nageurs débutants.';
-    } else if ((waveH != null && waveH >= 0.5) || windSpd >= 16) {
-      level = 'caution';
-      labelAr = 'معتدل — سباحة بحذر';
-      labelFr = 'Mer modérée — vigilance';
-      adviceAr = 'تموجات خفيفة إلى متوسطة؛ اختر الشواطئ المحروسة كالخليج الغربي أو الرمال الذهبية.';
-      adviceFr = 'Légère houle : privilégiez les plages surveillées.';
+    if (isSummerSeason) {
+      if (isRoughSea) {
+        level = 'dangerous';
+        labelAr = 'بحر هائج — السباحة غير منصوح بها';
+        labelFr = 'Mer agitée — baignade déconseillée';
+        adviceAr = 'أمواج عالية أو رياح قوية قد تسبب تيارات خطرة. التزم بالراية الحمراء وتعليمات الحماية المدنية.';
+        adviceFr = 'Vagues fortes ou vent violent. Respectez le drapeau rouge et les maîtres-nageurs.';
+      } else if (isModerateSea) {
+        level = 'rough';
+        labelAr = 'متموّج — حذر شديد عند السباحة';
+        labelFr = 'Mer formée — grande prudence';
+        adviceAr = 'البحر متموّج وغير مناسب للأطفال. يُنصح بالاكتفاء بالشواطئ المحروسة ومراقبة الراية.';
+        adviceFr = 'Mer agitée, déconseillée aux enfants. Restez dans les zones surveillées.';
+      } else if (isLightChop) {
+        level = 'caution';
+        labelAr = 'معتدل — سباحة بحذر';
+        labelFr = 'Mer modérée — vigilance';
+        adviceAr = 'تموجات خفيفة إلى متوسطة؛ اختر الخليج الغربي أو الرمال الذهبية والتزم برايات الحراسة.';
+        adviceFr = 'Légère houle : privilégiez les plages surveillées.';
+      } else {
+        level = 'safe';
+        labelAr = 'مناسب وهادئ للسباحة';
+        labelFr = 'Mer calme — propice à la baignade';
+        adviceAr = 'ظروف مثالية للسباحة في شطايبي. لا تنسَ الواقي الشمسي واحترام رايات الحراسة البحرية.';
+        adviceFr = 'Conditions idéales à Chétaïbi. Pensez à la protection solaire et aux drapeaux.';
+      }
+    } else if (isShoulderSeason) {
+      if (isRoughSea) {
+        level = 'dangerous';
+        labelAr = 'تحذير بحري — رياح وأمواج قوية';
+        labelFr = 'Alerte mer — vagues et vent forts';
+        adviceAr = 'لا توجد حراسة بحرية رسمية (الموسم يبدأ 2 جوان). ابتعد عن الصخور والأرصفة المكشوفة.';
+        adviceFr = 'Plages non surveillées (saison dès le 2 juin). Évitez rochers et jetées.';
+      } else if (isModerateSea) {
+        level = 'rough';
+        labelAr = 'بحر متموّج · خارج الحراسة الرسمية';
+        labelFr = 'Mer agitée · hors surveillance';
+        adviceAr = 'موسم السباحة الرسمي يبدأ 2 جوان؛ يُنصح بالتنزّه الساحلي فقط مع أخذ الحيطة.';
+        adviceFr = 'La saison officielle débute le 2 juin ; privilégiez la promenade côtière.';
+      } else {
+        level = 'caution';
+        labelAr = seaTemp != null && seaTemp < 20
+          ? `مياه باردة نسبياً (${Math.round(seaTemp)}°) · بلا حراسة رسمية`
+          : 'مناسب للتنزّه · بلا حراسة رسمية';
+        labelFr = seaTemp != null && seaTemp < 20
+          ? `Eau fraîche (${Math.round(seaTemp)}°) · sans surveillance`
+          : 'Idéal promenade · sans surveillance';
+        adviceAr = 'قبل 2 جوان أو بعد سبتمبر لا توجد حراسة على الشواطئ. استمتع بالجو الساحلي والمسارات.';
+        adviceFr = 'Hors période 2 juin–30 sept., aucune surveillance active. Profitez des paysages.';
+      }
+    } else {
+      // Off-season (Nov–Apr): NEVER frame as swimming advice — focus on coastal walk, cliff safety, wind & sea view!
+      if (isRoughSea) {
+        level = 'dangerous';
+        labelAr = 'تحذير بحري · رياح وأمواج عالية';
+        labelFr = 'Alerte côtière · houle et vent forts';
+        adviceAr = 'خارج موسم السباحة. يُنصح بالابتعاد عن الصخور الساحلية وأرصفة الميناء وتأجيل القوارب الصغيرة.';
+        adviceFr = 'Hors saison balnéaire. Éloignez-vous des rochers et jetées ; sorties bateau déconseillées.';
+      } else if (rainy) {
+        level = 'rough';
+        labelAr = 'طقس ماطر · خارج موسم السباحة';
+        labelFr = 'Temps pluvieux · hors saison';
+        adviceAr = 'الأمطار تجعل مسالك غابة إيدوغ والشواطئ الصخرية زلقة؛ يُنصح بالحذر عند التنقّل.';
+        adviceFr = 'Sentiers d’Edough et rochers glissants avec la pluie ; soyez prudents.';
+      } else if (isModerateSea) {
+        level = 'caution';
+        labelAr = 'أجواء عاصفة نسبياً للتنزّه';
+        labelFr = 'Vent présent sur la côte';
+        adviceAr = 'خارج موسم السباحة (يبدأ 2 جوان). مناسب للمشاهدة من بعيد مع لباس دافئ وحذر قرب الأمواج.';
+        adviceFr = 'Hors saison (dès le 2 juin). Privilégiez les points de vue abrités.';
+      } else {
+        level = 'safe';
+        labelAr = 'أجواء هادئة ومثالية للتنزّه الساحلي';
+        labelFr = 'Idéal pour une balade côtière';
+        adviceAr = 'خارج موسم السباحة المحروسة (2 جوان – 30 سبتمبر). يوم جميل للمشي قرب الميناء وغابات إيدوغ.';
+        adviceFr = 'Hors saison balnéaire (2 juin–30 sept.). Belle journée pour le port et l’Edough.';
+      }
     }
+
+    // Boating & traditional fishing advisory (valuable for Chétaïbi's fishing port)
+    let boatingLevel = 'safe';
+    let boatingAr = 'ملائم للصيد والقوارب الصغيرة';
+    let boatingFr = 'Favorable à la pêche côtière';
+    if (stormy || (waveH != null && waveH >= 1.3) || windSpd >= 30 || gusts >= 50) {
+      boatingLevel = 'dangerous';
+      boatingAr = 'غير ملائم للصيد التقليدي والإبحار';
+      boatingFr = 'Sorties en mer déconseillées';
+    } else if ((waveH != null && waveH >= 0.7) || windSpd >= 20 || (waveP != null && waveP >= 9)) {
+      boatingLevel = 'caution';
+      boatingAr = 'إبحار بحذر (مراقبة الهبّات والأمواج)';
+      boatingFr = 'Navigation prudente recommandée';
+    }
+    const boatingAdvice = { level: boatingLevel, label_ar: boatingAr, label_fr: boatingFr };
 
     // Align next 24 hourly samples starting from current local hour
     const hTimes = w.hourly?.time || [];
@@ -572,6 +681,27 @@ async function handleApi(request, env, url) {
       });
     }
 
+    // Best calm window in next 18 hours
+    let bestWindowAr = '';
+    let bestWindowFr = '';
+    if (hourly.length > 2) {
+      const candidates = hourly.slice(1, Math.min(18, hourly.length));
+      let best = candidates[0];
+      let bestScore = Infinity;
+      for (const h of candidates) {
+        const wScore = (h.wind_speed ?? 20) + (h.wave_height ?? 1) * 18 + (h.precip_probability ?? 0) * 0.6;
+        if (wScore < bestScore) {
+          bestScore = wScore;
+          best = h;
+        }
+      }
+      const hh = String(best.time || '').split('T')[1]?.slice(0, 5) || '';
+      if (hh) {
+        bestWindowAr = `أهدأ فترة متوقعة خلال الساعات القادمة حوالي الساعة ${hh}`;
+        bestWindowFr = `Créneau le plus calme attendu vers ${hh}`;
+      }
+    }
+
     const dTimes = w.daily?.time || [];
     const daily = dTimes.map((date, i) => ({
       date,
@@ -594,6 +724,7 @@ async function handleApi(request, env, url) {
         latitude: 37.0681,
         longitude: 7.3814,
       },
+      season,
       current: {
         time: cur.time || new Date().toISOString(),
         temperature: cur.temperature_2m ?? null,
@@ -611,8 +742,8 @@ async function handleApi(request, env, url) {
       marine: {
         wave_height: waveH,
         wave_direction: mCur.wave_direction ?? null,
-        wave_period: mCur.wave_period ?? null,
-        sea_surface_temperature: mCur.sea_surface_temperature ?? null,
+        wave_period: waveP,
+        sea_surface_temperature: seaTemp,
         swell_wave_height: mCur.swell_wave_height ?? null,
         swell_wave_period: mCur.swell_wave_period ?? null,
       },
@@ -623,6 +754,9 @@ async function handleApi(request, env, url) {
         advice_ar: adviceAr,
         advice_fr: adviceFr,
       },
+      boating_advice: boatingAdvice,
+      best_window_ar: bestWindowAr,
+      best_window_fr: bestWindowFr,
       hourly,
       daily,
       fetched_at: new Date().toISOString(),
