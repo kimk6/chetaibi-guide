@@ -10,20 +10,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.DirectionsBus
@@ -36,13 +40,11 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Storefront
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,13 +59,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dz.chetaibi.guide.data.local.CategoryEntity
 import dz.chetaibi.guide.data.local.DirectoryItemEntity
 import dz.chetaibi.guide.data.local.PlaceEntity
@@ -86,6 +91,33 @@ private fun directoryIcon(cat: String): ImageVector = when (cat) {
     else -> Icons.Default.Place
 }
 
+private fun formatPlaceCount(count: Int, isArabic: Boolean): String {
+    if (!isArabic) return if (count == 1) "1 lieu" else "$count lieux"
+    return when {
+        count == 0 -> "لا توجد معالم"
+        count == 1 -> "معلم واحد"
+        count == 2 -> "معلمان"
+        count in 3..10 -> "$count معالم"
+        else -> "$count معلماً"
+    }
+}
+
+private fun formatFacilityCount(count: Int, isArabic: Boolean): String {
+    if (!isArabic) return if (count == 1) "1 service" else "$count services"
+    return when {
+        count == 0 -> "لا توجد مرافق"
+        count == 1 -> "مرفق واحد"
+        count == 2 -> "مرفقان"
+        count in 3..10 -> "$count مرافق"
+        else -> "$count مرفقاً"
+    }
+}
+
+/**
+ * Completely redesigned Explore & Directory ("اكتشف" + "دليل شطايبي").
+ * Streamlined compact header leaves ~60% more room for real cards, borderless soft filter pills,
+ * dropdown sort menu, proper Arabic pluralization, quick emergency strip & slim contact cards!
+ */
 @Composable
 fun ExploreScreen(
     categories: List<CategoryEntity>,
@@ -99,10 +131,14 @@ fun ExploreScreen(
     onToggleFavorite: (String) -> Unit,
 ) {
     val palette = LocalChetaibiPalette.current
-    var activeTab by remember { mutableIntStateOf(0) } // 0 Places & Landmarks, 1 Directory (دليل شطايبي)
+    val context = LocalContext.current
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+    var activeTab by remember { mutableIntStateOf(0) } // 0 Places & Landmarks, 1 Directory
     var query by remember { mutableStateOf("") }
     var selectedCatId by remember(initialCategoryId) { mutableStateOf(initialCategoryId ?: "all") }
-    var sortMode by remember { mutableIntStateOf(0) } // 0 default, 1 nearest, 2 top rated
+    var sortMode by remember { mutableIntStateOf(0) } // 0 featured, 1 nearest, 2 top rated
+    var sortMenuOpen by remember { mutableStateOf(false) }
     var selectedDirCat by remember { mutableStateOf("all") }
 
     val filteredPlaces = remember(places, query, selectedCatId, sortMode) {
@@ -142,13 +178,22 @@ fun ExploreScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+    val sortLabels = if (s.isArabic) listOf("المميزة", "الأقرب", "الأعلى تقييماً") else listOf("Sélection", "Proches", "Mieux notés")
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding(),
+    ) {
+        // Ultra-clean compact header (frees maximum screen height for cards!)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 12.dp, bottom = 6.dp),
+                .padding(top = 10.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            // Row 1: Title + Count + Segmented Pill Switcher
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -156,200 +201,200 @@ fun ExploreScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = if (activeTab == 0) s.navExplore else if (s.isArabic) "دليل شطايبي" else "Annuaire",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Black,
-                )
-                Text(
-                    text = if (activeTab == 0) {
-                        if (s.isArabic) "${filteredPlaces.size} معلم" else "${filteredPlaces.size} lieux"
-                    } else {
-                        if (s.isArabic) "${filteredDirectory.size} مرفق" else "${filteredDirectory.size} services"
-                    },
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+                Column {
+                    Text(
+                        text = if (activeTab == 0) s.navExplore else if (s.isArabic) "دليل شطايبي" else "Annuaire",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Black,
+                    )
+                    Text(
+                        text = if (activeTab == 0) {
+                            formatPlaceCount(filteredPlaces.size, s.isArabic)
+                        } else {
+                            formatFacilityCount(filteredDirectory.size, s.isArabic)
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
 
-            // Sleek 2-tab pill switcher: الأماكن والمعالم | دليل شطايبي
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                // Compact inline 2-tab pill switcher
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f),
+                    shape = RoundedCornerShape(999.dp),
                 ) {
-                    val tabTitles = if (s.isArabic) {
-                        listOf("الأماكن والمعالم", "دليل شطايبي")
-                    } else {
-                        listOf("Lieux & Plages", "Annuaire")
-                    }
-                    tabTitles.forEachIndexed { idx, label ->
-                        val active = activeTab == idx
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(40.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(if (active) palette.primary else Color.Transparent)
-                                .springClickable(scaleDown = 0.96f) { activeTab = idx },
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                color = if (active) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
+                    Row(
+                        modifier = Modifier.padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        val tabTitles = if (s.isArabic) listOf("الأماكن", "الدليل") else listOf("Lieux", "Annuaire")
+                        tabTitles.forEachIndexed { idx, label ->
+                            val active = activeTab == idx
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .height(34.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(if (active) palette.primary else Color.Transparent)
+                                    .springClickable(scaleDown = 0.95f) { activeTab = idx }
+                                    .padding(horizontal = 16.dp),
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                    color = if (active) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // Unified soft floating search pill matching HomeScreen
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(20.dp),
-                shadowElevation = 4.dp,
+            // Row 2: Compact Search Bar + Sort Dropdown Button (Places tab)
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                Surface(
+                    color = if (isDark) MaterialTheme.colorScheme.surfaceVariant else Color(0xFFEEF4F7),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFFDCE7EE)),
+                    modifier = Modifier.weight(1f).height(46.dp),
                 ) {
-                    Icon(Icons.Default.Search, contentDescription = null, tint = palette.primary)
-                    BasicTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-                        cursorBrush = SolidColor(palette.primary),
-                        modifier = Modifier.weight(1f),
-                        decorationBox = { inner ->
-                            if (query.isEmpty()) {
-                                Text(
-                                    text = if (activeTab == 0) s.searchHint
-                                    else if (s.isArabic) "ابحث عن مرفق، مؤسسة أو رقم..."
-                                    else "Service, institution, numéro...",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    ) {
+                        Icon(Icons.Default.Search, contentDescription = null, tint = palette.primary, modifier = Modifier.size(20.dp))
+                        BasicTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                            cursorBrush = SolidColor(palette.primary),
+                            modifier = Modifier.weight(1f),
+                            decorationBox = { inner ->
+                                if (query.isEmpty()) {
+                                    Text(
+                                        text = if (activeTab == 0) s.searchHint
+                                        else if (s.isArabic) "ابحث عن مرفق أو رقم..."
+                                        else "Service, numéro...",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                inner()
+                            },
+                        )
+                        if (query.isNotEmpty()) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp).clickable { query = "" },
+                            )
+                        }
+                    }
+                }
+
+                if (activeTab == 0) {
+                    Box {
+                        Surface(
+                            color = if (sortMode > 0) palette.primary.copy(alpha = 0.14f)
+                            else if (isDark) MaterialTheme.colorScheme.surfaceVariant else Color(0xFFEEF4F7),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (sortMode > 0) palette.primary.copy(alpha = 0.45f)
+                                else if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFFDCE7EE),
+                            ),
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clickable { sortMenuOpen = true },
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Default.SwapVert,
+                                    contentDescription = if (s.isArabic) "ترتيب" else "Trier",
+                                    tint = if (sortMode > 0) palette.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(22.dp),
                                 )
                             }
-                            inner()
-                        },
-                    )
-                    if (query.isNotEmpty()) {
-                        Icon(
-                            Icons.Default.Close,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.clickable { query = "" },
-                        )
+                        }
+                        DropdownMenu(expanded = sortMenuOpen, onDismissRequest = { sortMenuOpen = false }) {
+                            sortLabels.forEachIndexed { idx, lbl ->
+                                DropdownMenuItem(
+                                    text = { Text(lbl, fontWeight = if (sortMode == idx) FontWeight.Bold else FontWeight.Normal) },
+                                    trailingIcon = if (sortMode == idx) {
+                                        { Icon(Icons.Default.Check, contentDescription = null, tint = palette.primary, modifier = Modifier.size(18.dp)) }
+                                    } else null,
+                                    onClick = {
+                                        sortMode = idx
+                                        sortMenuOpen = false
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
             }
 
+            // Row 3: Sleek Borderless Tonal Category Pills (replaces harsh outlined FilterChips!)
             if (activeTab == 0) {
-                // Places categories row
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     item {
-                        FilterChip(
-                            selected = selectedCatId == "all",
+                        SoftPillChip(
+                            label = s.allCategories,
+                            active = selectedCatId == "all",
+                            accent = palette.primary,
                             onClick = { selectedCatId = "all" },
-                            label = { Text(s.allCategories, maxLines = 1, softWrap = false) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = palette.primary.copy(alpha = 0.16f),
-                                selectedLabelColor = palette.primaryDark,
-                            ),
                         )
                     }
                     items(categories, key = { it.id }) { cat ->
-                        FilterChip(
-                            selected = selectedCatId == cat.id,
+                        SoftPillChip(
+                            label = if (s.isArabic) cat.nameAr else cat.nameFr,
+                            active = selectedCatId == cat.id,
+                            accent = palette.primary,
                             onClick = { selectedCatId = cat.id },
-                            label = { Text(if (s.isArabic) cat.nameAr else cat.nameFr, maxLines = 1, softWrap = false) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = palette.primary.copy(alpha = 0.16f),
-                                selectedLabelColor = palette.primaryDark,
-                            ),
                         )
                     }
                 }
-
-                // Quick smart sort bar
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    val sorts = if (s.isArabic) listOf("المميزة", "الأقرب", "الأعلى تقييماً") else listOf("Sélection", "Proches", "Mieux notés")
-                    sorts.forEachIndexed { idx, lbl ->
-                        val active = sortMode == idx
-                        Surface(
-                            color = if (active) palette.primary else MaterialTheme.colorScheme.surfaceVariant,
-                            shape = RoundedCornerShape(999.dp),
-                            modifier = Modifier.clickable { sortMode = idx },
-                        ) {
-                            Text(
-                                text = lbl,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (active) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                            )
-                        }
-                    }
-                }
             } else {
-                // Directory categories row
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(DIRECTORY_CATEGORIES, key = { it.id }) { cat ->
-                        val selected = selectedDirCat == cat.id
-                        FilterChip(
-                            selected = selected,
+                        SoftPillChip(
+                            label = if (s.isArabic) cat.labelAr else cat.labelFr,
+                            active = selectedDirCat == cat.id,
+                            accent = cat.tint,
                             onClick = { selectedDirCat = cat.id },
-                            label = {
-                                Text(
-                                    text = if (s.isArabic) cat.labelAr else cat.labelFr,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = cat.tint.copy(alpha = 0.15f),
-                                selectedLabelColor = cat.tint,
-                            ),
                         )
                     }
                 }
             }
         }
 
+        // Content lists
         if (activeTab == 0) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 116.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 116.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 if (filteredPlaces.isEmpty()) {
@@ -377,9 +422,73 @@ fun ExploreScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 116.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 116.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                // Quick 1-tap emergency dial strip on unfiltered Directory view
+                if (selectedDirCat == "all" && query.isBlank()) {
+                    item(key = "quick_emergency_bar") {
+                        Column(
+                            modifier = Modifier.padding(bottom = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = if (s.isArabic) "أرقام الاستعجال السريعة" else "Numéros d’urgence",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                val quickNums = listOf(
+                                    Triple("14", if (s.isArabic) "الحماية" else "Prot. civ.", Color(0xFFDC2626)),
+                                    Triple("16", if (s.isArabic) "الإسعاف" else "SAMU", Color(0xFFE11D48)),
+                                    Triple("1055", if (s.isArabic) "الدرك" else "Gend.", Color(0xFF1D4ED8)),
+                                    Triple("17", if (s.isArabic) "الأمن" else "Police", Color(0xFF0284C7)),
+                                )
+                                quickNums.forEach { (num, lbl, col) ->
+                                    Surface(
+                                        color = col.copy(alpha = if (isDark) 0.18f else 0.09f),
+                                        border = BorderStroke(1.dp, col.copy(alpha = 0.25f)),
+                                        shape = RoundedCornerShape(16.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .springClickable(scaleDown = 0.94f) {
+                                                runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$num"))) }
+                                            },
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(vertical = 9.dp, horizontal = 4.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(1.dp),
+                                        ) {
+                                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                                Text(
+                                                    text = num,
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.Black,
+                                                    color = col,
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                            Text(
+                                                text = lbl,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                textAlign = TextAlign.Center,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 if (filteredDirectory.isEmpty()) {
                     item {
                         Text(
@@ -400,6 +509,40 @@ fun ExploreScreen(
 }
 
 @Composable
+private fun SoftPillChip(
+    label: String,
+    active: Boolean,
+    accent: Color,
+    onClick: () -> Unit,
+) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    Surface(
+        color = if (active) accent else if (isDark) MaterialTheme.colorScheme.surfaceVariant else Color(0xFFEEF4F7),
+        shape = RoundedCornerShape(999.dp),
+        modifier = Modifier
+            .height(34.dp)
+            .springClickable(scaleDown = 0.95f, onClick = onClick),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 14.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                color = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+    }
+}
+
+/**
+ * Slim, crisp, scannable Directory contact card (replaces bloated full-width call bars!).
+ */
+@Composable
 private fun DirectoryItemCard(entry: DirectoryItemEntity, s: AppStrings) {
     val context = LocalContext.current
     val palette = LocalChetaibiPalette.current
@@ -410,190 +553,180 @@ private fun DirectoryItemCard(entry: DirectoryItemEntity, s: AppStrings) {
     val hasCoords = entry.latitude != null && entry.longitude != null
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 3.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.50f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(meta.tint.copy(alpha = 0.12f)),
             ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(meta.tint.copy(alpha = 0.13f)),
+                Icon(
+                    imageVector = directoryIcon(entry.category),
+                    contentDescription = null,
+                    tint = meta.tint,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = directoryIcon(entry.category),
-                        contentDescription = null,
-                        tint = meta.tint,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Surface(
-                            color = meta.tint.copy(alpha = 0.12f),
-                            shape = RoundedCornerShape(999.dp),
-                        ) {
-                            Text(
-                                text = if (s.isArabic) meta.labelAr else meta.labelFr,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = meta.tint,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                            )
-                        }
-                        if (hasPhone) {
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                Text(
-                                    text = entry.phone,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = palette.primary,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                            }
-                        }
-                    }
-
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Surface(
+                        color = meta.tint.copy(alpha = 0.11f),
+                        shape = RoundedCornerShape(999.dp),
+                    ) {
+                        Text(
+                            text = if (s.isArabic) meta.labelAr else meta.labelFr,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            color = meta.tint,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+
+                if (desc.isNotBlank()) {
+                    Text(
+                        text = desc,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
+                }
 
-                    if (desc.isNotBlank()) {
+                if (entry.addressAr.isNotBlank()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(Icons.Default.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(13.dp))
                         Text(
-                            text = desc,
-                            style = MaterialTheme.typography.bodySmall,
+                            text = entry.addressAr,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 3,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
-            }
-
-            if (entry.addressAr.isNotBlank() || entry.openingHoursAr.isNotBlank()) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (entry.addressAr.isNotBlank()) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Icon(
-                                Icons.Default.LocationOn,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(15.dp),
-                            )
-                            Text(
-                                text = entry.addressAr,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    if (entry.openingHoursAr.isNotBlank()) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Icon(
-                                Icons.Default.Schedule,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(15.dp),
-                            )
-                            Text(
-                                text = entry.openingHoursAr,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                if (entry.openingHoursAr.isNotBlank()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(Icons.Default.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(13.dp))
+                        Text(
+                            text = entry.openingHoursAr,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
-            }
 
-            if (hasPhone || hasCoords) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (hasPhone) {
-                        Button(
-                            onClick = {
-                                val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${entry.phone.trim()}"))
-                                runCatching { context.startActivity(intent) }
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = palette.primary),
-                            contentPadding = PaddingValues(horizontal = 12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(42.dp),
-                        ) {
-                            Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(17.dp))
-                            Text(
-                                text = if (s.isArabic) "اتصال" else "Appeler",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(start = 6.dp),
-                            )
+                if (hasPhone || hasCoords) {
+                    Row(
+                        modifier = Modifier.padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (hasPhone) {
+                            Surface(
+                                color = palette.primary.copy(alpha = 0.13f),
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier
+                                    .height(34.dp)
+                                    .springClickable(scaleDown = 0.95f) {
+                                        runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${entry.phone.trim()}"))) }
+                                    },
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Icon(Icons.Default.Call, contentDescription = null, tint = palette.primaryDark, modifier = Modifier.size(15.dp))
+                                    Text(
+                                        text = if (s.isArabic) "اتصال" else "Appeler",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = palette.primaryDark,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                        Text(
+                                            text = "· ${entry.phone}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = palette.primaryDark,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    }
+                                }
+                            }
                         }
-                    }
-                    if (hasCoords) {
-                        val lat = entry.latitude!!
-                        val lng = entry.longitude!!
-                        OutlinedButton(
-                            onClick = {
-                                val uri = Uri.parse("geo:$lat,$lng?q=$lat,$lng(${Uri.encode(title)})")
-                                val intent = Intent(Intent.ACTION_VIEW, uri)
-                                runCatching { context.startActivity(intent) }
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, palette.primary.copy(alpha = 0.5f)),
-                            contentPadding = PaddingValues(horizontal = 12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(42.dp),
-                        ) {
-                            Icon(Icons.Default.Directions, contentDescription = null, tint = palette.primary, modifier = Modifier.size(17.dp))
-                            Text(
-                                text = if (s.isArabic) "الاتجاهات" else "Itinéraire",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = palette.primary,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(start = 6.dp),
-                            )
+                        if (hasCoords) {
+                            val lat = entry.latitude!!
+                            val lng = entry.longitude!!
+                            Surface(
+                                color = Color.Transparent,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier
+                                    .height(34.dp)
+                                    .springClickable(scaleDown = 0.95f) {
+                                        val uri = Uri.parse("geo:$lat,$lng?q=$lat,$lng(${Uri.encode(title)})")
+                                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                                    },
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Icon(Icons.Default.Directions, contentDescription = null, tint = palette.primary, modifier = Modifier.size(15.dp))
+                                    Text(
+                                        text = if (s.isArabic) "الاتجاهات" else "Itinéraire",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                            }
                         }
                     }
                 }

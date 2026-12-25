@@ -131,7 +131,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                 val currentRoute = backStack?.destination?.route
 
                 // Automatically switch Status Bar icons between white (on dark Hero/Weather) and dark (on light screens/scrolled Home!)
-                val screenHasDarkTop = currentRoute == "weather" || (currentRoute == "home" && homeHeroVisible)
+                val screenHasDarkTop = currentRoute == "weather" || currentRoute == "heritage" || (currentRoute == "home" && homeHeroVisible)
                 SideEffect {
                     val window = (view.context as? Activity)?.window ?: return@SideEffect
                     val controller = WindowInsetsControllerCompat(window, view)

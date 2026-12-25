@@ -244,6 +244,7 @@ fun PlaceCard(
     onToggleFavorite: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val palette = dz.chetaibi.guide.ui.theme.LocalChetaibiPalette.current
     val distKm = remember(place.latitude, place.longitude) {
         if (place.latitude != null && place.longitude != null) {
             GeoUtils.haversineKm(GeoUtils.CHETAIBI_CENTER_LAT, GeoUtils.CHETAIBI_CENTER_LNG, place.latitude, place.longitude)
@@ -256,20 +257,22 @@ fun PlaceCard(
             .trim()
     }
     val isExcursion = place.id == "plc-cap-de-fer" || place.nameAr.contains("رحلة مجاورة")
+    val inSwimSeason = dz.chetaibi.guide.ui.util.ChetaibiSeason.isSwimmingSeasonNow()
 
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(22.dp),
+            .springClickable(scaleDown = 0.985f, onClick = onClick),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.50f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         Column {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(186.dp),
+                    .height(176.dp),
             ) {
                 PlaceMediaImage(
                     imageUrl = place.imageUrl,
@@ -283,26 +286,64 @@ fun PlaceCard(
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color.Black.copy(alpha = 0.1f), Color.Transparent, Color(0xFF0A252C).copy(alpha = 0.58f))
+                                0.0f to Color.Black.copy(alpha = 0.14f),
+                                0.45f to Color.Transparent,
+                                1.0f to Color(0xFF061E29).copy(alpha = 0.62f),
                             )
                         )
                 )
-                IconButton(
-                    onClick = onToggleFavorite,
+
+                // Top-Start: Excursion or Verified badge for immediate scan clarity
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(12.dp),
+                ) {
+                    if (isExcursion) {
+                        Surface(color = palette.secondary, shape = RoundedCornerShape(999.dp)) {
+                            Text(
+                                if (s.isArabic) "رحلة مجاورة" else "Excursion",
+                                color = Color(0xFF14213D),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                    } else if (place.verificationStatus == "verified") {
+                        Surface(color = Color(0xFF061E29).copy(alpha = 0.58f), shape = RoundedCornerShape(999.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            ) {
+                                Icon(Icons.Default.Verified, contentDescription = null, tint = Color(0xFF34D399), modifier = Modifier.size(13.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(s.verifiedBadge, color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+
+                // Top-End: Refined dark glass favorite heart
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(10.dp)
+                        .padding(12.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.92f))
-                        .size(40.dp),
+                        .background(Color(0xFF061E29).copy(alpha = 0.48f))
+                        .springClickable(scaleDown = 0.86f, onClick = onToggleFavorite),
                 ) {
                     Icon(
                         imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                         contentDescription = null,
-                        tint = if (isFavorite) HarborTerracotta else TealDeep,
-                        modifier = Modifier.size(20.dp),
+                        tint = if (isFavorite) palette.accent else Color.White,
+                        modifier = Modifier.size(19.dp),
                     )
                 }
+
+                // Bottom-Start: Rating & distance pills
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier
@@ -310,55 +351,54 @@ fun PlaceCard(
                         .padding(12.dp),
                 ) {
                     if (place.avgRating > 0.0) {
-                        Surface(color = Color.Black.copy(alpha = 0.65f), shape = RoundedCornerShape(999.dp)) {
+                        Surface(color = Color(0xFF061E29).copy(alpha = 0.68f), shape = RoundedCornerShape(999.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
-                                Icon(Icons.Default.Star, contentDescription = null, tint = SandGold, modifier = Modifier.size(14.dp))
+                                Icon(Icons.Default.Star, contentDescription = null, tint = SandGold, modifier = Modifier.size(13.dp))
                                 Spacer(Modifier.width(3.dp))
-                                Text(String.format(java.util.Locale.US, "%.1f", place.avgRating), color = Color.White, style = MaterialTheme.typography.labelMedium)
+                                Text(String.format(java.util.Locale.US, "%.1f", place.avgRating), color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                     if (distKm != null) {
-                        Surface(color = Color.White.copy(alpha = 0.92f), shape = RoundedCornerShape(999.dp)) {
+                        Surface(color = Color.White.copy(alpha = 0.94f), shape = RoundedCornerShape(999.dp)) {
                             Text(
                                 text = String.format(java.util.Locale.US, "%.1f %s", distKm, s.kmUnit),
-                                color = TealDeep,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
+                                color = palette.primaryDark,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                             )
                         }
                     }
                 }
             }
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text(
-                    text = cleanTitle,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = (if (s.isArabic) place.summaryAr else place.summaryFr).replace(" (Muharur)", "").replace("(Muharur)", ""),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (isExcursion) {
-                        StatusPill(
-                            if (s.isArabic) "رحلة مجاورة" else "Excursion voisine",
-                            SandGold.copy(alpha = 0.22f),
-                            Color(0xFF5D3A08),
-                        )
-                    }
-                    VerificationBadge(place.verificationStatus, s)
-                    if (place.swimmingStatus != "not_applicable") {
+
+            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = cleanTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (inSwimSeason && place.swimmingStatus != "not_applicable") {
+                        Spacer(Modifier.width(8.dp))
                         SwimStatusBadge(place.swimmingStatus, s)
                     }
                 }
+                Text(
+                    text = (if (s.isArabic) place.summaryAr else place.summaryFr).replace(" (Muharur)", "").replace("(Muharur)", ""),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
