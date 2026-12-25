@@ -19,10 +19,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         MayorEntity::class,
         ArchivePhotoEntity::class,
         ThenAndNowEntity::class,
+        AnnouncementEntity::class,
         FavoriteEntity::class,
         PendingSubmissionEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -115,6 +116,25 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS announcements (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        titleAr TEXT NOT NULL,
+                        titleFr TEXT NOT NULL,
+                        kind TEXT NOT NULL,
+                        imageUrl TEXT NOT NULL,
+                        startsAt TEXT,
+                        endsAt TEXT,
+                        sortOrder INTEGER NOT NULL,
+                        isPublished INTEGER NOT NULL,
+                        version INTEGER NOT NULL
+                    )
+                """.trimIndent())
+            }
+        }
+
         @Volatile
         private var instance: AppDatabase? = null
 
@@ -124,7 +144,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "chetaibi_guide.db",
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
             }
         }
     }

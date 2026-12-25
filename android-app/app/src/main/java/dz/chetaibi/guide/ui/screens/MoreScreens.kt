@@ -3,6 +3,7 @@ package dz.chetaibi.guide.ui.screens
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -27,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DirectionsBus
@@ -35,6 +38,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
@@ -61,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -71,10 +76,13 @@ import androidx.compose.ui.unit.dp
 import dz.chetaibi.guide.data.local.EmergencyContactEntity
 import dz.chetaibi.guide.data.local.PlaceEntity
 import dz.chetaibi.guide.ui.components.PlaceCard
+import dz.chetaibi.guide.ui.components.springClickable
 import dz.chetaibi.guide.ui.i18n.AppStrings
+import dz.chetaibi.guide.ui.theme.ChetaibiPresets
 import dz.chetaibi.guide.ui.theme.DangerRed
 import dz.chetaibi.guide.ui.theme.EdoughPine
 import dz.chetaibi.guide.ui.theme.HarborTerracotta
+import dz.chetaibi.guide.ui.theme.LocalChetaibiPalette
 import dz.chetaibi.guide.ui.theme.TealDeep
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -91,18 +99,19 @@ fun MoreHubScreen(
     onOpenReport: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
+    val palette = LocalChetaibiPalette.current
     Column(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 116.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(s.navMore, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(s.navMore, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
             Text(
-                if (s.isArabic) "خدمات الزائر، الطوارئ وتفضيلات التطبيق" else "Services pratiques, urgences et préférences",
+                if (s.isArabic) "خدمات الزائر، الطوارئ، الألوان والتفضيلات" else "Services pratiques, urgences, thèmes et préférences",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -113,14 +122,14 @@ fun MoreHubScreen(
             Icons.Default.Favorite,
             s.favoritesTitle,
             if (favoriteCount > 0) (if (s.isArabic) "$favoriteCount وجهات محفوظة" else "$favoriteCount lieux enregistrés") else (if (s.isArabic) "احفظ شواطئك ومعالمك المفضلة" else "Enregistrez vos coups de cœur"),
-            HarborTerracotta,
+            palette.accent,
             onOpenFavorites,
         )
         MoreRowCard(
             Icons.Default.DirectionsBus,
             s.itinerariesTab,
             if (s.isArabic) "جولات جاهزة لاستكشاف شطايبي" else "Parcours prêts pour explorer Chétaïbi",
-            TealDeep,
+            palette.primary,
             onOpenRoutes,
         )
         MoreRowCard(
@@ -134,14 +143,14 @@ fun MoreHubScreen(
             Icons.Default.Flag,
             s.reportTitle,
             if (s.isArabic) "أرسل اقتراحاً أو ملاحظة" else "Envoyer une suggestion ou un signalement",
-            TealDeep,
+            palette.primaryDark,
             onOpenReport,
         )
         MoreRowCard(
-            Icons.Default.Settings,
+            Icons.Default.Palette,
             s.settingsTitle,
-            if (s.isArabic) "اللغة، المظهر والخصوصية" else "Langue, apparence et confidentialité",
-            EdoughPine,
+            if (s.isArabic) "ألوان التطبيق، الوضع الليلي واللغة" else "Thèmes, mode sombre et langue",
+            palette.emerald,
             onOpenSettings,
         )
     }
@@ -381,13 +390,16 @@ fun ReportScreen(
 fun SettingsScreen(
     language: String,
     darkMode: Boolean,
+    colorTheme: String,
     s: AppStrings,
     onBack: () -> Unit,
     onLanguageChange: (String) -> Unit,
     onDarkModeChange: (Boolean) -> Unit,
+    onColorThemeChange: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val activePalette = LocalChetaibiPalette.current
     var cacheNotice by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -395,12 +407,108 @@ fun SettingsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            // Vibrant Color Theme Picker (3 Modern Pop Palettes)
             Card(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(activePalette.primary.copy(alpha = 0.14f)),
+                        ) {
+                            Icon(Icons.Default.Palette, contentDescription = null, tint = activePalette.primary, modifier = Modifier.size(22.dp))
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = if (s.isArabic) "ألوان التطبيق والمظهر" else "Thème & palette de couleurs",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                            Text(
+                                text = if (s.isArabic) "اختر الهوية اللونية المناسبة لك" else "Choisissez votre ambiance côtière",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ChetaibiPresets.forEach { preset ->
+                            val selected = colorTheme == preset.id
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(
+                                        if (selected) preset.primary.copy(alpha = 0.12f)
+                                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                                    )
+                                    .border(
+                                        width = if (selected) 2.dp else 1.dp,
+                                        color = if (selected) preset.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                        shape = RoundedCornerShape(16.dp),
+                                    )
+                                    .springClickable(scaleDown = 0.97f) { onColorThemeChange(preset.id) }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(Brush.linearGradient(listOf(preset.primary, preset.accent, preset.secondary)))
+                                        .border(2.dp, Color.White, CircleShape),
+                                )
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = if (s.isArabic) preset.labelAr else preset.labelFr,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        for (dotColor in listOf(preset.primary, preset.accent, preset.secondary, preset.emerald)) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(10.dp)
+                                                    .clip(CircleShape)
+                                                    .background(dotColor),
+                                            )
+                                        }
+                                    }
+                                }
+                                if (selected) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .background(preset.primary),
+                                    ) {
+                                        Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Card(
+                shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -412,9 +520,9 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(CircleShape)
-                                .background(TealDeep.copy(alpha = 0.12f)),
+                                .background(activePalette.primary.copy(alpha = 0.12f)),
                         ) {
-                            Icon(Icons.Default.Language, contentDescription = null, tint = TealDeep, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Default.Language, contentDescription = null, tint = activePalette.primary, modifier = Modifier.size(20.dp))
                         }
                         Spacer(Modifier.width(12.dp))
                         Text(s.languageLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -435,7 +543,7 @@ fun SettingsScreen(
             }
 
             Card(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -451,9 +559,9 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(CircleShape)
-                                .background(EdoughPine.copy(alpha = 0.12f)),
+                                .background(activePalette.emerald.copy(alpha = 0.12f)),
                         ) {
-                            Icon(Icons.Default.DarkMode, contentDescription = null, tint = EdoughPine, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Default.DarkMode, contentDescription = null, tint = activePalette.emerald, modifier = Modifier.size(20.dp))
                         }
                         Spacer(Modifier.width(12.dp))
                         Text(s.darkModeLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)

@@ -5,19 +5,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -26,10 +23,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -37,6 +34,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import dz.chetaibi.guide.ui.MainViewModel
+import dz.chetaibi.guide.ui.components.DockNavItem
+import dz.chetaibi.guide.ui.components.FloatingPillDock
 import dz.chetaibi.guide.ui.i18n.stringsFor
 import dz.chetaibi.guide.ui.screens.EmergencyScreen
 import dz.chetaibi.guide.ui.screens.ExploreScreen
@@ -52,9 +51,6 @@ import dz.chetaibi.guide.ui.screens.RoutesAndHistoryScreen
 import dz.chetaibi.guide.ui.screens.SettingsScreen
 import dz.chetaibi.guide.ui.screens.WeatherMarineScreen
 import dz.chetaibi.guide.ui.theme.ChetaibiTheme
-import dz.chetaibi.guide.ui.theme.TealBright
-import dz.chetaibi.guide.ui.theme.TealContainer
-import dz.chetaibi.guide.ui.theme.TealDeep
 
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
@@ -72,11 +68,14 @@ class MainActivity : ComponentActivity() {
 private fun ChetaibiRoot(vm: MainViewModel) {
     val language by vm.language.collectAsState()
     val darkMode by vm.darkMode.collectAsState()
+    val colorTheme by vm.colorTheme.collectAsState()
     val onboardingDone by vm.onboardingDone.collectAsState()
     val categories by vm.categories.collectAsState()
     val places by vm.places.collectAsState()
     val itineraries by vm.itineraries.collectAsState()
     val events by vm.events.collectAsState()
+    val announcements by vm.announcements.collectAsState()
+    val seenAnnouncementIds by vm.seenAnnouncementIds.collectAsState()
     val emergencyContacts by vm.emergencyContacts.collectAsState()
     val historyEntries by vm.historyEntries.collectAsState()
     val municipalityProfile by vm.municipalityProfile.collectAsState()
@@ -96,7 +95,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
     var initialHeritageTab by remember { mutableIntStateOf(0) }
 
     CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
-        ChetaibiTheme(darkTheme = darkMode, isArabic = s.isArabic) {
+        ChetaibiTheme(darkTheme = darkMode, isArabic = s.isArabic, paletteId = colorTheme) {
             if (!onboardingDone) {
                 OnboardingScreen(
                     language = language,
@@ -109,74 +108,34 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                 val backStack by navController.currentBackStackEntryAsState()
                 val currentRoute = backStack?.destination?.route
 
-                val topRoutes = setOf("home", "explore", "map", "heritage", "more")
-                val navItemColors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = if (darkMode) androidx.compose.ui.graphics.Color.White else TealDeep,
-                    selectedTextColor = if (darkMode) androidx.compose.ui.graphics.Color(0xFFBCEEF4) else TealDeep,
-                    indicatorColor = if (darkMode) TealBright.copy(alpha = 0.28f) else TealContainer,
-                    unselectedIconColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                    unselectedTextColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                val dockItems = remember(s) {
+                    listOf(
+                        DockNavItem("home", s.navHome, Icons.Default.Home),
+                        DockNavItem("explore", s.navExplore, Icons.Default.Explore),
+                        DockNavItem("map", s.navMap, Icons.Default.Map),
+                        DockNavItem("heritage", s.navRoutes, Icons.Default.AccountBalance),
+                        DockNavItem("more", s.navMore, Icons.Default.GridView),
+                    )
+                }
+                val topRoutes = remember { dockItems.map { it.route }.toSet() }
 
-                Scaffold(
-                    bottomBar = {
-                        if (currentRoute in topRoutes) {
-                            NavigationBar(
-                                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface,
-                                tonalElevation = 4.dp,
-                            ) {
-                                NavigationBarItem(
-                                    selected = currentRoute == "home",
-                                    onClick = { navController.navigate("home") { popUpTo("home") { inclusive = false }; launchSingleTop = true } },
-                                    icon = { Icon(Icons.Default.Home, contentDescription = s.navHome) },
-                                    label = { Text(s.navHome) },
-                                    colors = navItemColors,
-                                )
-                                NavigationBarItem(
-                                    selected = currentRoute == "explore",
-                                    onClick = { navController.navigate("explore") { popUpTo("home") { inclusive = false }; launchSingleTop = true } },
-                                    icon = { Icon(Icons.Default.Explore, contentDescription = s.navExplore) },
-                                    label = { Text(s.navExplore) },
-                                    colors = navItemColors,
-                                )
-                                NavigationBarItem(
-                                    selected = currentRoute == "map",
-                                    onClick = { navController.navigate("map") { popUpTo("home") { inclusive = false }; launchSingleTop = true } },
-                                    icon = { Icon(Icons.Default.Map, contentDescription = s.navMap) },
-                                    label = { Text(s.navMap) },
-                                    colors = navItemColors,
-                                )
-                                NavigationBarItem(
-                                    selected = currentRoute == "heritage",
-                                    onClick = {
-                                        initialHeritageTab = 0
-                                        navController.navigate("heritage") { popUpTo("home") { inclusive = false }; launchSingleTop = true }
-                                    },
-                                    icon = { Icon(Icons.Default.AccountBalance, contentDescription = s.navRoutes) },
-                                    label = { Text(s.navRoutes) },
-                                    colors = navItemColors,
-                                )
-                                NavigationBarItem(
-                                    selected = currentRoute == "more",
-                                    onClick = { navController.navigate("more") { popUpTo("home") { inclusive = false }; launchSingleTop = true } },
-                                    icon = { Icon(Icons.Default.MoreHoriz, contentDescription = s.navMore) },
-                                    label = { Text(s.navMore) },
-                                    colors = navItemColors,
-                                )
-                            }
-                        }
-                    },
-                ) { padding ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background),
+                ) {
                     NavHost(
                         navController = navController,
                         startDestination = "home",
-                        modifier = Modifier.padding(bottom = padding.calculateBottomPadding()),
+                        modifier = Modifier.fillMaxSize(),
                     ) {
                         composable("home") {
                             HomeScreen(
                                 categories = categories,
                                 places = places,
                                 events = events,
+                                announcements = announcements,
+                                seenAnnouncementIds = seenAnnouncementIds,
                                 municipality = municipalityProfile,
                                 thenAndNow = thenAndNow,
                                 weather = weather,
@@ -186,15 +145,15 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                 s = s,
                                 onSelectCategory = { catId ->
                                     selectedCategoryForExplore = catId
-                                    navController.navigate("explore")
+                                    navController.navigate("explore") { popUpTo("home") { inclusive = false }; launchSingleTop = true }
                                 },
                                 onOpenExploreSearch = {
                                     selectedCategoryForExplore = "all"
-                                    navController.navigate("explore")
+                                    navController.navigate("explore") { popUpTo("home") { inclusive = false }; launchSingleTop = true }
                                 },
                                 onOpenPlace = { id -> navController.navigate("place/$id") },
                                 onToggleFavorite = vm::toggleFavorite,
-                                onOpenMap = { navController.navigate("map") },
+                                onOpenMap = { navController.navigate("map") { popUpTo("home") { inclusive = false }; launchSingleTop = true } },
                                 onOpenEmergency = { navController.navigate("emergency") },
                                 onOpenMunicipality = { tab ->
                                     initialHeritageTab = tab
@@ -202,6 +161,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                 },
                                 onOpenRoutes = { navController.navigate("routes") },
                                 onOpenWeather = { navController.navigate("weather") },
+                                onAnnouncementSeen = vm::markAnnouncementSeen,
                             )
                         }
                         composable("weather") {
@@ -317,12 +277,29 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                             SettingsScreen(
                                 language = language,
                                 darkMode = darkMode,
+                                colorTheme = colorTheme,
                                 s = s,
                                 onBack = { navController.popBackStack() },
                                 onLanguageChange = vm::setLanguage,
                                 onDarkModeChange = vm::setDarkMode,
+                                onColorThemeChange = vm::setColorTheme,
                             )
                         }
+                    }
+
+                    if (currentRoute in topRoutes) {
+                        FloatingPillDock(
+                            items = dockItems,
+                            currentRoute = currentRoute,
+                            onSelect = { route ->
+                                if (route == "heritage") initialHeritageTab = 0
+                                navController.navigate(route) {
+                                    popUpTo("home") { inclusive = false }
+                                    launchSingleTop = true
+                                }
+                            },
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        )
                     }
                 }
             }

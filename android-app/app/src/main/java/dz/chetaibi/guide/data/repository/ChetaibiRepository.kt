@@ -2,6 +2,7 @@ package dz.chetaibi.guide.data.repository
 
 import androidx.room.withTransaction
 import com.google.gson.Gson
+import dz.chetaibi.guide.data.local.AnnouncementEntity
 import dz.chetaibi.guide.data.local.AppDatabase
 import dz.chetaibi.guide.data.local.ArchivePhotoEntity
 import dz.chetaibi.guide.data.local.CategoryEntity
@@ -51,6 +52,7 @@ class ChetaibiRepository(
     val mayors: Flow<List<MayorEntity>> = dao.observeMayors()
     val archivePhotos: Flow<List<ArchivePhotoEntity>> = dao.observeArchivePhotos()
     val thenAndNow: Flow<List<ThenAndNowEntity>> = dao.observeThenAndNow()
+    val announcements: Flow<List<AnnouncementEntity>> = dao.observeAnnouncements()
     val favoriteIds: Flow<List<String>> = dao.observeFavoriteIds()
     val pendingCount: Flow<Int> = dao.observePendingCount()
 
@@ -379,6 +381,26 @@ class ChetaibiRepository(
                     )
                 }
                 if (activeTn.isNotEmpty()) dao.upsertThenAndNow(activeTn)
+
+                val activeAnn = mutableListOf<AnnouncementEntity>()
+                for (ann in response.announcements) {
+                    if (ann.deletedAt != null || !ann.isPublished) dao.deleteAnnouncementById(ann.id)
+                    else activeAnn.add(
+                        AnnouncementEntity(
+                            id = ann.id,
+                            titleAr = ann.titleAr,
+                            titleFr = ann.titleFr.ifBlank { ann.titleAr },
+                            kind = ann.kind,
+                            imageUrl = ann.imageUrl,
+                            startsAt = ann.startsAt,
+                            endsAt = ann.endsAt,
+                            sortOrder = ann.sortOrder,
+                            isPublished = ann.isPublished,
+                            version = ann.version,
+                        )
+                    )
+                }
+                if (activeAnn.isNotEmpty()) dao.upsertAnnouncements(activeAnn)
             }
 
             prefs.updateSyncCursor(response.latestVersion, response.serverTime)

@@ -120,6 +120,16 @@ interface GuideDao {
     @Query("DELETE FROM then_and_now WHERE id = :id")
     suspend fun deleteThenAndNowById(id: String)
 
+    // Municipal Stories Announcements (image-only poster viewer)
+    @Query("SELECT * FROM announcements WHERE isPublished = 1 AND imageUrl != '' ORDER BY sortOrder DESC, id DESC")
+    fun observeAnnouncements(): Flow<List<AnnouncementEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAnnouncements(items: List<AnnouncementEntity>)
+
+    @Query("DELETE FROM announcements WHERE id = :id")
+    suspend fun deleteAnnouncementById(id: String)
+
     // Pending offline outbox
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun enqueueSubmission(item: PendingSubmissionEntity)

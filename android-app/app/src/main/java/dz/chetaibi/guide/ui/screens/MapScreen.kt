@@ -210,7 +210,7 @@ fun MapScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(14.dp)
+                    .padding(start = 14.dp, end = 14.dp, bottom = 104.dp)
                     .clickable { onOpenPlace(selected.id) },
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

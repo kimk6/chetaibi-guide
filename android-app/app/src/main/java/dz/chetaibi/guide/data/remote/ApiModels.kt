@@ -16,6 +16,7 @@ data class SyncResponseDto(
     val mayors: List<MayorDto> = emptyList(),
     @SerializedName("archive_photos") val archivePhotos: List<ArchivePhotoDto> = emptyList(),
     @SerializedName("then_and_now") val thenAndNow: List<ThenAndNowDto> = emptyList(),
+    val announcements: List<AnnouncementDto> = emptyList(),
 )
 
 data class CategoryDto(
@@ -199,6 +200,20 @@ data class ThenAndNowDto(
     @SerializedName("new_image_url") val newImageUrl: String = "",
     @SerializedName("place_id") val placeId: String? = null,
     @SerializedName("sort_order") val sortOrder: Int = 0,
+    val version: Int = 1,
+    @SerializedName("deleted_at") val deletedAt: String? = null,
+)
+
+data class AnnouncementDto(
+    val id: String,
+    @SerializedName("title_ar") val titleAr: String,
+    @SerializedName("title_fr") val titleFr: String = "",
+    val kind: String = "announcement",
+    @SerializedName("image_url") val imageUrl: String = "",
+    @SerializedName("starts_at") val startsAt: String? = null,
+    @SerializedName("ends_at") val endsAt: String? = null,
+    @SerializedName("sort_order") val sortOrder: Int = 0,
+    @SerializedName("is_published") val isPublished: Boolean = true,
     val version: Int = 1,
     @SerializedName("deleted_at") val deletedAt: String? = null,
 )

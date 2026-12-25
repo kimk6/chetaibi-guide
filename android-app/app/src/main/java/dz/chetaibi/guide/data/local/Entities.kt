@@ -191,3 +191,17 @@ data class PendingSubmissionEntity(
     val attempts: Int = 0,
     val lastError: String = "",
 )
+
+@Entity(tableName = "announcements")
+data class AnnouncementEntity(
+    @PrimaryKey val id: String,
+    val titleAr: String,
+    val titleFr: String,
+    val kind: String, // "announcement" | "auction" | "tender" | "invitation"
+    val imageUrl: String,
+    val startsAt: String?,
+    val endsAt: String?,
+    val sortOrder: Int,
+    val isPublished: Boolean,
+    val version: Int,
+)

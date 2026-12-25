@@ -34,6 +34,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val language: StateFlow<String> = prefs.language.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "ar")
     val darkMode: StateFlow<Boolean> = prefs.darkMode.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+    val colorTheme: StateFlow<String> = prefs.colorTheme.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "azure")
+    val seenAnnouncementIds: StateFlow<Set<String>> = prefs.seenAnnouncementIds.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
     val onboardingDone: StateFlow<Boolean> = prefs.onboardingDone.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     val categories: StateFlow<List<CategoryEntity>> = repo.categories.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -46,6 +48,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val mayors: StateFlow<List<MayorEntity>> = repo.mayors.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val archivePhotos: StateFlow<List<ArchivePhotoEntity>> = repo.archivePhotos.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val thenAndNow: StateFlow<List<ThenAndNowEntity>> = repo.thenAndNow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val announcements: StateFlow<List<dz.chetaibi.guide.data.local.AnnouncementEntity>> = repo.announcements.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val favoriteIds: StateFlow<List<String>> = repo.favoriteIds.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _liveReviews = MutableStateFlow<List<PublicReviewDto>>(emptyList())
@@ -92,6 +95,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setDarkMode(enabled: Boolean) {
         viewModelScope.launch { prefs.setDarkMode(enabled) }
+    }
+
+    fun setColorTheme(themeId: String) {
+        viewModelScope.launch { prefs.setColorTheme(themeId) }
+    }
+
+    fun markAnnouncementSeen(id: String) {
+        viewModelScope.launch { prefs.markAnnouncementSeen(id) }
     }
 
     fun completeOnboarding() {

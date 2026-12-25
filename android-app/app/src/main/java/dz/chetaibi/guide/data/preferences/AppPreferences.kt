@@ -18,6 +18,8 @@ class AppPreferences(private val context: Context) {
     companion object {
         val KEY_LANGUAGE = stringPreferencesKey("language")
         val KEY_DARK_MODE = booleanPreferencesKey("dark_mode")
+        val KEY_COLOR_THEME = stringPreferencesKey("color_theme")
+        val KEY_SEEN_ANNOUNCEMENTS = stringPreferencesKey("seen_announcement_ids")
         val KEY_ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         val KEY_LAST_SYNC_VERSION = intPreferencesKey("last_sync_version")
         val KEY_LAST_SYNC_TIME = stringPreferencesKey("last_sync_time")
@@ -27,6 +29,11 @@ class AppPreferences(private val context: Context) {
 
     val language: Flow<String> = context.dataStore.data.map { it[KEY_LANGUAGE] ?: "ar" }
     val darkMode: Flow<Boolean> = context.dataStore.data.map { it[KEY_DARK_MODE] ?: false }
+    val colorTheme: Flow<String> = context.dataStore.data.map { it[KEY_COLOR_THEME] ?: "azure" }
+    val seenAnnouncementIds: Flow<Set<String>> = context.dataStore.data.map { prefs ->
+        val raw = prefs[KEY_SEEN_ANNOUNCEMENTS] ?: ""
+        if (raw.isBlank()) emptySet() else raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    }
     val onboardingDone: Flow<Boolean> = context.dataStore.data.map { it[KEY_ONBOARDING_DONE] ?: false }
     val lastSyncVersion: Flow<Int> = context.dataStore.data.map { it[KEY_LAST_SYNC_VERSION] ?: 1 }
     val lastSyncTime: Flow<String> = context.dataStore.data.map { it[KEY_LAST_SYNC_TIME] ?: "" }
@@ -44,6 +51,23 @@ class AppPreferences(private val context: Context) {
 
     suspend fun setDarkMode(enabled: Boolean) {
         context.dataStore.edit { it[KEY_DARK_MODE] = enabled }
+    }
+
+    suspend fun setColorTheme(themeId: String) {
+        val safe = when (themeId) {
+            "coral", "edough", "azure" -> themeId
+            else -> "azure"
+        }
+        context.dataStore.edit { it[KEY_COLOR_THEME] = safe }
+    }
+
+    suspend fun markAnnouncementSeen(id: String) {
+        context.dataStore.edit { prefs ->
+            val current = (prefs[KEY_SEEN_ANNOUNCEMENTS] ?: "")
+                .split(",").map { it.trim() }.filter { it.isNotEmpty() }.toMutableSet()
+            current.add(id)
+            prefs[KEY_SEEN_ANNOUNCEMENTS] = current.take(120).joinToString(",")
+        }
     }
 
     suspend fun setOnboardingDone() {
