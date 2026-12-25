@@ -293,3 +293,44 @@ export async function uploadSingleFile(endpoint: string, file: File): Promise<{ 
   fd.append('image', file);
   return apiRequest<{ url: string }>(endpoint, { method: 'POST', body: fd });
 }
+
+export type OnboardingAccent = 'azure' | 'coral' | 'emerald' | 'gold';
+
+export interface OnboardingSlide {
+  id: string;
+  badge_ar: string;
+  badge_fr: string;
+  title_ar: string;
+  title_fr: string;
+  body_ar: string;
+  body_fr: string;
+  image_url: string;
+  image_key: string;
+  accent_color: OnboardingAccent;
+  sort_order: number;
+  is_published: boolean;
+  version: number;
+}
+
+export interface ItineraryStop {
+  id?: string;
+  place_id: string;
+  stop_order: number;
+  note_ar?: string;
+  note_fr?: string;
+}
+
+export interface ItineraryItem {
+  id: string;
+  title_ar: string;
+  title_fr: string;
+  summary_ar: string;
+  summary_fr: string;
+  distance_km: number;
+  duration_minutes: number;
+  difficulty: 'easy' | 'moderate' | 'rugged';
+  image_key: string;
+  image_url: string;
+  is_published: boolean;
+  stops: ItineraryStop[];
+}

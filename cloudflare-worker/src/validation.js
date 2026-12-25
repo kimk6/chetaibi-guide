@@ -25,6 +25,7 @@ const ROLES = new Set(['super_admin', 'editor', 'moderator']);
 const REVIEW_STATUSES = new Set(['pending', 'approved', 'rejected']);
 const REPORT_STATUSES = new Set(['open', 'in_review', 'resolved', 'rejected']);
 const ANNOUNCEMENT_KINDS = new Set(['announcement', 'auction', 'tender', 'invitation']);
+const ONBOARDING_ACCENTS = new Set(['azure', 'coral', 'emerald', 'gold']);
 
 function isSafeUrl(val) {
   if (!val) return true;
@@ -181,15 +182,24 @@ export function validateItinerary(body) {
       });
     });
   }
+  const titleAr = checkStr(issues, body, 'title_ar', { min: 3, max: 160, trim: true });
+  const titleFr = checkStr(issues, body, 'title_fr', { max: 160, trim: true, required: false, defaultVal: '' });
+  const summaryAr = checkStr(issues, body, 'summary_ar', { min: 5, max: 500, trim: true });
+  const summaryFr = checkStr(issues, body, 'summary_fr', { max: 500, trim: true, required: false, defaultVal: '' });
+  const imageUrl = checkStr(issues, body, 'image_url', { max: 600, required: false, defaultVal: '' }) ?? '';
+  if (!isSafeUrl(imageUrl)) {
+    issues.push({ path: 'image_url', message: 'Invalid URL protocol' });
+  }
   return result(issues, {
-    title_ar: checkStr(issues, body, 'title_ar', { min: 3, max: 160 }),
-    title_fr: checkStr(issues, body, 'title_fr', { min: 3, max: 160 }),
-    summary_ar: checkStr(issues, body, 'summary_ar', { min: 5, max: 500 }),
-    summary_fr: checkStr(issues, body, 'summary_fr', { min: 5, max: 500 }),
+    title_ar: titleAr,
+    title_fr: titleFr || titleAr,
+    summary_ar: summaryAr,
+    summary_fr: summaryFr || summaryAr,
     distance_km: checkNum(issues, body, 'distance_km', { min: 0.1, max: 300 }),
     duration_minutes: checkNum(issues, body, 'duration_minutes', { min: 10, max: 2880, int: true }),
     difficulty: checkEnum(issues, body, 'difficulty', DIFFICULTIES),
     image_key: checkStr(issues, body, 'image_key', { max: 80, required: false, defaultVal: 'chetaibi_hero_baie', regex: IMAGE_KEY_RE }),
+    image_url: imageUrl,
     is_published: checkBool(issues, body, 'is_published', true),
     stops,
   });
@@ -465,6 +475,31 @@ export function validateDirectoryItem(body) {
     latitude: checkNum(issues, body, 'latitude', { min: 36.0, max: 38.0, nullable: true, required: false }),
     longitude: checkNum(issues, body, 'longitude', { min: 6.0, max: 9.0, nullable: true, required: false }),
     sort_order: checkNum(issues, body, 'sort_order', { min: 0, max: 500, int: true, required: false, defaultVal: 10 }),
+    is_published: checkBool(issues, body, 'is_published', true),
+  });
+}
+
+export function validateOnboardingSlide(body) {
+  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  const issues = [];
+  const badgeAr = checkStr(issues, body, 'badge_ar', { max: 60, trim: true, required: false, defaultVal: '' });
+  const badgeFr = checkStr(issues, body, 'badge_fr', { max: 60, trim: true, required: false, defaultVal: '' });
+  const titleAr = checkStr(issues, body, 'title_ar', { min: 2, max: 120, trim: true });
+  const titleFr = checkStr(issues, body, 'title_fr', { max: 120, trim: true, required: false, defaultVal: '' });
+  const bodyAr = checkStr(issues, body, 'body_ar', { max: 400, trim: true, required: false, defaultVal: '' });
+  const bodyFr = checkStr(issues, body, 'body_fr', { max: 400, trim: true, required: false, defaultVal: '' });
+  const accentRaw = body.accent_color || 'azure';
+  return result(issues, {
+    badge_ar: badgeAr,
+    badge_fr: badgeFr || badgeAr,
+    title_ar: titleAr,
+    title_fr: titleFr || titleAr,
+    body_ar: bodyAr,
+    body_fr: bodyFr || bodyAr,
+    image_url: checkSafeUrl(issues, body, 'image_url', false),
+    image_key: checkStr(issues, body, 'image_key', { max: 80, required: false, defaultVal: 'chetaibi_hero_baie', regex: IMAGE_KEY_RE }),
+    accent_color: ONBOARDING_ACCENTS.has(accentRaw) ? accentRaw : 'azure',
+    sort_order: checkNum(issues, body, 'sort_order', { min: 0, max: 100, int: true, required: false, defaultVal: 1 }),
     is_published: checkBool(issues, body, 'is_published', true),
   });
 }

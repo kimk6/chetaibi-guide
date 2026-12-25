@@ -12,6 +12,7 @@ import {
   validateMayor,
   validateModeration,
   validateMunicipality,
+  validateOnboardingSlide,
   validatePlace,
   validateReportCreate,
   validateReportStatus,
@@ -505,6 +506,18 @@ async function handleApi(request, env, url) {
     );
   }
 
+  // PUBLIC ONBOARDING SLIDES (customizable first-launch welcome screen)
+  if (method === 'GET' && path === '/api/v1/onboarding') {
+    const { results } = await db
+      .prepare('SELECT * FROM onboarding_slides WHERE deleted_at IS NULL AND is_published = 1 ORDER BY sort_order ASC, id ASC')
+      .all();
+    return json(
+      { items: (results || []).map((s) => ({ ...s, is_published: Boolean(s.is_published) })) },
+      200,
+      request
+    );
+  }
+
   // LIVE WEATHER & SEA CONDITIONS (Chétaïbi ONLY — Open-Meteo + Marine + Smart Seasonal Engine: June 2 - Sep 30)
   if (method === 'GET' && path === '/api/v1/weather') {
     const cache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
@@ -831,6 +844,7 @@ async function handleApi(request, env, url) {
       { results: thenAndNow },
       { results: announcements },
       { results: directoryItems },
+      { results: onboardingSlides },
     ] = await Promise.all([
       getCurrentVersion(db),
       getMediaMap(db),
@@ -859,6 +873,7 @@ async function handleApi(request, env, url) {
       db.prepare('SELECT * FROM then_and_now WHERE version > ? ORDER BY sort_order ASC').bind(sinceVersion).all(),
       db.prepare('SELECT * FROM announcements WHERE version > ? ORDER BY sort_order DESC, created_at DESC').bind(sinceVersion).all(),
       db.prepare('SELECT * FROM directory_items WHERE version > ? ORDER BY sort_order ASC, id ASC').bind(sinceVersion).all(),
+      db.prepare('SELECT * FROM onboarding_slides WHERE version > ? ORDER BY sort_order ASC, id ASC').bind(sinceVersion).all(),
     ]);
     const stopMap = new Map();
     for (const s of stops || []) {
@@ -886,6 +901,7 @@ async function handleApi(request, env, url) {
         then_and_now: thenAndNow || [],
         announcements: (announcements || []).map((a) => ({ ...a, is_published: Boolean(a.is_published) })),
         directory_items: (directoryItems || []).map((d) => ({ ...d, is_published: Boolean(d.is_published) })),
+        onboarding_slides: (onboardingSlides || []).map((s) => ({ ...s, is_published: Boolean(s.is_published) })),
       },
       200,
       request
@@ -1329,10 +1345,10 @@ async function handleApi(request, env, url) {
           .prepare(`
             INSERT INTO itineraries (
               id, title_ar, title_fr, summary_ar, summary_fr, distance_km,
-              duration_minutes, difficulty, image_key, is_published, version, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              duration_minutes, difficulty, image_key, image_url, is_published, version, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `)
-          .bind(id, d.title_ar, d.title_fr, d.summary_ar, d.summary_fr, d.distance_km, d.duration_minutes, d.difficulty, d.image_key, d.is_published ? 1 : 0, version, updatedAt, updatedAt),
+          .bind(id, d.title_ar, d.title_fr, d.summary_ar, d.summary_fr, d.distance_km, d.duration_minutes, d.difficulty, d.image_key, d.image_url || '', d.is_published ? 1 : 0, version, updatedAt, updatedAt),
         ...d.stops.map((s) =>
           db
             .prepare('INSERT INTO itinerary_stops (id, itinerary_id, place_id, stop_order, note_ar, note_fr) VALUES (?, ?, ?, ?, ?, ?)')
@@ -1342,12 +1358,49 @@ async function handleApi(request, env, url) {
       ];
       await db.batch(stmts);
       const saved = await db.prepare('SELECT * FROM itineraries WHERE id = ?').bind(id).first();
-      return json({ item: saved }, 201, request);
+      const { results: savedStops } = await db.prepare('SELECT * FROM itinerary_stops WHERE itinerary_id = ? ORDER BY stop_order ASC').bind(id).all();
+      return json({ item: { ...saved, is_published: Boolean(saved.is_published), stops: savedStops || [] } }, 201, request);
     }
 
     const itnMatch = path.match(/^\/api\/v1\/admin\/itineraries\/([^/]+)$/);
+    if (method === 'PUT' && itnMatch) {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const id = decodeURIComponent(itnMatch[1]);
+      const existing = await db.prepare('SELECT id FROM itineraries WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      if (!existing) return json({ error: 'NOT_FOUND', message: 'Itinerary not found.' }, 404, request);
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
+      const v = validateItinerary(parsed.data);
+      if (!v.ok) return validateErrorResponse(v.issues, request);
+      const d = v.data;
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      const stmts = [
+        db
+          .prepare(`
+            UPDATE itineraries SET
+              title_ar = ?, title_fr = ?, summary_ar = ?, summary_fr = ?, distance_km = ?,
+              duration_minutes = ?, difficulty = ?, image_key = ?, image_url = ?,
+              is_published = ?, version = ?, updated_at = ?
+            WHERE id = ?
+          `)
+          .bind(d.title_ar, d.title_fr, d.summary_ar, d.summary_fr, d.distance_km, d.duration_minutes, d.difficulty, d.image_key, d.image_url || '', d.is_published ? 1 : 0, version, updatedAt, id),
+        db.prepare('DELETE FROM itinerary_stops WHERE itinerary_id = ?').bind(id),
+        ...d.stops.map((s) =>
+          db
+            .prepare('INSERT INTO itinerary_stops (id, itinerary_id, place_id, stop_order, note_ar, note_fr) VALUES (?, ?, ?, ?, ?, ?)')
+            .bind(`stp-${crypto.randomUUID().slice(0, 8)}`, id, s.place_id, s.stop_order, s.note_ar, s.note_fr)
+        ),
+        auditStmt(db, user, 'UPDATE_ITINERARY', 'itinerary', id, { version }),
+      ];
+      await db.batch(stmts);
+      const saved = await db.prepare('SELECT * FROM itineraries WHERE id = ?').bind(id).first();
+      const { results: savedStops } = await db.prepare('SELECT * FROM itinerary_stops WHERE itinerary_id = ? ORDER BY stop_order ASC').bind(id).all();
+      return json({ item: { ...saved, is_published: Boolean(saved.is_published), stops: savedStops || [] } }, 200, request);
+    }
+
     if (method === 'DELETE' && itnMatch) {
-      const denied = requireRole(user, ['super_admin'], request);
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
       const id = decodeURIComponent(itnMatch[1]);
       const existing = await db.prepare('SELECT id FROM itineraries WHERE id = ? AND deleted_at IS NULL').bind(id).first();
@@ -2152,6 +2205,82 @@ async function handleApi(request, env, url) {
       await db.batch([
         db.prepare('UPDATE directory_items SET deleted_at = ?, version = ?, updated_at = ? WHERE id = ?').bind(updatedAt, version, updatedAt, id),
         auditStmt(db, user, 'DELETE_DIRECTORY_ITEM', 'directory_item', id, { version }),
+      ]);
+      return json({ ok: true, id }, 200, request);
+    }
+
+    // ONBOARDING SLIDES (customizable first-launch welcome screen)
+    if (method === 'GET' && path === '/api/v1/admin/onboarding') {
+      const { results } = await db
+        .prepare('SELECT * FROM onboarding_slides WHERE deleted_at IS NULL ORDER BY sort_order ASC, id ASC')
+        .all();
+      return json({ items: (results || []).map((s) => ({ ...s, is_published: Boolean(s.is_published) })) }, 200, request);
+    }
+
+    if (method === 'POST' && path === '/api/v1/admin/onboarding') {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
+      const v = validateOnboardingSlide(parsed.data);
+      if (!v.ok) return validateErrorResponse(v.issues, request);
+      const d = v.data;
+      const id = `onb-${crypto.randomUUID().slice(0, 8)}`;
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db
+          .prepare(`
+            INSERT INTO onboarding_slides (
+              id, badge_ar, badge_fr, title_ar, title_fr, body_ar, body_fr,
+              image_url, image_key, accent_color, sort_order, is_published, version, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `)
+          .bind(id, d.badge_ar, d.badge_fr, d.title_ar, d.title_fr, d.body_ar, d.body_fr, d.image_url, d.image_key, d.accent_color, d.sort_order, d.is_published ? 1 : 0, version, updatedAt, updatedAt),
+        auditStmt(db, user, 'CREATE_ONBOARDING_SLIDE', 'onboarding_slide', id, { version }),
+      ]);
+      const saved = await db.prepare('SELECT * FROM onboarding_slides WHERE id = ?').bind(id).first();
+      return json({ item: { ...saved, is_published: Boolean(saved.is_published) } }, 201, request);
+    }
+
+    const onbMatch = path.match(/^\/api\/v1\/admin\/onboarding\/([^/]+)$/);
+    if (onbMatch && method === 'PUT') {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const id = decodeURIComponent(onbMatch[1]);
+      const existing = await db.prepare('SELECT id FROM onboarding_slides WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      if (!existing) return json({ error: 'NOT_FOUND', message: 'Onboarding slide not found.' }, 404, request);
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
+      const v = validateOnboardingSlide(parsed.data);
+      if (!v.ok) return validateErrorResponse(v.issues, request);
+      const d = v.data;
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db
+          .prepare(`
+            UPDATE onboarding_slides SET
+              badge_ar = ?, badge_fr = ?, title_ar = ?, title_fr = ?, body_ar = ?, body_fr = ?,
+              image_url = ?, image_key = ?, accent_color = ?, sort_order = ?, is_published = ?,
+              version = ?, updated_at = ?
+            WHERE id = ?
+          `)
+          .bind(d.badge_ar, d.badge_fr, d.title_ar, d.title_fr, d.body_ar, d.body_fr, d.image_url, d.image_key, d.accent_color, d.sort_order, d.is_published ? 1 : 0, version, updatedAt, id),
+        auditStmt(db, user, 'UPDATE_ONBOARDING_SLIDE', 'onboarding_slide', id, { version }),
+      ]);
+      const saved = await db.prepare('SELECT * FROM onboarding_slides WHERE id = ?').bind(id).first();
+      return json({ item: { ...saved, is_published: Boolean(saved.is_published) } }, 200, request);
+    }
+
+    if (onbMatch && method === 'DELETE') {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const id = decodeURIComponent(onbMatch[1]);
+      const existing = await db.prepare('SELECT id FROM onboarding_slides WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      if (!existing) return json({ error: 'NOT_FOUND', message: 'Onboarding slide not found.' }, 404, request);
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare('UPDATE onboarding_slides SET deleted_at = ?, is_published = 0, version = ?, updated_at = ? WHERE id = ?').bind(updatedAt, version, updatedAt, id),
+        auditStmt(db, user, 'DELETE_ONBOARDING_SLIDE', 'onboarding_slide', id, { version }),
       ]);
       return json({ ok: true, id }, 200, request);
     }

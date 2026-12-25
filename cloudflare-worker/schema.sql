@@ -83,6 +83,7 @@ CREATE TABLE IF NOT EXISTS itineraries (
   duration_minutes INTEGER NOT NULL DEFAULT 0,
   difficulty TEXT NOT NULL CHECK (difficulty IN ('easy', 'moderate', 'rugged')),
   image_key TEXT NOT NULL DEFAULT 'chetaibi_hero_baie',
+  image_url TEXT NOT NULL DEFAULT '',
   is_published INTEGER NOT NULL DEFAULT 1,
   version INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL,
@@ -327,3 +328,25 @@ CREATE TABLE IF NOT EXISTS directory_items (
 
 CREATE INDEX IF NOT EXISTS idx_directory_version ON directory_items(version);
 CREATE INDEX IF NOT EXISTS idx_directory_sort ON directory_items(sort_order ASC, id ASC);
+
+CREATE TABLE IF NOT EXISTS onboarding_slides (
+  id TEXT PRIMARY KEY,
+  badge_ar TEXT NOT NULL DEFAULT '',
+  badge_fr TEXT NOT NULL DEFAULT '',
+  title_ar TEXT NOT NULL,
+  title_fr TEXT NOT NULL DEFAULT '',
+  body_ar TEXT NOT NULL DEFAULT '',
+  body_fr TEXT NOT NULL DEFAULT '',
+  image_url TEXT NOT NULL DEFAULT '',
+  image_key TEXT NOT NULL DEFAULT 'chetaibi_hero_baie',
+  accent_color TEXT NOT NULL DEFAULT 'azure' CHECK (accent_color IN ('azure', 'coral', 'emerald', 'gold')),
+  sort_order INTEGER NOT NULL DEFAULT 1,
+  is_published INTEGER NOT NULL DEFAULT 1,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_onboarding_version ON onboarding_slides(version);
+CREATE INDEX IF NOT EXISTS idx_onboarding_sort ON onboarding_slides(sort_order ASC, id ASC);

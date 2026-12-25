@@ -15,8 +15,10 @@ import {
   type Category,
   type DirectoryItem,
   type HistoryEntry,
+  type ItineraryItem,
   type Mayor,
   type MunicipalityProfile,
+  type OnboardingSlide,
   type Place,
   type PlaceMedia,
   type ThenAndNowItem,
@@ -28,8 +30,10 @@ import { AdminMapManager, PlaceLocationPicker } from './components/AdminLeafletM
 import { HistoryArchiveTab, MayorsTab, MunicipalityTab, ThenAndNowTab } from './components/MunicipalityHeritageTabs';
 import { AnnouncementsTab } from './components/AnnouncementsTab';
 import { DirectoryTab } from './components/DirectoryTab';
+import { ItinerariesTab } from './components/ItinerariesTab';
+import { OnboardingTab } from './components/OnboardingTab';
 
-type Tab = 'dashboard' | 'announcements' | 'directory' | 'map' | 'places' | 'municipality' | 'mayors' | 'history' | 'then_now' | 'itineraries' | 'events' | 'emergency' | 'reviews' | 'reports' | 'users' | 'audit';
+type Tab = 'dashboard' | 'onboarding' | 'announcements' | 'directory' | 'map' | 'places' | 'municipality' | 'mayors' | 'history' | 'then_now' | 'itineraries' | 'events' | 'emergency' | 'reviews' | 'reports' | 'users' | 'audit';
 
 interface Stats {
   sync: { global_version: number; last_changed_at: string };
@@ -91,18 +95,6 @@ interface EmergencyItem {
   number: string;
   category: string;
   priority: number;
-}
-
-interface ItineraryItem {
-  id: string;
-  title_ar: string;
-  title_fr: string;
-  summary_ar: string;
-  summary_fr: string;
-  distance_km: number;
-  duration_minutes: number;
-  difficulty: string;
-  stops: { id: string; place_id: string; stop_order: number }[];
 }
 
 interface AuditItem {
@@ -184,6 +176,7 @@ export default function App() {
   const [thenAndNow, setThenAndNow] = useState<ThenAndNowItem[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
   const [directoryItems, setDirectoryItems] = useState<DirectoryItem[]>([]);
+  const [onboardingSlides, setOnboardingSlides] = useState<OnboardingSlide[]>([]);
 
   // Modals
   const [placeModalOpen, setPlaceModalOpen] = useState(false);
@@ -216,7 +209,7 @@ export default function App() {
   }, []);
 
   const loadAllData = useCallback(async (currentUser: AdminUser) => {
-    const [statsRes, catsRes, placesRes, itnRes, evtRes, emgRes, revRes, repRes, muniRes, mayRes, histRes, arcRes, tnRes, annRes, dirRes] = await Promise.all([
+    const [statsRes, catsRes, placesRes, itnRes, evtRes, emgRes, revRes, repRes, muniRes, mayRes, histRes, arcRes, tnRes, annRes, dirRes, onbRes] = await Promise.all([
       apiRequest<Stats>('/admin/stats'),
       apiRequest<{ items: Category[] }>('/categories'),
       apiRequest<{ items: Place[] }>('/admin/places'),
@@ -232,6 +225,7 @@ export default function App() {
       apiRequest<{ items: ThenAndNowItem[] }>('/admin/then-and-now').catch(() => ({ items: [] })),
       apiRequest<{ items: AnnouncementItem[] }>('/admin/announcements').catch(() => ({ items: [] })),
       apiRequest<{ items: DirectoryItem[] }>('/admin/directory').catch(() => ({ items: [] })),
+      apiRequest<{ items: OnboardingSlide[] }>('/admin/onboarding').catch(() => ({ items: [] })),
     ]);
     setStats(statsRes);
     setCategories(catsRes.items);
@@ -248,6 +242,7 @@ export default function App() {
     setThenAndNow(tnRes.items);
     setAnnouncements(annRes.items);
     setDirectoryItems(dirRes.items);
+    setOnboardingSlides(onbRes.items);
 
     if (currentUser.role === 'super_admin') {
       const [uRes, aRes] = await Promise.all([
@@ -595,6 +590,7 @@ export default function App() {
 
   const navItems: { key: Tab; label: string; badge?: number; superOnly?: boolean }[] = [
     { key: 'dashboard', label: t.navDashboard },
+    { key: 'onboarding', label: 'شاشة البداية', badge: onboardingSlides.length },
     { key: 'announcements', label: 'إعلانات البلدية', badge: announcements.length },
     { key: 'directory', label: 'دليل شطايبي', badge: directoryItems.length },
     { key: 'map', label: t.navMap },
@@ -837,23 +833,13 @@ export default function App() {
           )}
 
           {tab === 'itineraries' && (
-            <div tabIndex={0} role="region" aria-labelledby="itn-caption" className="table-wrapper">
-              <table className="data-table">
-                <caption id="itn-caption">{t.navItineraries} ({itineraries.length})</caption>
-                <thead><tr><th>{t.colTitle}</th><th>{t.fieldDistance}</th><th>{t.fieldDuration}</th><th>{t.fieldDifficulty}</th><th>#</th></tr></thead>
-                <tbody>
-                  {itineraries.map((it) => (
-                    <tr key={it.id}>
-                      <th>{lang === 'ar' ? it.title_ar : it.title_fr}</th>
-                      <td data-label={t.fieldDistance}>{it.distance_km} km</td>
-                      <td data-label={t.fieldDuration}>{it.duration_minutes} min</td>
-                      <td data-label={t.fieldDifficulty}>{t[it.difficulty] || it.difficulty}</td>
-                      <td data-label="#">{it.stops.length}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ItinerariesTab
+              canEdit={canEdit}
+              items={itineraries}
+              places={places}
+              onReload={() => loadAllData(user)}
+              onNotify={(msg, isErr) => showToast(isErr ? 'err' : 'ok', msg)}
+            />
           )}
 
           {tab === 'events' && (
@@ -1112,6 +1098,15 @@ export default function App() {
             <AnnouncementsTab
               canEdit={canEdit}
               items={announcements}
+              onReload={() => loadAllData(user)}
+              onNotify={(msg, isErr) => showToast(isErr ? 'err' : 'ok', msg)}
+            />
+          )}
+
+          {tab === 'onboarding' && (
+            <OnboardingTab
+              canEdit={canEdit}
+              items={onboardingSlides}
               onReload={() => loadAllData(user)}
               onNotify={(msg, isErr) => showToast(isErr ? 'err' : 'ok', msg)}
             />
