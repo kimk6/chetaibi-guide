@@ -10,6 +10,7 @@ import {
   uploadImage,
   uploadPlaceCover,
   type AdminUser,
+  type AnnouncementItem,
   type ArchivePhoto,
   type Category,
   type HistoryEntry,
@@ -24,8 +25,9 @@ import { Modal } from './components/Modal';
 import { BarChart } from './components/BarChart';
 import { AdminMapManager, PlaceLocationPicker } from './components/AdminLeafletMap';
 import { HistoryArchiveTab, MayorsTab, MunicipalityTab, ThenAndNowTab } from './components/MunicipalityHeritageTabs';
+import { AnnouncementsTab } from './components/AnnouncementsTab';
 
-type Tab = 'dashboard' | 'map' | 'places' | 'municipality' | 'mayors' | 'history' | 'then_now' | 'itineraries' | 'events' | 'emergency' | 'reviews' | 'reports' | 'users' | 'audit';
+type Tab = 'dashboard' | 'announcements' | 'map' | 'places' | 'municipality' | 'mayors' | 'history' | 'then_now' | 'itineraries' | 'events' | 'emergency' | 'reviews' | 'reports' | 'users' | 'audit';
 
 interface Stats {
   sync: { global_version: number; last_changed_at: string };
@@ -178,6 +180,7 @@ export default function App() {
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([]);
   const [archivePhotos, setArchivePhotos] = useState<ArchivePhoto[]>([]);
   const [thenAndNow, setThenAndNow] = useState<ThenAndNowItem[]>([]);
+  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
 
   // Modals
   const [placeModalOpen, setPlaceModalOpen] = useState(false);
@@ -209,7 +212,7 @@ export default function App() {
   }, []);
 
   const loadAllData = useCallback(async (currentUser: AdminUser) => {
-    const [statsRes, catsRes, placesRes, itnRes, evtRes, emgRes, revRes, repRes, muniRes, mayRes, histRes, arcRes, tnRes] = await Promise.all([
+    const [statsRes, catsRes, placesRes, itnRes, evtRes, emgRes, revRes, repRes, muniRes, mayRes, histRes, arcRes, tnRes, annRes] = await Promise.all([
       apiRequest<Stats>('/admin/stats'),
       apiRequest<{ items: Category[] }>('/categories'),
       apiRequest<{ items: Place[] }>('/admin/places'),
@@ -223,6 +226,7 @@ export default function App() {
       apiRequest<{ items: HistoryEntry[] }>('/admin/history').catch(() => ({ items: [] })),
       apiRequest<{ items: ArchivePhoto[] }>('/admin/archive-photos').catch(() => ({ items: [] })),
       apiRequest<{ items: ThenAndNowItem[] }>('/admin/then-and-now').catch(() => ({ items: [] })),
+      apiRequest<{ items: AnnouncementItem[] }>('/admin/announcements').catch(() => ({ items: [] })),
     ]);
     setStats(statsRes);
     setCategories(catsRes.items);
@@ -237,6 +241,7 @@ export default function App() {
     setHistoryEntries(histRes.items);
     setArchivePhotos(arcRes.items);
     setThenAndNow(tnRes.items);
+    setAnnouncements(annRes.items);
 
     if (currentUser.role === 'super_admin') {
       const [uRes, aRes] = await Promise.all([
@@ -581,6 +586,7 @@ export default function App() {
 
   const navItems: { key: Tab; label: string; badge?: number; superOnly?: boolean }[] = [
     { key: 'dashboard', label: t.navDashboard },
+    { key: 'announcements', label: 'إعلانات البلدية', badge: announcements.length },
     { key: 'map', label: t.navMap },
     { key: 'places', label: t.navPlaces, badge: stats?.counts.pendingCheckPlaces || 0 },
     { key: 'municipality', label: 'مقر البلدية' },
@@ -1040,6 +1046,15 @@ export default function App() {
               isSuper={isSuper}
               history={historyEntries}
               archivePhotos={archivePhotos}
+              onReload={() => loadAllData(user)}
+              onNotify={(msg, isErr) => showToast(isErr ? 'err' : 'ok', msg)}
+            />
+          )}
+
+          {tab === 'announcements' && (
+            <AnnouncementsTab
+              canEdit={canEdit}
+              items={announcements}
               onReload={() => loadAllData(user)}
               onNotify={(msg, isErr) => showToast(isErr ? 'err' : 'ok', msg)}
             />

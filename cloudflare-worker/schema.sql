@@ -282,7 +282,25 @@ CREATE TABLE IF NOT EXISTS then_and_now (
   deleted_at TEXT
 );
 
+CREATE TABLE IF NOT EXISTS announcements (
+  id TEXT PRIMARY KEY,
+  title_ar TEXT NOT NULL,
+  title_fr TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT 'announcement' CHECK (kind IN ('announcement', 'auction', 'tender', 'invitation')),
+  image_url TEXT NOT NULL DEFAULT '',
+  starts_at TEXT,
+  ends_at TEXT,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  is_published INTEGER NOT NULL DEFAULT 1,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT
+);
+
 CREATE INDEX IF NOT EXISTS idx_mayors_sort ON mayors(sort_order ASC);
 CREATE INDEX IF NOT EXISTS idx_mayors_version ON mayors(version);
 CREATE INDEX IF NOT EXISTS idx_archive_version ON archive_photos(version);
 CREATE INDEX IF NOT EXISTS idx_then_now_version ON then_and_now(version);
+CREATE INDEX IF NOT EXISTS idx_announcements_version ON announcements(version);
+CREATE INDEX IF NOT EXISTS idx_announcements_sort ON announcements(sort_order DESC, created_at DESC);

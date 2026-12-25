@@ -252,6 +252,23 @@ export interface ThenAndNowItem {
   sort_order: number;
 }
 
+export type AnnouncementKind = 'announcement' | 'auction' | 'tender' | 'invitation';
+
+export interface AnnouncementItem {
+  id: string;
+  title_ar: string;
+  title_fr: string;
+  kind: AnnouncementKind;
+  image_url: string;
+  starts_at: string | null;
+  ends_at: string | null;
+  sort_order: number;
+  is_published: boolean;
+  version: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export async function uploadSingleFile(endpoint: string, file: File): Promise<{ url: string }> {
   const fd = new FormData();
   fd.append('image', file);

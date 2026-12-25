@@ -23,6 +23,7 @@ const REPORT_TYPES = new Set(['suggestion', 'issue', 'correction', 'safety']);
 const ROLES = new Set(['super_admin', 'editor', 'moderator']);
 const REVIEW_STATUSES = new Set(['pending', 'approved', 'rejected']);
 const REPORT_STATUSES = new Set(['open', 'in_review', 'resolved', 'rejected']);
+const ANNOUNCEMENT_KINDS = new Set(['announcement', 'auction', 'tender', 'invitation']);
 
 function isSafeUrl(val) {
   if (!val) return true;
@@ -422,5 +423,24 @@ export function validateThenAndNow(body) {
     new_image_url: checkSafeUrl(issues, body, 'new_image_url', true),
     place_id: placeId,
     sort_order: checkNum(issues, body, 'sort_order', { min: 0, max: 500, int: true, required: false, defaultVal: 0 }),
+  });
+}
+
+export function validateAnnouncement(body) {
+  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  const issues = [];
+  const titleAr = checkStr(issues, body, 'title_ar', { min: 2, max: 60, trim: true });
+  const titleFr = checkStr(issues, body, 'title_fr', { max: 60, trim: true, required: false, defaultVal: '' });
+  const startsRaw = body.starts_at == null || String(body.starts_at).trim() === '' ? null : checkStr(issues, body, 'starts_at', { max: 40, trim: true, required: false, defaultVal: null });
+  const endsRaw = body.ends_at == null || String(body.ends_at).trim() === '' ? null : checkStr(issues, body, 'ends_at', { max: 40, trim: true, required: false, defaultVal: null });
+  return result(issues, {
+    title_ar: titleAr,
+    title_fr: titleFr || titleAr,
+    kind: checkEnum(issues, body, 'kind', ANNOUNCEMENT_KINDS),
+    image_url: checkSafeUrl(issues, body, 'image_url', false),
+    starts_at: startsRaw,
+    ends_at: endsRaw,
+    sort_order: checkNum(issues, body, 'sort_order', { min: 0, max: 500, int: true, required: false, defaultVal: 0 }),
+    is_published: checkBool(issues, body, 'is_published', true),
   });
 }

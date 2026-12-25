@@ -1,5 +1,6 @@
 import { getJwtExpiresLabel, hashPassword, signJwt, verifyJwt, verifyPassword } from './crypto.js';
 import {
+  validateAnnouncement,
   validateArchivePhoto,
   validateEmergency,
   validateEvent,
@@ -469,6 +470,28 @@ async function handleApi(request, env, url) {
     );
   }
 
+  // PUBLIC MUNICIPAL ANNOUNCEMENTS (Image-Only Story Posters)
+  if (method === 'GET' && path === '/api/v1/announcements') {
+    const today = new Date().toISOString().slice(0, 10);
+    const { results } = await db
+      .prepare(`
+        SELECT * FROM announcements
+        WHERE deleted_at IS NULL
+          AND is_published = 1
+          AND image_url != ''
+          AND (starts_at IS NULL OR starts_at = '' OR starts_at <= ?)
+          AND (ends_at IS NULL OR ends_at = '' OR ends_at >= ?)
+        ORDER BY sort_order DESC, created_at DESC
+      `)
+      .bind(today, today)
+      .all();
+    return json(
+      { items: (results || []).map((a) => ({ ...a, is_published: Boolean(a.is_published) })) },
+      200,
+      request
+    );
+  }
+
   // LIVE WEATHER & SEA CONDITIONS (Chétaïbi ONLY — Open-Meteo + Marine + Smart Seasonal Engine: June 2 - Sep 30)
   if (method === 'GET' && path === '/api/v1/weather') {
     const cache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
@@ -793,6 +816,7 @@ async function handleApi(request, env, url) {
       { results: mayors },
       { results: archivePhotos },
       { results: thenAndNow },
+      { results: announcements },
     ] = await Promise.all([
       getCurrentVersion(db),
       getMediaMap(db),
@@ -819,6 +843,7 @@ async function handleApi(request, env, url) {
       db.prepare('SELECT * FROM mayors WHERE version > ? ORDER BY is_current DESC, sort_order DESC').bind(sinceVersion).all(),
       db.prepare('SELECT * FROM archive_photos WHERE version > ? ORDER BY sort_order ASC').bind(sinceVersion).all(),
       db.prepare('SELECT * FROM then_and_now WHERE version > ? ORDER BY sort_order ASC').bind(sinceVersion).all(),
+      db.prepare('SELECT * FROM announcements WHERE version > ? ORDER BY sort_order DESC, created_at DESC').bind(sinceVersion).all(),
     ]);
     const stopMap = new Map();
     for (const s of stops || []) {
@@ -844,6 +869,7 @@ async function handleApi(request, env, url) {
         mayors: (mayors || []).map((m) => ({ ...m, is_dec: Boolean(m.is_dec), is_current: Boolean(m.is_current) })),
         archive_photos: archivePhotos || [],
         then_and_now: thenAndNow || [],
+        announcements: (announcements || []).map((a) => ({ ...a, is_published: Boolean(a.is_published) })),
       },
       200,
       request
@@ -1931,6 +1957,92 @@ async function handleApi(request, env, url) {
       await db.batch([
         db.prepare('UPDATE then_and_now SET deleted_at = ?, version = ?, updated_at = ? WHERE id = ?').bind(updatedAt, version, updatedAt, id),
         auditStmt(db, user, 'DELETE_THEN_NOW', 'then_and_now', id, { version }),
+      ]);
+      return json({ ok: true, id }, 200, request);
+    }
+
+    // MUNICIPAL ANNOUNCEMENTS ("إعلانات البلدية" — Story rings + image-only fullscreen poster)
+    if (method === 'GET' && path === '/api/v1/admin/announcements') {
+      const { results } = await db
+        .prepare('SELECT * FROM announcements WHERE deleted_at IS NULL ORDER BY sort_order DESC, created_at DESC')
+        .all();
+      return json({ items: (results || []).map((a) => ({ ...a, is_published: Boolean(a.is_published) })) }, 200, request);
+    }
+
+    if (method === 'POST' && path === '/api/v1/admin/announcements') {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
+      const v = validateAnnouncement(parsed.data);
+      if (!v.ok) return validateErrorResponse(v.issues, request);
+      const d = v.data;
+      const id = `ann-${crypto.randomUUID().slice(0, 8)}`;
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare(`
+          INSERT INTO announcements (id, title_ar, title_fr, kind, image_url, starts_at, ends_at, sort_order, is_published, version, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).bind(id, d.title_ar, d.title_fr, d.kind, d.image_url, d.starts_at, d.ends_at, d.sort_order, d.is_published ? 1 : 0, version, updatedAt, updatedAt),
+        auditStmt(db, user, 'CREATE_ANNOUNCEMENT', 'announcement', id, { title_ar: d.title_ar, kind: d.kind, version }),
+      ]);
+      const saved = await db.prepare('SELECT * FROM announcements WHERE id = ?').bind(id).first();
+      return json({ item: { ...saved, is_published: Boolean(saved.is_published) } }, 201, request);
+    }
+
+    const annImgMatch = path.match(/^\/api\/v1\/admin\/announcements\/([^/]+)\/image$/);
+    if (method === 'POST' && annImgMatch) {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const id = decodeURIComponent(annImgMatch[1]);
+      const existing = await db.prepare('SELECT id FROM announcements WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      if (!existing) return json({ error: 'NOT_FOUND', message: 'Announcement not found.' }, 404, request);
+      const up = await handleImageUpload(request, env);
+      if (!up.ok) return json(up.body, up.status, request);
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare('UPDATE announcements SET image_url = ?, version = ?, updated_at = ? WHERE id = ?').bind(up.url, version, updatedAt, id),
+        auditStmt(db, user, 'UPLOAD_ANNOUNCEMENT_IMAGE', 'announcement', id, { url: up.url, version }),
+      ]);
+      const saved = await db.prepare('SELECT * FROM announcements WHERE id = ?').bind(id).first();
+      return json({ url: up.url, item: { ...saved, is_published: Boolean(saved.is_published) } }, 201, request);
+    }
+
+    const annMatch = path.match(/^\/api\/v1\/admin\/announcements\/([^/]+)$/);
+    if (annMatch && method === 'PUT') {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const id = decodeURIComponent(annMatch[1]);
+      const existing = await db.prepare('SELECT id FROM announcements WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      if (!existing) return json({ error: 'NOT_FOUND', message: 'Announcement not found.' }, 404, request);
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
+      const v = validateAnnouncement(parsed.data);
+      if (!v.ok) return validateErrorResponse(v.issues, request);
+      const d = v.data;
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare(`
+          UPDATE announcements SET title_ar = ?, title_fr = ?, kind = ?, image_url = ?,
+            starts_at = ?, ends_at = ?, sort_order = ?, is_published = ?, version = ?, updated_at = ?
+          WHERE id = ?
+        `).bind(d.title_ar, d.title_fr, d.kind, d.image_url, d.starts_at, d.ends_at, d.sort_order, d.is_published ? 1 : 0, version, updatedAt, id),
+        auditStmt(db, user, 'UPDATE_ANNOUNCEMENT', 'announcement', id, { kind: d.kind, is_published: d.is_published, version }),
+      ]);
+      const saved = await db.prepare('SELECT * FROM announcements WHERE id = ?').bind(id).first();
+      return json({ item: { ...saved, is_published: Boolean(saved.is_published) } }, 200, request);
+    }
+
+    if (annMatch && method === 'DELETE') {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const id = decodeURIComponent(annMatch[1]);
+      const existing = await db.prepare('SELECT id FROM announcements WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      if (!existing) return json({ error: 'NOT_FOUND', message: 'Announcement not found.' }, 404, request);
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare('UPDATE announcements SET deleted_at = ?, version = ?, updated_at = ? WHERE id = ?').bind(updatedAt, version, updatedAt, id),
+        auditStmt(db, user, 'DELETE_ANNOUNCEMENT', 'announcement', id, { version }),
       ]);
       return json({ ok: true, id }, 200, request);
     }
