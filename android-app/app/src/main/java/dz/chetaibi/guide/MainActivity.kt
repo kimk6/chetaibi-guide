@@ -6,11 +6,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.Route
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,6 +41,7 @@ import dz.chetaibi.guide.ui.screens.FavoritesScreen
 import dz.chetaibi.guide.ui.screens.HomeScreen
 import dz.chetaibi.guide.ui.screens.MapScreen
 import dz.chetaibi.guide.ui.screens.MoreHubScreen
+import dz.chetaibi.guide.ui.screens.MunicipalityHeritageScreen
 import dz.chetaibi.guide.ui.screens.OnboardingScreen
 import dz.chetaibi.guide.ui.screens.PlaceDetailScreen
 import dz.chetaibi.guide.ui.screens.ReportScreen
@@ -69,18 +71,19 @@ private fun ChetaibiRoot(vm: MainViewModel) {
     val events by vm.events.collectAsState()
     val emergencyContacts by vm.emergencyContacts.collectAsState()
     val historyEntries by vm.historyEntries.collectAsState()
+    val municipalityProfile by vm.municipalityProfile.collectAsState()
+    val mayors by vm.mayors.collectAsState()
+    val archivePhotos by vm.archivePhotos.collectAsState()
+    val thenAndNow by vm.thenAndNow.collectAsState()
     val favoriteIds by vm.favoriteIds.collectAsState()
-    val pendingCount by vm.pendingCount.collectAsState()
-    val lastSyncVersion by vm.lastSyncVersion.collectAsState()
-    val serverUrl by vm.serverUrl.collectAsState()
-    val isSyncing by vm.isSyncing.collectAsState()
-    val syncStatus by vm.syncStatus.collectAsState()
     val liveReviews by vm.liveReviews.collectAsState()
+    val internalMediaBase = vm.internalMediaBase
 
     val s = stringsFor(language)
     val layoutDir = if (language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr
 
     var selectedCategoryForExplore by remember { mutableStateOf<String?>(null) }
+    var initialHeritageTab by remember { mutableIntStateOf(0) }
 
     CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
         ChetaibiTheme(darkTheme = darkMode, isArabic = s.isArabic) {
@@ -96,7 +99,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                 val backStack by navController.currentBackStackEntryAsState()
                 val currentRoute = backStack?.destination?.route
 
-                val topRoutes = setOf("home", "explore", "map", "routes", "more")
+                val topRoutes = setOf("home", "explore", "map", "heritage", "more")
 
                 Scaffold(
                     bottomBar = {
@@ -121,9 +124,12 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                     label = { Text(s.navMap) },
                                 )
                                 NavigationBarItem(
-                                    selected = currentRoute == "routes",
-                                    onClick = { navController.navigate("routes") { popUpTo("home") { inclusive = false }; launchSingleTop = true } },
-                                    icon = { Icon(Icons.Default.Route, contentDescription = s.navRoutes) },
+                                    selected = currentRoute == "heritage",
+                                    onClick = {
+                                        initialHeritageTab = 0
+                                        navController.navigate("heritage") { popUpTo("home") { inclusive = false }; launchSingleTop = true }
+                                    },
+                                    icon = { Icon(Icons.Default.AccountBalance, contentDescription = s.navRoutes) },
                                     label = { Text(s.navRoutes) },
                                 )
                                 NavigationBarItem(
@@ -146,11 +152,10 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                 categories = categories,
                                 places = places,
                                 events = events,
+                                municipality = municipalityProfile,
+                                thenAndNow = thenAndNow,
                                 favoriteIds = favoriteIds,
-                                serverApiBase = serverUrl,
-                                isSyncing = isSyncing,
-                                pendingCount = pendingCount,
-                                lastSyncVersion = lastSyncVersion,
+                                serverApiBase = internalMediaBase,
                                 s = s,
                                 onSelectCategory = { catId ->
                                     selectedCategoryForExplore = catId
@@ -164,7 +169,11 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                 onToggleFavorite = vm::toggleFavorite,
                                 onOpenMap = { navController.navigate("map") },
                                 onOpenEmergency = { navController.navigate("emergency") },
-                                onTriggerSync = vm::triggerSync,
+                                onOpenMunicipality = { tab ->
+                                    initialHeritageTab = tab
+                                    navController.navigate("heritage") { popUpTo("home") { inclusive = false }; launchSingleTop = true }
+                                },
+                                onOpenRoutes = { navController.navigate("routes") },
                             )
                         }
                         composable("explore") {
@@ -173,7 +182,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                 places = places,
                                 favoriteIds = favoriteIds,
                                 initialCategoryId = selectedCategoryForExplore,
-                                serverApiBase = serverUrl,
+                                serverApiBase = internalMediaBase,
                                 s = s,
                                 onOpenPlace = { id -> navController.navigate("place/$id") },
                                 onToggleFavorite = vm::toggleFavorite,
@@ -182,7 +191,20 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                         composable("map") {
                             MapScreen(
                                 places = places,
-                                serverApiBase = serverUrl,
+                                serverApiBase = internalMediaBase,
+                                s = s,
+                                onOpenPlace = { id -> navController.navigate("place/$id") },
+                            )
+                        }
+                        composable("heritage") {
+                            MunicipalityHeritageScreen(
+                                profile = municipalityProfile,
+                                mayors = mayors,
+                                historyEntries = historyEntries,
+                                archivePhotos = archivePhotos,
+                                thenAndNow = thenAndNow,
+                                serverApiBase = internalMediaBase,
+                                initialSection = initialHeritageTab,
                                 s = s,
                                 onOpenPlace = { id -> navController.navigate("place/$id") },
                             )
@@ -194,14 +216,15 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                 places = places,
                                 s = s,
                                 onOpenPlace = { id -> navController.navigate("place/$id") },
+                                onBack = { navController.popBackStack() },
                             )
                         }
                         composable("more") {
                             MoreHubScreen(
                                 favoriteCount = favoriteIds.size,
-                                pendingCount = pendingCount,
                                 s = s,
                                 onOpenFavorites = { navController.navigate("favorites") },
+                                onOpenRoutes = { navController.navigate("routes") },
                                 onOpenEmergency = { navController.navigate("emergency") },
                                 onOpenReport = { navController.navigate("report") },
                                 onOpenSettings = { navController.navigate("settings") },
@@ -216,7 +239,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                             PlaceDetailScreen(
                                 place = place,
                                 isFavorite = favoriteIds.contains(place.id),
-                                serverApiBase = serverUrl,
+                                serverApiBase = internalMediaBase,
                                 reviews = liveReviews,
                                 s = s,
                                 onBack = { navController.popBackStack() },
@@ -229,7 +252,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                             FavoritesScreen(
                                 places = places,
                                 favoriteIds = favoriteIds,
-                                serverApiBase = serverUrl,
+                                serverApiBase = internalMediaBase,
                                 s = s,
                                 onBack = { navController.popBackStack() },
                                 onOpenPlace = { id -> navController.navigate("place/$id") },
@@ -256,17 +279,10 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                             SettingsScreen(
                                 language = language,
                                 darkMode = darkMode,
-                                serverUrl = serverUrl,
-                                lastSyncVersion = lastSyncVersion,
-                                pendingCount = pendingCount,
-                                isSyncing = isSyncing,
-                                syncStatus = syncStatus,
                                 s = s,
                                 onBack = { navController.popBackStack() },
                                 onLanguageChange = vm::setLanguage,
                                 onDarkModeChange = vm::setDarkMode,
-                                onSaveServerUrl = vm::updateServerUrl,
-                                onSyncNow = vm::triggerSync,
                             )
                         }
                     }

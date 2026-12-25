@@ -3,6 +3,7 @@ package dz.chetaibi.guide.data.repository
 import androidx.room.withTransaction
 import com.google.gson.Gson
 import dz.chetaibi.guide.data.local.AppDatabase
+import dz.chetaibi.guide.data.local.ArchivePhotoEntity
 import dz.chetaibi.guide.data.local.CategoryEntity
 import dz.chetaibi.guide.data.local.ChetaibiSeedData
 import dz.chetaibi.guide.data.local.EmergencyContactEntity
@@ -10,8 +11,12 @@ import dz.chetaibi.guide.data.local.EventEntity
 import dz.chetaibi.guide.data.local.FavoriteEntity
 import dz.chetaibi.guide.data.local.HistoryEntryEntity
 import dz.chetaibi.guide.data.local.ItineraryEntity
+import dz.chetaibi.guide.data.local.MayorEntity
+import dz.chetaibi.guide.data.local.MunicipalSeedData
+import dz.chetaibi.guide.data.local.MunicipalityProfileEntity
 import dz.chetaibi.guide.data.local.PendingSubmissionEntity
 import dz.chetaibi.guide.data.local.PlaceEntity
+import dz.chetaibi.guide.data.local.ThenAndNowEntity
 import dz.chetaibi.guide.data.preferences.AppPreferences
 import dz.chetaibi.guide.data.remote.ChetaibiApi
 import dz.chetaibi.guide.data.remote.PublicReviewDto
@@ -42,20 +47,36 @@ class ChetaibiRepository(
     val events: Flow<List<EventEntity>> = dao.observeEvents()
     val emergencyContacts: Flow<List<EmergencyContactEntity>> = dao.observeEmergencyContacts()
     val historyEntries: Flow<List<HistoryEntryEntity>> = dao.observeHistory()
+    val municipalityProfile: Flow<MunicipalityProfileEntity?> = dao.observeMunicipalityProfile()
+    val mayors: Flow<List<MayorEntity>> = dao.observeMayors()
+    val archivePhotos: Flow<List<ArchivePhotoEntity>> = dao.observeArchivePhotos()
+    val thenAndNow: Flow<List<ThenAndNowEntity>> = dao.observeThenAndNow()
     val favoriteIds: Flow<List<String>> = dao.observeFavoriteIds()
     val pendingCount: Flow<Int> = dao.observePendingCount()
 
     fun observePlace(id: String): Flow<PlaceEntity?> = dao.observePlaceById(id)
 
     suspend fun ensureSeeded() {
-        if (dao.countPlaces() == 0) {
-            db.withTransaction {
+        db.withTransaction {
+            if (dao.countPlaces() == 0) {
                 dao.upsertCategories(ChetaibiSeedData.categories)
                 dao.upsertPlaces(ChetaibiSeedData.places)
                 dao.upsertItineraries(ChetaibiSeedData.itineraries)
                 dao.upsertEvents(ChetaibiSeedData.events)
                 dao.upsertEmergencyContacts(ChetaibiSeedData.emergencyContacts)
                 dao.upsertHistory(ChetaibiSeedData.historyEntries)
+            }
+            if (dao.countMunicipality() == 0) {
+                dao.upsertMunicipalityProfile(MunicipalSeedData.profile)
+            }
+            if (dao.countMayors() == 0) {
+                dao.upsertMayors(MunicipalSeedData.mayors)
+            }
+            if (dao.countArchivePhotos() == 0) {
+                dao.upsertArchivePhotos(MunicipalSeedData.archivePhotos)
+            }
+            if (dao.countThenAndNow() == 0) {
+                dao.upsertThenAndNow(MunicipalSeedData.thenAndNow)
             }
         }
     }
@@ -270,13 +291,74 @@ class ChetaibiRepository(
                 }
                 if (activeEmg.isNotEmpty()) dao.upsertEmergencyContacts(activeEmg)
 
-                if (response.historyEntries.isNotEmpty()) {
-                    dao.upsertHistory(
-                        response.historyEntries.map {
-                            HistoryEntryEntity(it.id, it.eraLabelAr, it.eraLabelFr, it.yearRange, it.titleAr, it.titleFr, it.bodyAr, it.bodyFr, it.sortOrder, it.sourceNote)
-                        }
+                for (hi in response.historyEntries) {
+                    if (hi.deletedAt != null) {
+                        dao.deleteHistoryById(hi.id)
+                    } else {
+                        dao.upsertHistory(
+                            listOf(
+                                HistoryEntryEntity(hi.id, hi.eraLabelAr, hi.eraLabelFr, hi.yearRange, hi.titleAr, hi.titleFr, hi.bodyAr, hi.bodyFr, hi.sortOrder, hi.sourceNote, hi.imageUrl)
+                            )
+                        )
+                    }
+                }
+
+                response.municipalityProfile?.let { mp ->
+                    dao.upsertMunicipalityProfile(
+                        MunicipalityProfileEntity(
+                            id = mp.id,
+                            nameAr = mp.nameAr,
+                            nameFr = mp.nameFr,
+                            foundedNoteAr = mp.foundedNoteAr,
+                            foundedNoteFr = mp.foundedNoteFr,
+                            descriptionAr = mp.descriptionAr,
+                            descriptionFr = mp.descriptionFr,
+                            addressAr = mp.addressAr,
+                            addressFr = mp.addressFr,
+                            postalCode = mp.postalCode,
+                            dairaAr = mp.dairaAr,
+                            dairaFr = mp.dairaFr,
+                            wilayaAr = mp.wilayaAr,
+                            wilayaFr = mp.wilayaFr,
+                            phone = mp.phone,
+                            email = mp.email,
+                            openingHoursAr = mp.openingHoursAr,
+                            openingHoursFr = mp.openingHoursFr,
+                            servicesJson = gson.toJson(mp.services),
+                            heroImageUrl = mp.heroImageUrl,
+                            latitude = mp.latitude,
+                            longitude = mp.longitude,
+                            version = mp.version,
+                        )
                     )
                 }
+
+                val activeMayors = mutableListOf<MayorEntity>()
+                for (m in response.mayors) {
+                    if (m.deletedAt != null) dao.deleteMayorById(m.id)
+                    else activeMayors.add(
+                        MayorEntity(m.id, m.nameAr, m.nameFr, m.periodAr, m.periodFr, m.isDec, m.isCurrent, m.photoUrl, m.bioAr, m.bioFr, m.sortOrder, m.version)
+                    )
+                }
+                if (activeMayors.isNotEmpty()) dao.upsertMayors(activeMayors)
+
+                val activeArc = mutableListOf<ArchivePhotoEntity>()
+                for (a in response.archivePhotos) {
+                    if (a.deletedAt != null) dao.deleteArchivePhotoById(a.id)
+                    else activeArc.add(
+                        ArchivePhotoEntity(a.id, a.titleAr, a.titleFr, a.eraLabel, a.yearLabel, a.captionAr, a.captionFr, a.imageUrl, a.creditNote, a.sortOrder, a.version)
+                    )
+                }
+                if (activeArc.isNotEmpty()) dao.upsertArchivePhotos(activeArc)
+
+                val activeTn = mutableListOf<ThenAndNowEntity>()
+                for (tn in response.thenAndNow) {
+                    if (tn.deletedAt != null) dao.deleteThenAndNowById(tn.id)
+                    else activeTn.add(
+                        ThenAndNowEntity(tn.id, tn.titleAr, tn.titleFr, tn.descriptionAr, tn.descriptionFr, tn.oldYearLabel, tn.newYearLabel, tn.oldImageUrl, tn.newImageUrl, tn.placeId, tn.sortOrder, tn.version)
+                    )
+                }
+                if (activeTn.isNotEmpty()) dao.upsertThenAndNow(activeTn)
             }
 
             prefs.updateSyncCursor(response.latestVersion, response.serverTime)

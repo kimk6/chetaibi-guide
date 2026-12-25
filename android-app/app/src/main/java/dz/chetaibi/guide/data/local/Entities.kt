@@ -99,6 +99,81 @@ data class HistoryEntryEntity(
     val bodyFr: String,
     val sortOrder: Int,
     val sourceNote: String,
+    val imageUrl: String = "",
+)
+
+@Entity(tableName = "municipality_profile")
+data class MunicipalityProfileEntity(
+    @PrimaryKey val id: String,
+    val nameAr: String,
+    val nameFr: String,
+    val foundedNoteAr: String,
+    val foundedNoteFr: String,
+    val descriptionAr: String,
+    val descriptionFr: String,
+    val addressAr: String,
+    val addressFr: String,
+    val postalCode: String,
+    val dairaAr: String,
+    val dairaFr: String,
+    val wilayaAr: String,
+    val wilayaFr: String,
+    val phone: String,
+    val email: String,
+    val openingHoursAr: String,
+    val openingHoursFr: String,
+    val servicesJson: String,
+    val heroImageUrl: String,
+    val latitude: Double?,
+    val longitude: Double?,
+    val version: Int,
+)
+
+@Entity(tableName = "mayors")
+data class MayorEntity(
+    @PrimaryKey val id: String,
+    val nameAr: String,
+    val nameFr: String,
+    val periodAr: String,
+    val periodFr: String,
+    val isDec: Boolean,
+    val isCurrent: Boolean,
+    val photoUrl: String,
+    val bioAr: String,
+    val bioFr: String,
+    val sortOrder: Int,
+    val version: Int,
+)
+
+@Entity(tableName = "archive_photos")
+data class ArchivePhotoEntity(
+    @PrimaryKey val id: String,
+    val titleAr: String,
+    val titleFr: String,
+    val eraLabel: String,
+    val yearLabel: String,
+    val captionAr: String,
+    val captionFr: String,
+    val imageUrl: String,
+    val creditNote: String,
+    val sortOrder: Int,
+    val version: Int,
+)
+
+@Entity(tableName = "then_and_now")
+data class ThenAndNowEntity(
+    @PrimaryKey val id: String,
+    val titleAr: String,
+    val titleFr: String,
+    val descriptionAr: String,
+    val descriptionFr: String,
+    val oldYearLabel: String,
+    val newYearLabel: String,
+    val oldImageUrl: String,
+    val newImageUrl: String,
+    val placeId: String?,
+    val sortOrder: Int,
+    val version: Int,
 )
 
 @Entity(tableName = "favorites")

@@ -1,0 +1,125 @@
+package dz.chetaibi.guide.data.local
+
+/**
+ * Offline-first bundled seed for APC Chétaïbi profile, chronological mayors (1962–present),
+ * historic archive photos, and Then & Now comparisons (synced from Cloudflare D1 when online).
+ */
+object MunicipalSeedData {
+    val profile = MunicipalityProfileEntity(
+        id = "apc-chetaibi",
+        nameAr = "مقر بلدية شطايبي",
+        nameFr = "Siège de l’APC de Chétaïbi",
+        foundedNoteAr = "دُشّن رسمياً يوم 14 جويلية 1930",
+        foundedNoteFr = "Inauguré officiellement le 14 juillet 1930",
+        descriptionAr = "يُعدّ مقر بلدية شطايبي أحد أبرز المعالم الإدارية والتاريخية بالمدينة، حيث يمثل واجهة المرفق العام ومركز تسيير الشؤون المحلية. وقد تم تدشينه رسميًا يوم 14 جويلية 1930 خلال الفترة التي كانت تُعرف فيها البلدية باسم «هيربيون»، قبل أن تستعيد اسمها الوطني «شطايبي» بعد الاستقلال.\nيضم المقر عدة مصالح إدارية تهدف إلى خدمة المواطنين، من بينها مصلحة الحالة المدنية، واستخراج الوثائق البيومترية، إضافة إلى مصالح التعمير ورخص البناء والشؤون الاجتماعية.\nوتسعى بلدية شطايبي اليوم إلى مواكبة مسار الرقمنة وعصرنة الإدارة، من خلال تحسين جودة الخدمات وتقريبها من المواطنين والزوار.",
+        descriptionFr = "Le siège de la commune de Chétaïbi constitue l’un des principaux édifices administratifs et historiques de la ville. Inauguré officiellement le 14 juillet 1930, à l’époque où la commune portait le nom de « Herbillon », il retrouva son identité nationale sous l’appellation « Chétaïbi » après l’indépendance.\nL’édifice regroupe plusieurs services administratifs destinés aux citoyens, notamment l’état civil, la délivrance des documents biométriques, l’urbanisme, les permis de construire et les affaires sociales.\nAujourd’hui, la commune œuvre à la modernisation et la numérisation des services publics pour mieux accueillir citoyens et visiteurs.",
+        addressAr = "وسط مدينة شطايبي، ولاية عنابة",
+        addressFr = "Centre-ville de Chétaïbi, Wilaya d’Annaba",
+        postalCode = "23014",
+        dairaAr = "دائرة شطايبي",
+        dairaFr = "Daïra de Chétaïbi",
+        wilayaAr = "ولاية عنابة",
+        wilayaFr = "Wilaya d’Annaba",
+        phone = "",
+        email = "apc.chetaibi.officiel@gmail.com",
+        openingHoursAr = "الأحد – الخميس: ساعات العمل الإدارية الرسمية",
+        openingHoursFr = "Dimanche – Jeudi : horaires administratifs officiels",
+        servicesJson = """["الحالة المدنية | État civil","الوثائق البيومترية | Documents biométriques","التعمير ورخص البناء | Urbanisme & permis","الشؤون الاجتماعية | Affaires sociales"]""",
+        heroImageUrl = "https://cdn.jsdelivr.net/gh/kimk6/chetaibi-assets-v1@main/municipality/1000089978-1778243189620.webp",
+        latitude = 37.06504,
+        longitude = 7.37998,
+        version = 1,
+    )
+
+    val mayors = listOf(
+        MayorEntity("may-1962", "عميرات عمار", "Amirat Amar", "1962 - 1967", "1962 - 1967", false, false, "https://cdn.jsdelivr.net/gh/kimk6/chetaibi-assets-v1@main/Mayor/Amirat%20Amar.webp", "", "", 1, 1),
+        MayorEntity("may-1967", "بلقاسم بوسعادة", "Belgacem Boussaada", "1967 - 1972", "1967 - 1972", false, false, "https://cdn.jsdelivr.net/gh/kimk6/chetaibi-assets-v1@main/Mayor/Belgacem-Boussaada.webp", "", "", 2, 1),
+        MayorEntity("may-1972", "خطاش الطيب", "Kettache Tayeb", "1972 - 1985", "1972 - 1985", false, false, "https://cdn.jsdelivr.net/gh/kimk6/chetaibi-assets-v1@main/Mayor/Kettache-tayeb.webp", "", "", 3, 1),
+        MayorEntity("may-1985", "عنان السبتي", "Anane Sebti", "1985 - 1990", "1985 - 1990", false, false, "https://cdn.jsdelivr.net/gh/kimk6/chetaibi-assets-v1@main/Mayor/Anane%20Sebti.webp", "", "", 4, 1),
+        MayorEntity("may-1990", "داودي صالح", "Daoudi Salah", "1990 - 1992", "1990 - 1992", false, false, "https://cdn.jsdelivr.net/gh/kimk6/chetaibi-assets-v1@main/Mayor/Daoudi-Salah.webp", "", "", 5, 1),
+        MayorEntity("may-1992", "العارف أحمد", "Laref Ahmed", "1992 - 1993", "1992 - 1993", true, false, "https://cdn.jsdelivr.net/gh/kimk6/chetaibi-assets-v1@main/Mayor/DEC-APC.webp", "", "", 6, 1),
+        MayorEntity("may-1993", "بوصبع صالح", "Boussbaa Salah", "1993 - 1997", "1993 - 1997", true, false, "https://cdn.jsdelivr.net/gh/kimk6/chetaibi-assets-v1@main/Mayor/DEC-APC.webp", "", "", 7, 1),
+        MayorEntity("may-1997", "عنان السبتي", "Anane Sebti", "1997 - 2002", "1997 - 2002", false, false, "https://cdn.jsdelivr.net/gh/kimk6/chetaibi-assets-v1@main/Mayor/Anane%20Sebti.webp", "", "", 8, 1),
+        MayorEntity("may-2002", "غزايلي حسان", "Ghezaili Hacéne", "2002 - 2003", "2002 - 2003", false, false, "https://cdn.jsdelivr.net/gh/kimk6/chetaibi-assets-v1@main/Mayor/Ghezaili%20-Hacene.webp", "", "", 9, 1),
+        MayorEntity("may-2003", "بوكامل مصطفى", "Boukamel Mustapha", "2003 - 2007", "2003 - 2007", false, false, "https://cdn.jsdelivr.net/gh/kimk6/chetaibi-assets-v1@main/Mayor/Boukamel-Mustapha.webp", "", "", 10, 1),
+        MayorEntity("may-2007", "داودي صالح", "Daoudi Salah", "2007 - 2012", "2007 - 2012", false, false, "https://cdn.jsdelivr.net/gh/kimk6/chetaibi-assets-v1@main/Mayor/Daoudi-Salah.webp", "", "", 11, 1),
+        MayorEntity("may-2012", "العياشي علاوة", "Layachi Allaoua", "2012 - 2017", "2012 - 2017", false, false, "https://cdn.jsdelivr.net/gh/kimk6/chetaibi-assets-v1@main/Mayor/Layachi%20Allaoua.webp", "", "", 12, 1),
+        MayorEntity("may-2017", "دريسي نور الدين", "Drici Noureddine", "2017 - 2021", "2017 - 2021", false, false, "https://cdn.jsdelivr.net/gh/kimk6/chetaibi-assets-v1@main/Mayor/Drici%20Noureddine.webp", "", "", 13, 1),
+        MayorEntity("may-2021", "عثماني سليمان", "Athmani Slimane", "2021 - الآن", "2021 - Présent", false, true, "https://cdn.jsdelivr.net/gh/kimk6/chetaibi-assets-v1@main/Mayor/Athmani%20Slimane.webp", "", "", 14, 1),
+    )
+
+    val thenAndNow = listOf(
+        ThenAndNowEntity(
+            id = "tn-carriere",
+            titleAr = "المحجرة القديمة بميناء شطايبي",
+            titleFr = "La Carrière d’Herbillon",
+            descriptionAr = "رمزية المكان وعمق التاريخ. قصة حجر الغرانيت الأزرق الذي سافر عبر القارات، وبقيت تفاصيله محفورة في جبالنا كأثرٍ لا يمحوه الزمن.",
+            descriptionFr = "La symbolique du lieu et la profondeur de son histoire. Celle du granit bleu qui a voyagé à travers les continents, laissant ses empreintes gravées dans nos montagnes.",
+            oldYearLabel = "أمس",
+            newYearLabel = "اليوم",
+            oldImageUrl = "https://cdn.jsdelivr.net/gh/kimk6/chetaibi-assets-v1@main/archives/1000088905-1777835711174.webp",
+            newImageUrl = "https://cdn.jsdelivr.net/gh/kimk6/chetaibi-assets-v1@main/archives/1000088903-1777835719292.webp",
+            placeId = "plc-fishing-port",
+            sortOrder = 1,
+            version = 1,
+        ),
+        ThenAndNowEntity(
+            id = "tn-corniche",
+            titleAr = "كورنيش شطايبي عبر الزمن",
+            titleFr = "La Corniche à travers le temps",
+            descriptionAr = "مقارنة بصرية بين الماضي والحاضر لكورنيش شطايبي، توضح التطور العمراني والجمالي الذي شهدته الواجهة البحرية للمدينة عبر العقود.",
+            descriptionFr = "Une comparaison visuelle entre le passé et le présent de la corniche de Chétaïbi, illustrant l’évolution urbanistique et esthétique du front de mer.",
+            oldYearLabel = "أمس",
+            newYearLabel = "اليوم",
+            oldImageUrl = "https://cdn.jsdelivr.net/gh/kimk6/chetaibi-assets-v1@main/archives/1000090034-1778269907602.webp",
+            newImageUrl = "https://cdn.jsdelivr.net/gh/kimk6/chetaibi-assets-v1@main/archives/1000090037-1778269910849.webp",
+            placeId = "plc-plage-chetaibi",
+            sortOrder = 2,
+            version = 1,
+        ),
+        ThenAndNowEntity(
+            id = "tn-hopital",
+            titleAr = "مستشفى شطايبي: المنشأة الصحية القديمة",
+            titleFr = "Ancien Hôpital d’Herbillon",
+            descriptionAr = "يمثل هذا المبنى شاهداً حياً على نشأة وتطور الخدمة العمومية في المنطقة وحجر الأساس للمنظومة الصحية ببلدية شطايبي.",
+            descriptionFr = "Témoin vivant de la genèse et de l’évolution du service public de santé à Chétaïbi au fil des décennies.",
+            oldYearLabel = "أمس",
+            newYearLabel = "اليوم",
+            oldImageUrl = "https://cdn.jsdelivr.net/gh/kimk6/chetaibi-assets-v1@main/archives/1000090606-1778492358839.webp",
+            newImageUrl = "https://cdn.jsdelivr.net/gh/kimk6/chetaibi-assets-v1@main/archives/1000090605-1778492361345.webp",
+            placeId = null,
+            sortOrder = 3,
+            version = 1,
+        ),
+        ThenAndNowEntity(
+            id = "tn-port",
+            titleAr = "ميناء شطايبي: المرفأ القديم",
+            titleFr = "Le Vieux Port d’Herbillon",
+            descriptionAr = "إطلالة تاريخية توثق ملامح النشاط البحري في الميناء، وتظهر التوسع العمراني الأولي للمدينة عند سفح الجبل.",
+            descriptionFr = "Vue historique documentant l’activité maritime du port et l’expansion urbaine initiale au pied du massif.",
+            oldYearLabel = "أمس",
+            newYearLabel = "اليوم",
+            oldImageUrl = "https://cdn.jsdelivr.net/gh/kimk6/chetaibi-assets-v1@main/archives/1000090613-1778493639302.webp",
+            newImageUrl = "https://cdn.jsdelivr.net/gh/kimk6/chetaibi-assets-v1@main/archives/1000090612-1778493642124.webp",
+            placeId = "plc-fishing-port",
+            sortOrder = 4,
+            version = 1,
+        ),
+    )
+
+    val archivePhotos = thenAndNow.map { tn ->
+        ArchivePhotoEntity(
+            id = "arc-${tn.id}",
+            titleAr = tn.titleAr,
+            titleFr = tn.titleFr,
+            eraLabel = "أرشيف شطايبي",
+            yearLabel = "أرشيف",
+            captionAr = tn.descriptionAr,
+            captionFr = tn.descriptionFr,
+            imageUrl = tn.oldImageUrl,
+            creditNote = "أرشيف بلدية شطايبي",
+            sortOrder = tn.sortOrder,
+            version = 1,
+        )
+    }
+}

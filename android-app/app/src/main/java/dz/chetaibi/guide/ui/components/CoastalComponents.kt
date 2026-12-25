@@ -197,11 +197,13 @@ fun StatusPill(text: String, container: Color, content: Color) {
 
 @Composable
 fun VerificationBadge(status: String, s: AppStrings) {
+    if (status == "pending_field_check") return
     val (label, bg, fg) = when (status) {
         "verified" -> Triple(s.verifiedBadge, EdoughPine.copy(alpha = 0.14f), EdoughPine)
         "seasonal_update" -> Triple(s.seasonalBadge, TealBright.copy(alpha = 0.15f), TealDeep)
-        else -> Triple(s.fieldCheckBadge, CautionAmber.copy(alpha = 0.14f), CautionAmber)
+        else -> return
     }
+    if (label.isBlank()) return
     Surface(color = bg, shape = RoundedCornerShape(999.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

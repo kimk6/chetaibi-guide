@@ -30,11 +30,11 @@ class AppPreferences(private val context: Context) {
     val lastSyncVersion: Flow<Int> = context.dataStore.data.map { it[KEY_LAST_SYNC_VERSION] ?: 1 }
     val lastSyncTime: Flow<String> = context.dataStore.data.map { it[KEY_LAST_SYNC_TIME] ?: "" }
     val serverUrl: Flow<String> = context.dataStore.data.map {
-        it[KEY_SERVER_URL] ?: dz.chetaibi.guide.BuildConfig.API_BASE_URL
+        dz.chetaibi.guide.BuildConfig.API_BASE_URL
     }
 
     suspend fun getLastSyncVersion(): Int = lastSyncVersion.first()
-    suspend fun getServerUrl(): String = serverUrl.first()
+    suspend fun getServerUrl(): String = dz.chetaibi.guide.BuildConfig.API_BASE_URL
 
     suspend fun setLanguage(lang: String) {
         context.dataStore.edit { it[KEY_LANGUAGE] = if (lang == "fr") "fr" else "ar" }
@@ -55,8 +55,7 @@ class AppPreferences(private val context: Context) {
         }
     }
 
-    suspend fun setServerUrl(url: String) {
-        val cleaned = url.trim().let { if (it.endsWith("/")) it else "$it/" }
-        context.dataStore.edit { it[KEY_SERVER_URL] = cleaned }
+    suspend fun resetSyncCursor() {
+        context.dataStore.edit { it[KEY_LAST_SYNC_VERSION] = 0 }
     }
 }

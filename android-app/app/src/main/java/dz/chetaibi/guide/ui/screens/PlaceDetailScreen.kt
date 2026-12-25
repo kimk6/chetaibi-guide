@@ -191,14 +191,6 @@ fun PlaceDetailScreen(
                         )
                     }
                 }
-            } else if (place.imageUrl.isBlank()) {
-                Surface(
-                    color = Color.Black.copy(alpha = 0.58f),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
-                ) {
-                    Text(s.illustrationNote, style = MaterialTheme.typography.labelMedium, color = Color.White, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
-                }
             }
         }
 
@@ -294,9 +286,6 @@ fun PlaceDetailScreen(
                     Text(s.coordinatesLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                         Text(GeoUtils.formatCoordsLtr(place.latitude, place.longitude), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                    }
-                    if (place.sourceNote.isNotBlank()) {
-                        Text("${s.sourceLabel}: ${place.sourceNote}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

@@ -4,14 +4,17 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dz.chetaibi.guide.ChetaibiApp
+import dz.chetaibi.guide.data.local.ArchivePhotoEntity
 import dz.chetaibi.guide.data.local.CategoryEntity
 import dz.chetaibi.guide.data.local.EmergencyContactEntity
 import dz.chetaibi.guide.data.local.EventEntity
 import dz.chetaibi.guide.data.local.HistoryEntryEntity
 import dz.chetaibi.guide.data.local.ItineraryEntity
+import dz.chetaibi.guide.data.local.MayorEntity
+import dz.chetaibi.guide.data.local.MunicipalityProfileEntity
 import dz.chetaibi.guide.data.local.PlaceEntity
+import dz.chetaibi.guide.data.local.ThenAndNowEntity
 import dz.chetaibi.guide.data.remote.PublicReviewDto
-import dz.chetaibi.guide.data.repository.SyncResult
 import dz.chetaibi.guide.data.sync.SyncWorker
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,12 +28,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val repo = app.repository
     private val prefs = app.preferences
 
+    // Internal only (used for resolving uploaded /uploads/... images; never displayed in public UI)
+    val internalMediaBase: String = dz.chetaibi.guide.BuildConfig.API_BASE_URL
+
     val language: StateFlow<String> = prefs.language.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "ar")
     val darkMode: StateFlow<Boolean> = prefs.darkMode.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
     val onboardingDone: StateFlow<Boolean> = prefs.onboardingDone.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
-    val lastSyncVersion: StateFlow<Int> = prefs.lastSyncVersion.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 1)
-    val lastSyncTime: StateFlow<String> = prefs.lastSyncTime.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
-    val serverUrl: StateFlow<String> = prefs.serverUrl.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), dz.chetaibi.guide.BuildConfig.API_BASE_URL)
 
     val categories: StateFlow<List<CategoryEntity>> = repo.categories.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val places: StateFlow<List<PlaceEntity>> = repo.places.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -38,14 +41,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val events: StateFlow<List<EventEntity>> = repo.events.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val emergencyContacts: StateFlow<List<EmergencyContactEntity>> = repo.emergencyContacts.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val historyEntries: StateFlow<List<HistoryEntryEntity>> = repo.historyEntries.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val municipalityProfile: StateFlow<MunicipalityProfileEntity?> = repo.municipalityProfile.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    val mayors: StateFlow<List<MayorEntity>> = repo.mayors.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val archivePhotos: StateFlow<List<ArchivePhotoEntity>> = repo.archivePhotos.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val thenAndNow: StateFlow<List<ThenAndNowEntity>> = repo.thenAndNow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val favoriteIds: StateFlow<List<String>> = repo.favoriteIds.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val pendingCount: StateFlow<Int> = repo.pendingCount.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
-
-    private val _syncStatus = MutableStateFlow<SyncResult?>(null)
-    val syncStatus: StateFlow<SyncResult?> = _syncStatus.asStateFlow()
-
-    private val _isSyncing = MutableStateFlow(false)
-    val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
 
     private val _liveReviews = MutableStateFlow<List<PublicReviewDto>>(emptyList())
     val liveReviews: StateFlow<List<PublicReviewDto>> = _liveReviews.asStateFlow()
@@ -53,18 +53,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     init {
         viewModelScope.launch {
             repo.ensureSeeded()
-            // Quiet initial sync attempt if backend is reachable
-            _isSyncing.value = true
-            _syncStatus.value = repo.syncWithServer()
-            _isSyncing.value = false
-        }
-    }
-
-    fun triggerSync() {
-        viewModelScope.launch {
-            _isSyncing.value = true
-            _syncStatus.value = repo.syncWithServer()
-            _isSyncing.value = false
+            // Silent background refresh for fresh municipal and tourism data
+            repo.syncWithServer()
         }
     }
 
@@ -84,10 +74,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun completeOnboarding() {
         viewModelScope.launch { prefs.setOnboardingDone() }
-    }
-
-    fun updateServerUrl(url: String) {
-        viewModelScope.launch { prefs.setServerUrl(url) }
     }
 
     fun loadPlaceReviews(placeId: String) {

@@ -12,6 +12,10 @@ data class SyncResponseDto(
     val events: List<EventDto> = emptyList(),
     @SerializedName("emergency_contacts") val emergencyContacts: List<EmergencyDto> = emptyList(),
     @SerializedName("history_entries") val historyEntries: List<HistoryDto> = emptyList(),
+    @SerializedName("municipality_profile") val municipalityProfile: MunicipalityProfileDto? = null,
+    val mayors: List<MayorDto> = emptyList(),
+    @SerializedName("archive_photos") val archivePhotos: List<ArchivePhotoDto> = emptyList(),
+    @SerializedName("then_and_now") val thenAndNow: List<ThenAndNowDto> = emptyList(),
 )
 
 data class CategoryDto(
@@ -122,6 +126,81 @@ data class HistoryDto(
     @SerializedName("body_fr") val bodyFr: String,
     @SerializedName("sort_order") val sortOrder: Int,
     @SerializedName("source_note") val sourceNote: String = "",
+    @SerializedName("image_url") val imageUrl: String = "",
+    @SerializedName("deleted_at") val deletedAt: String? = null,
+)
+
+data class MunicipalityProfileDto(
+    val id: String = "apc-chetaibi",
+    @SerializedName("name_ar") val nameAr: String = "",
+    @SerializedName("name_fr") val nameFr: String = "",
+    @SerializedName("founded_note_ar") val foundedNoteAr: String = "",
+    @SerializedName("founded_note_fr") val foundedNoteFr: String = "",
+    @SerializedName("description_ar") val descriptionAr: String = "",
+    @SerializedName("description_fr") val descriptionFr: String = "",
+    @SerializedName("address_ar") val addressAr: String = "",
+    @SerializedName("address_fr") val addressFr: String = "",
+    @SerializedName("postal_code") val postalCode: String = "23014",
+    @SerializedName("daira_ar") val dairaAr: String = "",
+    @SerializedName("daira_fr") val dairaFr: String = "",
+    @SerializedName("wilaya_ar") val wilayaAr: String = "",
+    @SerializedName("wilaya_fr") val wilayaFr: String = "",
+    val phone: String = "",
+    val email: String = "",
+    @SerializedName("opening_hours_ar") val openingHoursAr: String = "",
+    @SerializedName("opening_hours_fr") val openingHoursFr: String = "",
+    val services: List<String> = emptyList(),
+    @SerializedName("hero_image_url") val heroImageUrl: String = "",
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val version: Int = 1,
+)
+
+data class MayorDto(
+    val id: String,
+    @SerializedName("name_ar") val nameAr: String,
+    @SerializedName("name_fr") val nameFr: String,
+    @SerializedName("period_ar") val periodAr: String,
+    @SerializedName("period_fr") val periodFr: String,
+    @SerializedName("is_dec") val isDec: Boolean = false,
+    @SerializedName("is_current") val isCurrent: Boolean = false,
+    @SerializedName("photo_url") val photoUrl: String = "",
+    @SerializedName("bio_ar") val bioAr: String = "",
+    @SerializedName("bio_fr") val bioFr: String = "",
+    @SerializedName("sort_order") val sortOrder: Int = 0,
+    val version: Int = 1,
+    @SerializedName("deleted_at") val deletedAt: String? = null,
+)
+
+data class ArchivePhotoDto(
+    val id: String,
+    @SerializedName("title_ar") val titleAr: String,
+    @SerializedName("title_fr") val titleFr: String,
+    @SerializedName("era_label") val eraLabel: String = "",
+    @SerializedName("year_label") val yearLabel: String = "",
+    @SerializedName("caption_ar") val captionAr: String = "",
+    @SerializedName("caption_fr") val captionFr: String = "",
+    @SerializedName("image_url") val imageUrl: String = "",
+    @SerializedName("credit_note") val creditNote: String = "",
+    @SerializedName("sort_order") val sortOrder: Int = 0,
+    val version: Int = 1,
+    @SerializedName("deleted_at") val deletedAt: String? = null,
+)
+
+data class ThenAndNowDto(
+    val id: String,
+    @SerializedName("title_ar") val titleAr: String,
+    @SerializedName("title_fr") val titleFr: String,
+    @SerializedName("description_ar") val descriptionAr: String = "",
+    @SerializedName("description_fr") val descriptionFr: String = "",
+    @SerializedName("old_year_label") val oldYearLabel: String = "أمس",
+    @SerializedName("new_year_label") val newYearLabel: String = "اليوم",
+    @SerializedName("old_image_url") val oldImageUrl: String = "",
+    @SerializedName("new_image_url") val newImageUrl: String = "",
+    @SerializedName("place_id") val placeId: String? = null,
+    @SerializedName("sort_order") val sortOrder: Int = 0,
+    val version: Int = 1,
+    @SerializedName("deleted_at") val deletedAt: String? = null,
 )
 
 data class ReviewSubmitDto(

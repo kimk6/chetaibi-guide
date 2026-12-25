@@ -19,9 +19,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -64,6 +68,7 @@ fun RoutesAndHistoryScreen(
     places: List<PlaceEntity>,
     s: AppStrings,
     onOpenPlace: (String) -> Unit,
+    onBack: (() -> Unit)? = null,
 ) {
     var mode by remember { mutableIntStateOf(0) } // 0 itineraries, 1 history
     val gson = remember { Gson() }
@@ -71,7 +76,14 @@ fun RoutesAndHistoryScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(s.navRoutes, style = MaterialTheme.typography.headlineMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onBack != null) {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                    }
+                }
+                Text(s.itinerariesTab, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 FilterChip(selected = mode == 0, onClick = { mode = 0 }, label = { Text(s.itinerariesTab) })
                 FilterChip(selected = mode == 1, onClick = { mode = 1 }, label = { Text(s.historyTab) })
@@ -172,9 +184,6 @@ fun RoutesAndHistoryScreen(
                             }
                             Text(if (s.isArabic) h.titleAr else h.titleFr, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Text(if (s.isArabic) h.bodyAr else h.bodyFr, style = MaterialTheme.typography.bodyMedium)
-                            if (h.sourceNote.isNotBlank()) {
-                                Text("${s.sourceLabel}: ${h.sourceNote}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
                         }
                     }
                 }

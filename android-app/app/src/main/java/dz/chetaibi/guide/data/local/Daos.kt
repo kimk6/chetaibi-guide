@@ -71,6 +71,55 @@ interface GuideDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertHistory(items: List<HistoryEntryEntity>)
 
+    @Query("DELETE FROM history_entries WHERE id = :id")
+    suspend fun deleteHistoryById(id: String)
+
+    // Municipality, Mayors, Archive Photos, Then & Now
+    @Query("SELECT * FROM municipality_profile WHERE id = 'apc-chetaibi' LIMIT 1")
+    fun observeMunicipalityProfile(): Flow<MunicipalityProfileEntity?>
+
+    @Query("SELECT COUNT(*) FROM municipality_profile")
+    suspend fun countMunicipality(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMunicipalityProfile(profile: MunicipalityProfileEntity)
+
+    @Query("SELECT * FROM mayors ORDER BY sortOrder ASC")
+    fun observeMayors(): Flow<List<MayorEntity>>
+
+    @Query("SELECT COUNT(*) FROM mayors")
+    suspend fun countMayors(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMayors(items: List<MayorEntity>)
+
+    @Query("DELETE FROM mayors WHERE id = :id")
+    suspend fun deleteMayorById(id: String)
+
+    @Query("SELECT * FROM archive_photos ORDER BY sortOrder ASC")
+    fun observeArchivePhotos(): Flow<List<ArchivePhotoEntity>>
+
+    @Query("SELECT COUNT(*) FROM archive_photos")
+    suspend fun countArchivePhotos(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertArchivePhotos(items: List<ArchivePhotoEntity>)
+
+    @Query("DELETE FROM archive_photos WHERE id = :id")
+    suspend fun deleteArchivePhotoById(id: String)
+
+    @Query("SELECT * FROM then_and_now ORDER BY sortOrder ASC")
+    fun observeThenAndNow(): Flow<List<ThenAndNowEntity>>
+
+    @Query("SELECT COUNT(*) FROM then_and_now")
+    suspend fun countThenAndNow(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertThenAndNow(items: List<ThenAndNowEntity>)
+
+    @Query("DELETE FROM then_and_now WHERE id = :id")
+    suspend fun deleteThenAndNowById(id: String)
+
     // Pending offline outbox
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun enqueueSubmission(item: PendingSubmissionEntity)

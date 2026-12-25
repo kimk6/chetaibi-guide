@@ -2,8 +2,11 @@ package dz.chetaibi.guide.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,22 +15,28 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.Emergency
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -46,9 +55,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -58,20 +69,23 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dz.chetaibi.guide.data.local.EmergencyContactEntity
 import dz.chetaibi.guide.data.local.PlaceEntity
-import dz.chetaibi.guide.data.repository.SyncResult
 import dz.chetaibi.guide.ui.components.PlaceCard
 import dz.chetaibi.guide.ui.i18n.AppStrings
 import dz.chetaibi.guide.ui.theme.DangerRed
 import dz.chetaibi.guide.ui.theme.EdoughPine
 import dz.chetaibi.guide.ui.theme.HarborTerracotta
 import dz.chetaibi.guide.ui.theme.TealDeep
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun MoreHubScreen(
     favoriteCount: Int,
-    pendingCount: Int,
     s: AppStrings,
     onOpenFavorites: () -> Unit,
+    onOpenRoutes: () -> Unit,
     onOpenEmergency: () -> Unit,
     onOpenReport: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -83,32 +97,84 @@ fun MoreHubScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(s.navMore, style = MaterialTheme.typography.headlineMedium)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(s.navMore, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(
+                if (s.isArabic) "خدمات الزائر، الطوارئ وتفضيلات التطبيق" else "Services pratiques, urgences et préférences",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.height(2.dp))
 
-        MoreRowCard(Icons.Default.Favorite, s.favoritesTitle, "$favoriteCount", HarborTerracotta, onOpenFavorites)
-        MoreRowCard(Icons.Default.Emergency, s.emergencyTitle, "14 · 1055 · 17 · 16", DangerRed, onOpenEmergency)
-        MoreRowCard(Icons.Default.Flag, s.reportTitle, if (pendingCount > 0) "${s.pendingQueue}: $pendingCount" else "", TealDeep, onOpenReport)
-        MoreRowCard(Icons.Default.Settings, s.settingsTitle, s.languageLabel, EdoughPine, onOpenSettings)
+        MoreRowCard(
+            Icons.Default.Favorite,
+            s.favoritesTitle,
+            if (favoriteCount > 0) (if (s.isArabic) "$favoriteCount وجهات محفوظة" else "$favoriteCount lieux enregistrés") else (if (s.isArabic) "احفظ شواطئك ومعالمك المفضلة" else "Enregistrez vos coups de cœur"),
+            HarborTerracotta,
+            onOpenFavorites,
+        )
+        MoreRowCard(
+            Icons.Default.DirectionsBus,
+            s.itinerariesTab,
+            if (s.isArabic) "جولات جاهزة لاستكشاف شطايبي" else "Parcours prêts pour explorer Chétaïbi",
+            TealDeep,
+            onOpenRoutes,
+        )
+        MoreRowCard(
+            Icons.Default.Emergency,
+            s.emergencyTitle,
+            "14 · 1055 · 17 · 16",
+            DangerRed,
+            onOpenEmergency,
+        )
+        MoreRowCard(
+            Icons.Default.Flag,
+            s.reportTitle,
+            if (s.isArabic) "أرسل اقتراحاً أو ملاحظة" else "Envoyer une suggestion ou un signalement",
+            TealDeep,
+            onOpenReport,
+        )
+        MoreRowCard(
+            Icons.Default.Settings,
+            s.settingsTitle,
+            if (s.isArabic) "اللغة، المظهر والخصوصية" else "Langue, apparence et confidentialité",
+            EdoughPine,
+            onOpenSettings,
+        )
     }
 }
 
 @Composable
 private fun MoreRowCard(icon: ImageVector, title: String, subtitle: String, tint: Color, onClick: () -> Unit) {
     Card(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
     ) {
-        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = tint)
+        Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(tint.copy(alpha = 0.12f)),
+            ) {
+                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+            }
             Spacer(Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 if (subtitle.isNotBlank()) {
-                    Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+            )
         }
     }
 }
@@ -257,12 +323,33 @@ fun ReportScreen(
                     Text(message!!, modifier = Modifier.padding(12.dp))
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("suggestion", "correction", "issue", "safety").forEach { kind ->
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(vertical = 2.dp),
+            ) {
+                val reportOptions = if (s.isArabic) {
+                    listOf(
+                        "suggestion" to "اقتراح",
+                        "correction" to "تصحيح",
+                        "issue" to "مشكلة",
+                        "safety" to "سلامة",
+                    )
+                } else {
+                    listOf(
+                        "suggestion" to "Suggestion",
+                        "correction" to "Correction",
+                        "issue" to "Problème",
+                        "safety" to "Sécurité",
+                    )
+                }
+                reportOptions.forEach { (kind, label) ->
                     FilterChip(
                         selected = reportType == kind,
                         onClick = { reportType = kind },
-                        label = { Text(kind) },
+                        label = { Text(label) },
                     )
                 }
             }
@@ -280,6 +367,7 @@ fun ReportScreen(
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
             ) {
                 Text(s.send)
             }
@@ -291,19 +379,15 @@ fun ReportScreen(
 fun SettingsScreen(
     language: String,
     darkMode: Boolean,
-    serverUrl: String,
-    lastSyncVersion: Int,
-    pendingCount: Int,
-    isSyncing: Boolean,
-    syncStatus: SyncResult?,
     s: AppStrings,
     onBack: () -> Unit,
     onLanguageChange: (String) -> Unit,
     onDarkModeChange: (Boolean) -> Unit,
-    onSaveServerUrl: (String) -> Unit,
-    onSyncNow: () -> Unit,
 ) {
-    var urlDraft by remember(serverUrl) { mutableStateOf(serverUrl) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var cacheNotice by remember { mutableStateOf<String?>(null) }
+
     Column(modifier = Modifier.fillMaxSize()) {
         SubHeader(s.settingsTitle, onBack)
         Column(
@@ -313,62 +397,150 @@ fun SettingsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(s.languageLabel, style = MaterialTheme.typography.titleMedium)
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(TealDeep.copy(alpha = 0.12f)),
+                        ) {
+                            Icon(Icons.Default.Language, contentDescription = null, tint = TealDeep, modifier = Modifier.size(20.dp))
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Text(s.languageLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FilterChip(selected = language == "ar", onClick = { onLanguageChange("ar") }, label = { Text("العربية (RTL)") })
-                        FilterChip(selected = language == "fr", onClick = { onLanguageChange("fr") }, label = { Text("Français (LTR)") })
+                        FilterChip(
+                            selected = language == "ar",
+                            onClick = { onLanguageChange("ar") },
+                            label = { Text("العربية") },
+                        )
+                        FilterChip(
+                            selected = language == "fr",
+                            onClick = { onLanguageChange("fr") },
+                            label = { Text("Français") },
+                        )
                     }
                 }
             }
 
-            Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth()) {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Row(
-                    modifier = Modifier.padding(14.dp).fillMaxWidth(),
+                    modifier = Modifier.padding(16.dp).fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text(s.darkModeLabel, style = MaterialTheme.typography.titleMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(EdoughPine.copy(alpha = 0.12f)),
+                        ) {
+                            Icon(Icons.Default.DarkMode, contentDescription = null, tint = EdoughPine, modifier = Modifier.size(20.dp))
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Text(s.darkModeLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    }
                     Switch(checked = darkMode, onCheckedChange = onDarkModeChange)
                 }
             }
 
-            Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("${s.syncNow} (v$lastSyncVersion · ${s.pendingQueue}: $pendingCount)", style = MaterialTheme.typography.titleMedium)
-                    if (syncStatus != null) {
-                        val txt = when (syncStatus) {
-                            is SyncResult.Success -> "${s.syncOk} (v${syncStatus.latestVersion})"
-                            is SyncResult.OfflineError -> s.syncOffline
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(HarborTerracotta.copy(alpha = 0.12f)),
+                        ) {
+                            Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = HarborTerracotta, modifier = Modifier.size(20.dp))
                         }
-                        Text(txt, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                if (s.isArabic) "التخزين المؤقت" else "Stockage temporaire",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                if (s.isArabic) "مسح الصور وملفات الخريطة المحفوظة مؤقتاً لتحرير المساحة" else "Libérer l’espace utilisé par les images et tuiles de carte",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
-                    Button(onClick = onSyncNow, enabled = !isSyncing, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.Sync, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (isSyncing) s.syncing else s.syncNow)
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        OutlinedTextField(
-                            value = urlDraft,
-                            onValueChange = { urlDraft = it },
-                            label = { Text(s.serverUrlLabel) },
-                            singleLine = true,
+                    if (cacheNotice != null) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.fillMaxWidth(),
-                        )
+                        ) {
+                            Text(
+                                cacheNotice!!,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            )
+                        }
                     }
-                    OutlinedButton(onClick = { onSaveServerUrl(urlDraft) }) {
-                        Text(s.saveServerUrl)
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                withContext(Dispatchers.IO) {
+                                    File(context.cacheDir, "osmdroid").deleteRecursively()
+                                    File(context.cacheDir, "place_images").deleteRecursively()
+                                }
+                                cacheNotice = if (s.isArabic) "تم مسح البيانات المؤقتة بنجاح." else "Cache effacé avec succès."
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
+                        Icon(Icons.Default.DeleteOutline, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (s.isArabic) "مسح الذاكرة المؤقتة" else "Vider le cache")
                     }
                 }
             }
 
-            Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(s.privacyTitle, style = MaterialTheme.typography.titleMedium)
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Info, contentDescription = null, tint = TealDeep)
+                        Spacer(Modifier.width(8.dp))
+                        Text(s.privacyTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    }
                     Text(s.privacyBody, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        if (s.isArabic) "دليل شطايبي — بوابة البلدية والسياحة لولاية عنابة." else "Chétaïbi — Portail communal et touristique, wilaya d’Annaba.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }

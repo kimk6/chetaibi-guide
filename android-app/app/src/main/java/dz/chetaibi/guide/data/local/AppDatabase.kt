@@ -15,10 +15,14 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         EventEntity::class,
         EmergencyContactEntity::class,
         HistoryEntryEntity::class,
+        MunicipalityProfileEntity::class,
+        MayorEntity::class,
+        ArchivePhotoEntity::class,
+        ThenAndNowEntity::class,
         FavoriteEntity::class,
         PendingSubmissionEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -31,6 +35,86 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE history_entries ADD COLUMN imageUrl TEXT NOT NULL DEFAULT ''")
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS municipality_profile (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        nameAr TEXT NOT NULL,
+                        nameFr TEXT NOT NULL,
+                        foundedNoteAr TEXT NOT NULL,
+                        foundedNoteFr TEXT NOT NULL,
+                        descriptionAr TEXT NOT NULL,
+                        descriptionFr TEXT NOT NULL,
+                        addressAr TEXT NOT NULL,
+                        addressFr TEXT NOT NULL,
+                        postalCode TEXT NOT NULL,
+                        dairaAr TEXT NOT NULL,
+                        dairaFr TEXT NOT NULL,
+                        wilayaAr TEXT NOT NULL,
+                        wilayaFr TEXT NOT NULL,
+                        phone TEXT NOT NULL,
+                        email TEXT NOT NULL,
+                        openingHoursAr TEXT NOT NULL,
+                        openingHoursFr TEXT NOT NULL,
+                        servicesJson TEXT NOT NULL,
+                        heroImageUrl TEXT NOT NULL,
+                        latitude REAL,
+                        longitude REAL,
+                        version INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS mayors (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        nameAr TEXT NOT NULL,
+                        nameFr TEXT NOT NULL,
+                        periodAr TEXT NOT NULL,
+                        periodFr TEXT NOT NULL,
+                        isDec INTEGER NOT NULL,
+                        isCurrent INTEGER NOT NULL,
+                        photoUrl TEXT NOT NULL,
+                        bioAr TEXT NOT NULL,
+                        bioFr TEXT NOT NULL,
+                        sortOrder INTEGER NOT NULL,
+                        version INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS archive_photos (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        titleAr TEXT NOT NULL,
+                        titleFr TEXT NOT NULL,
+                        eraLabel TEXT NOT NULL,
+                        yearLabel TEXT NOT NULL,
+                        captionAr TEXT NOT NULL,
+                        captionFr TEXT NOT NULL,
+                        imageUrl TEXT NOT NULL,
+                        creditNote TEXT NOT NULL,
+                        sortOrder INTEGER NOT NULL,
+                        version INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS then_and_now (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        titleAr TEXT NOT NULL,
+                        titleFr TEXT NOT NULL,
+                        descriptionAr TEXT NOT NULL,
+                        descriptionFr TEXT NOT NULL,
+                        oldYearLabel TEXT NOT NULL,
+                        newYearLabel TEXT NOT NULL,
+                        oldImageUrl TEXT NOT NULL,
+                        newImageUrl TEXT NOT NULL,
+                        placeId TEXT,
+                        sortOrder INTEGER NOT NULL,
+                        version INTEGER NOT NULL
+                    )
+                """.trimIndent())
+            }
+        }
+
         @Volatile
         private var instance: AppDatabase? = null
 
@@ -40,7 +124,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "chetaibi_guide.db",
-                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
             }
         }
     }
