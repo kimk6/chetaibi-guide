@@ -142,8 +142,10 @@ CREATE TABLE IF NOT EXISTS history_entries (
   body_fr TEXT NOT NULL,
   sort_order INTEGER NOT NULL DEFAULT 0,
   source_note TEXT NOT NULL DEFAULT '',
+  image_url TEXT NOT NULL DEFAULT '',
   version INTEGER NOT NULL DEFAULT 1,
-  updated_at TEXT NOT NULL
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS reviews (
@@ -200,3 +202,87 @@ CREATE INDEX IF NOT EXISTS idx_emergency_version ON emergency_contacts(version);
 CREATE INDEX IF NOT EXISTS idx_reviews_place_status ON reviews(place_id, status);
 CREATE INDEX IF NOT EXISTS idx_reports_status ON community_reports(status);
 CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS municipality_profile (
+  id TEXT PRIMARY KEY,
+  name_ar TEXT NOT NULL,
+  name_fr TEXT NOT NULL,
+  founded_note_ar TEXT NOT NULL DEFAULT '',
+  founded_note_fr TEXT NOT NULL DEFAULT '',
+  description_ar TEXT NOT NULL,
+  description_fr TEXT NOT NULL,
+  address_ar TEXT NOT NULL DEFAULT '',
+  address_fr TEXT NOT NULL DEFAULT '',
+  postal_code TEXT NOT NULL DEFAULT '23014',
+  daira_ar TEXT NOT NULL DEFAULT '',
+  daira_fr TEXT NOT NULL DEFAULT '',
+  wilaya_ar TEXT NOT NULL DEFAULT '',
+  wilaya_fr TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  email TEXT NOT NULL DEFAULT '',
+  opening_hours_ar TEXT NOT NULL DEFAULT '',
+  opening_hours_fr TEXT NOT NULL DEFAULT '',
+  services_json TEXT NOT NULL DEFAULT '[]',
+  hero_image_url TEXT NOT NULL DEFAULT '',
+  latitude REAL,
+  longitude REAL,
+  version INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS mayors (
+  id TEXT PRIMARY KEY,
+  name_ar TEXT NOT NULL,
+  name_fr TEXT NOT NULL,
+  period_ar TEXT NOT NULL,
+  period_fr TEXT NOT NULL,
+  is_dec INTEGER NOT NULL DEFAULT 0,
+  is_current INTEGER NOT NULL DEFAULT 0,
+  photo_url TEXT NOT NULL DEFAULT '',
+  bio_ar TEXT NOT NULL DEFAULT '',
+  bio_fr TEXT NOT NULL DEFAULT '',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  version INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS archive_photos (
+  id TEXT PRIMARY KEY,
+  title_ar TEXT NOT NULL,
+  title_fr TEXT NOT NULL,
+  era_label TEXT NOT NULL DEFAULT '',
+  year_label TEXT NOT NULL DEFAULT '',
+  caption_ar TEXT NOT NULL DEFAULT '',
+  caption_fr TEXT NOT NULL DEFAULT '',
+  image_url TEXT NOT NULL,
+  credit_note TEXT NOT NULL DEFAULT '',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS then_and_now (
+  id TEXT PRIMARY KEY,
+  title_ar TEXT NOT NULL,
+  title_fr TEXT NOT NULL,
+  description_ar TEXT NOT NULL DEFAULT '',
+  description_fr TEXT NOT NULL DEFAULT '',
+  old_year_label TEXT NOT NULL DEFAULT 'أمس',
+  new_year_label TEXT NOT NULL DEFAULT 'اليوم',
+  old_image_url TEXT NOT NULL,
+  new_image_url TEXT NOT NULL,
+  place_id TEXT,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_mayors_sort ON mayors(sort_order ASC);
+CREATE INDEX IF NOT EXISTS idx_mayors_version ON mayors(version);
+CREATE INDEX IF NOT EXISTS idx_archive_version ON archive_photos(version);
+CREATE INDEX IF NOT EXISTS idx_then_now_version ON then_and_now(version);

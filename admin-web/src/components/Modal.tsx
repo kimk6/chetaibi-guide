@@ -2,13 +2,13 @@ import { useEffect, useRef, type ReactNode } from 'react';
 
 interface ModalProps {
   open: boolean;
-  titleId: string;
+  titleId?: string;
   title: string;
   onClose: () => void;
   children: ReactNode;
 }
 
-export function Modal({ open, titleId, title, onClose, children }: ModalProps) {
+export function Modal({ open, titleId = 'app-dialog-title', title, onClose, children }: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {

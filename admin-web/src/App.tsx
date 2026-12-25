@@ -10,16 +10,22 @@ import {
   uploadImage,
   uploadPlaceCover,
   type AdminUser,
+  type ArchivePhoto,
   type Category,
+  type HistoryEntry,
+  type Mayor,
+  type MunicipalityProfile,
   type Place,
   type PlaceMedia,
+  type ThenAndNowItem,
 } from './api/client';
 import { TRANSLATIONS, type Lang } from './i18n/translations';
 import { Modal } from './components/Modal';
 import { BarChart } from './components/BarChart';
 import { AdminMapManager, PlaceLocationPicker } from './components/AdminLeafletMap';
+import { HistoryArchiveTab, MayorsTab, MunicipalityTab, ThenAndNowTab } from './components/MunicipalityHeritageTabs';
 
-type Tab = 'dashboard' | 'map' | 'places' | 'itineraries' | 'events' | 'emergency' | 'reviews' | 'reports' | 'users' | 'audit';
+type Tab = 'dashboard' | 'map' | 'places' | 'municipality' | 'mayors' | 'history' | 'then_now' | 'itineraries' | 'events' | 'emergency' | 'reviews' | 'reports' | 'users' | 'audit';
 
 interface Stats {
   sync: { global_version: number; last_changed_at: string };
@@ -167,6 +173,11 @@ export default function App() {
   const [reports, setReports] = useState<ReportItem[]>([]);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditItem[]>([]);
+  const [muniProfile, setMuniProfile] = useState<MunicipalityProfile | null>(null);
+  const [mayors, setMayors] = useState<Mayor[]>([]);
+  const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([]);
+  const [archivePhotos, setArchivePhotos] = useState<ArchivePhoto[]>([]);
+  const [thenAndNow, setThenAndNow] = useState<ThenAndNowItem[]>([]);
 
   // Modals
   const [placeModalOpen, setPlaceModalOpen] = useState(false);
@@ -198,7 +209,7 @@ export default function App() {
   }, []);
 
   const loadAllData = useCallback(async (currentUser: AdminUser) => {
-    const [statsRes, catsRes, placesRes, itnRes, evtRes, emgRes, revRes, repRes] = await Promise.all([
+    const [statsRes, catsRes, placesRes, itnRes, evtRes, emgRes, revRes, repRes, muniRes, mayRes, histRes, arcRes, tnRes] = await Promise.all([
       apiRequest<Stats>('/admin/stats'),
       apiRequest<{ items: Category[] }>('/categories'),
       apiRequest<{ items: Place[] }>('/admin/places'),
@@ -207,6 +218,11 @@ export default function App() {
       apiRequest<{ items: EmergencyItem[] }>('/admin/emergency'),
       apiRequest<{ items: ReviewItem[] }>('/admin/reviews'),
       apiRequest<{ items: ReportItem[] }>('/admin/reports'),
+      apiRequest<{ item: MunicipalityProfile | null }>('/admin/municipality').catch(() => ({ item: null })),
+      apiRequest<{ items: Mayor[] }>('/admin/mayors').catch(() => ({ items: [] })),
+      apiRequest<{ items: HistoryEntry[] }>('/admin/history').catch(() => ({ items: [] })),
+      apiRequest<{ items: ArchivePhoto[] }>('/admin/archive-photos').catch(() => ({ items: [] })),
+      apiRequest<{ items: ThenAndNowItem[] }>('/admin/then-and-now').catch(() => ({ items: [] })),
     ]);
     setStats(statsRes);
     setCategories(catsRes.items);
@@ -216,6 +232,11 @@ export default function App() {
     setEmergency(emgRes.items);
     setReviews(revRes.items);
     setReports(repRes.items);
+    setMuniProfile(muniRes.item);
+    setMayors(mayRes.items);
+    setHistoryEntries(histRes.items);
+    setArchivePhotos(arcRes.items);
+    setThenAndNow(tnRes.items);
 
     if (currentUser.role === 'super_admin') {
       const [uRes, aRes] = await Promise.all([
@@ -555,6 +576,10 @@ export default function App() {
     { key: 'dashboard', label: t.navDashboard },
     { key: 'map', label: t.navMap },
     { key: 'places', label: t.navPlaces, badge: stats?.counts.pendingCheckPlaces || 0 },
+    { key: 'municipality', label: lang === 'ar' ? 'مقر البلدية' : 'Commune (APC)' },
+    { key: 'mayors', label: lang === 'ar' ? 'رؤساء البلدية' : 'Présidents d’APC', badge: mayors.length },
+    { key: 'history', label: lang === 'ar' ? 'التاريخ والأرشيف' : 'Histoire & Archives' },
+    { key: 'then_now', label: lang === 'ar' ? 'بين الأمس واليوم' : 'Hier & Aujourd’hui', badge: thenAndNow.length },
     { key: 'itineraries', label: t.navItineraries },
     { key: 'events', label: t.navEvents },
     { key: 'emergency', label: t.navEmergency },
@@ -944,6 +969,52 @@ export default function App() {
                 </table>
               </div>
             </>
+          )}
+
+          {tab === 'municipality' && (
+            <MunicipalityTab
+              lang={lang}
+              canEdit={canEdit}
+              isSuper={isSuper}
+              profile={muniProfile}
+              onReload={() => loadAllData(user)}
+              onNotify={(msg, isErr) => showToast(isErr ? 'err' : 'ok', msg)}
+            />
+          )}
+
+          {tab === 'mayors' && (
+            <MayorsTab
+              lang={lang}
+              canEdit={canEdit}
+              isSuper={isSuper}
+              mayors={mayors}
+              onReload={() => loadAllData(user)}
+              onNotify={(msg, isErr) => showToast(isErr ? 'err' : 'ok', msg)}
+            />
+          )}
+
+          {tab === 'history' && (
+            <HistoryArchiveTab
+              lang={lang}
+              canEdit={canEdit}
+              isSuper={isSuper}
+              history={historyEntries}
+              archivePhotos={archivePhotos}
+              onReload={() => loadAllData(user)}
+              onNotify={(msg, isErr) => showToast(isErr ? 'err' : 'ok', msg)}
+            />
+          )}
+
+          {tab === 'then_now' && (
+            <ThenAndNowTab
+              lang={lang}
+              canEdit={canEdit}
+              isSuper={isSuper}
+              items={thenAndNow}
+              places={places}
+              onReload={() => loadAllData(user)}
+              onNotify={(msg, isErr) => showToast(isErr ? 'err' : 'ok', msg)}
+            />
           )}
 
           {tab === 'audit' && isSuper && (

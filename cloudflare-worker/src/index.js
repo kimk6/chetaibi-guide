@@ -1,15 +1,20 @@
 import { getJwtExpiresLabel, hashPassword, signJwt, verifyJwt, verifyPassword } from './crypto.js';
 import {
+  validateArchivePhoto,
   validateEmergency,
   validateEvent,
+  validateHistoryEntry,
   validateItinerary,
   validateLocationPatch,
   validateLogin,
+  validateMayor,
   validateModeration,
+  validateMunicipality,
   validatePlace,
   validateReportCreate,
   validateReportStatus,
   validateReviewCreate,
+  validateThenAndNow,
   validateUserCreate,
   validateUserUpdate,
 } from './validation.js';
@@ -293,8 +298,11 @@ async function handleApi(request, env, url) {
   }
 
   // --- PUBLIC ---
-  if (method === 'GET' && path === '/api/v1/health') {
+  if ((method === 'GET' || method === 'HEAD') && path === '/api/v1/health') {
     const meta = await getCurrentVersion(db);
+    if (method === 'HEAD') {
+      return new Response(null, { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8', ...BASE_SECURITY_HEADERS, ...corsHeaders(request) } });
+    }
     return json(
       {
         status: 'ok',
@@ -429,8 +437,36 @@ async function handleApi(request, env, url) {
   }
 
   if (method === 'GET' && path === '/api/v1/history') {
-    const { results } = await db.prepare('SELECT * FROM history_entries ORDER BY sort_order ASC').all();
+    const { results } = await db.prepare('SELECT * FROM history_entries WHERE deleted_at IS NULL ORDER BY sort_order ASC').all();
     return json({ items: results || [] }, 200, request);
+  }
+
+  const mapMunicipality = (row) => {
+    if (!row) return null;
+    let services = [];
+    try { services = JSON.parse(row.services_json || '[]'); } catch { services = []; }
+    return { ...row, services };
+  };
+
+  if (method === 'GET' && path === '/api/v1/municipality') {
+    const [profileRow, { results: mayors }, { results: history }, { results: archivePhotos }, { results: thenAndNow }] = await Promise.all([
+      db.prepare('SELECT * FROM municipality_profile WHERE id = ?').bind('apc-chetaibi').first(),
+      db.prepare('SELECT * FROM mayors WHERE deleted_at IS NULL ORDER BY sort_order ASC').all(),
+      db.prepare('SELECT * FROM history_entries WHERE deleted_at IS NULL ORDER BY sort_order ASC').all(),
+      db.prepare('SELECT * FROM archive_photos WHERE deleted_at IS NULL ORDER BY sort_order ASC, created_at DESC').all(),
+      db.prepare('SELECT * FROM then_and_now WHERE deleted_at IS NULL ORDER BY sort_order ASC, created_at DESC').all(),
+    ]);
+    return json(
+      {
+        profile: mapMunicipality(profileRow),
+        mayors: (mayors || []).map((m) => ({ ...m, is_dec: Boolean(m.is_dec), is_current: Boolean(m.is_current) })),
+        history: history || [],
+        archive_photos: archivePhotos || [],
+        then_and_now: thenAndNow || [],
+      },
+      200,
+      request
+    );
   }
 
   if (method === 'GET' && path === '/api/v1/sync') {
@@ -445,6 +481,10 @@ async function handleApi(request, env, url) {
       { results: events },
       { results: emergency },
       { results: history },
+      muniProfile,
+      { results: mayors },
+      { results: archivePhotos },
+      { results: thenAndNow },
     ] = await Promise.all([
       getCurrentVersion(db),
       getMediaMap(db),
@@ -467,6 +507,10 @@ async function handleApi(request, env, url) {
       db.prepare('SELECT * FROM events WHERE version > ? AND (is_published = 1 OR deleted_at IS NOT NULL)').bind(sinceVersion).all(),
       db.prepare('SELECT * FROM emergency_contacts WHERE version > ?').bind(sinceVersion).all(),
       db.prepare('SELECT * FROM history_entries WHERE version > ? ORDER BY sort_order ASC').bind(sinceVersion).all(),
+      db.prepare('SELECT * FROM municipality_profile WHERE id = ? AND version > ?').bind('apc-chetaibi', sinceVersion).first(),
+      db.prepare('SELECT * FROM mayors WHERE version > ? ORDER BY sort_order ASC').bind(sinceVersion).all(),
+      db.prepare('SELECT * FROM archive_photos WHERE version > ? ORDER BY sort_order ASC').bind(sinceVersion).all(),
+      db.prepare('SELECT * FROM then_and_now WHERE version > ? ORDER BY sort_order ASC').bind(sinceVersion).all(),
     ]);
     const stopMap = new Map();
     for (const s of stops || []) {
@@ -488,6 +532,10 @@ async function handleApi(request, env, url) {
         events: (events || []).map((e) => ({ ...e, is_published: Boolean(e.is_published) })),
         emergency_contacts: emergency || [],
         history_entries: history || [],
+        municipality_profile: mapMunicipality(muniProfile),
+        mayors: (mayors || []).map((m) => ({ ...m, is_dec: Boolean(m.is_dec), is_current: Boolean(m.is_current) })),
+        archive_photos: archivePhotos || [],
+        then_and_now: thenAndNow || [],
       },
       200,
       request
@@ -1165,6 +1213,408 @@ async function handleApi(request, env, url) {
         auditStmt(db, user, 'UPDATE_USER', 'user', targetId, { role, is_active: Boolean(isActive) }),
       ]);
       return json({ ok: true }, 200, request);
+    }
+
+    // MUNICIPALITY PROFILE (APC Chétaïbi)
+    if (method === 'GET' && path === '/api/v1/admin/municipality') {
+      const row = await db.prepare('SELECT * FROM municipality_profile WHERE id = ?').bind('apc-chetaibi').first();
+      return json({ item: mapMunicipality(row) }, 200, request);
+    }
+
+    if (method === 'PUT' && path === '/api/v1/admin/municipality') {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
+      const v = validateMunicipality(parsed.data);
+      if (!v.ok) return validateErrorResponse(v.issues, request);
+      const d = v.data;
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare(`
+          INSERT INTO municipality_profile (
+            id, name_ar, name_fr, founded_note_ar, founded_note_fr,
+            description_ar, description_fr, address_ar, address_fr,
+            postal_code, daira_ar, daira_fr, wilaya_ar, wilaya_fr,
+            phone, email, opening_hours_ar, opening_hours_fr,
+            services_json, hero_image_url, latitude, longitude, version, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(id) DO UPDATE SET
+            name_ar = excluded.name_ar, name_fr = excluded.name_fr,
+            founded_note_ar = excluded.founded_note_ar, founded_note_fr = excluded.founded_note_fr,
+            description_ar = excluded.description_ar, description_fr = excluded.description_fr,
+            address_ar = excluded.address_ar, address_fr = excluded.address_fr,
+            postal_code = excluded.postal_code, daira_ar = excluded.daira_ar, daira_fr = excluded.daira_fr,
+            wilaya_ar = excluded.wilaya_ar, wilaya_fr = excluded.wilaya_fr,
+            phone = excluded.phone, email = excluded.email,
+            opening_hours_ar = excluded.opening_hours_ar, opening_hours_fr = excluded.opening_hours_fr,
+            services_json = excluded.services_json, hero_image_url = excluded.hero_image_url,
+            latitude = excluded.latitude, longitude = excluded.longitude,
+            version = excluded.version, updated_at = excluded.updated_at
+        `).bind(
+          'apc-chetaibi', d.name_ar, d.name_fr, d.founded_note_ar, d.founded_note_fr,
+          d.description_ar, d.description_fr, d.address_ar, d.address_fr,
+          d.postal_code, d.daira_ar, d.daira_fr, d.wilaya_ar, d.wilaya_fr,
+          d.phone, d.email, d.opening_hours_ar, d.opening_hours_fr,
+          JSON.stringify(d.services || []), d.hero_image_url, d.latitude ?? null, d.longitude ?? null, version, updatedAt
+        ),
+        auditStmt(db, user, 'UPDATE_MUNICIPALITY', 'municipality_profile', 'apc-chetaibi', { version }),
+      ]);
+      const updated = await db.prepare('SELECT * FROM municipality_profile WHERE id = ?').bind('apc-chetaibi').first();
+      return json({ item: mapMunicipality(updated) }, 200, request);
+    }
+
+    if (method === 'POST' && path === '/api/v1/admin/municipality/hero') {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const up = await handleImageUpload(request, env);
+      if (!up.ok) return json(up.body, up.status, request);
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare('UPDATE municipality_profile SET hero_image_url = ?, version = ?, updated_at = ? WHERE id = ?').bind(up.url, version, updatedAt, 'apc-chetaibi'),
+        auditStmt(db, user, 'UPLOAD_MUNICIPALITY_HERO', 'municipality_profile', 'apc-chetaibi', { url: up.url, version }),
+      ]);
+      const updated = await db.prepare('SELECT * FROM municipality_profile WHERE id = ?').bind('apc-chetaibi').first();
+      return json({ url: up.url, item: mapMunicipality(updated) }, 201, request);
+    }
+
+    // MAYORS CRUD
+    if (method === 'GET' && path === '/api/v1/admin/mayors') {
+      const { results } = await db.prepare('SELECT * FROM mayors WHERE deleted_at IS NULL ORDER BY sort_order ASC').all();
+      return json({ items: (results || []).map((m) => ({ ...m, is_dec: Boolean(m.is_dec), is_current: Boolean(m.is_current) })) }, 200, request);
+    }
+
+    if (method === 'POST' && path === '/api/v1/admin/mayors') {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
+      const v = validateMayor(parsed.data);
+      if (!v.ok) return validateErrorResponse(v.issues, request);
+      const d = v.data;
+      const id = `may-${crypto.randomUUID().slice(0, 8)}`;
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare(`
+          INSERT INTO mayors (id, name_ar, name_fr, period_ar, period_fr, is_dec, is_current, photo_url, bio_ar, bio_fr, sort_order, version, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).bind(id, d.name_ar, d.name_fr, d.period_ar, d.period_fr, d.is_dec ? 1 : 0, d.is_current ? 1 : 0, d.photo_url, d.bio_ar, d.bio_fr, d.sort_order, version, updatedAt),
+        auditStmt(db, user, 'CREATE_MAYOR', 'mayor', id, { name_ar: d.name_ar, period_ar: d.period_ar, version }),
+      ]);
+      const saved = await db.prepare('SELECT * FROM mayors WHERE id = ?').bind(id).first();
+      return json({ item: { ...saved, is_dec: Boolean(saved.is_dec), is_current: Boolean(saved.is_current) } }, 201, request);
+    }
+
+    const mayorPhotoMatch = path.match(/^\/api\/v1\/admin\/mayors\/([^/]+)\/photo$/);
+    if (method === 'POST' && mayorPhotoMatch) {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const id = decodeURIComponent(mayorPhotoMatch[1]);
+      const existing = await db.prepare('SELECT id FROM mayors WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      if (!existing) return json({ error: 'NOT_FOUND', message: 'Mayor not found.' }, 404, request);
+      const up = await handleImageUpload(request, env);
+      if (!up.ok) return json(up.body, up.status, request);
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare('UPDATE mayors SET photo_url = ?, version = ?, updated_at = ? WHERE id = ?').bind(up.url, version, updatedAt, id),
+        auditStmt(db, user, 'UPLOAD_MAYOR_PHOTO', 'mayor', id, { url: up.url, version }),
+      ]);
+      const saved = await db.prepare('SELECT * FROM mayors WHERE id = ?').bind(id).first();
+      return json({ url: up.url, item: { ...saved, is_dec: Boolean(saved.is_dec), is_current: Boolean(saved.is_current) } }, 201, request);
+    }
+
+    const mayorMatch = path.match(/^\/api\/v1\/admin\/mayors\/([^/]+)$/);
+    if (mayorMatch && method === 'PUT') {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const id = decodeURIComponent(mayorMatch[1]);
+      const existing = await db.prepare('SELECT id FROM mayors WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      if (!existing) return json({ error: 'NOT_FOUND', message: 'Mayor not found.' }, 404, request);
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
+      const v = validateMayor(parsed.data);
+      if (!v.ok) return validateErrorResponse(v.issues, request);
+      const d = v.data;
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare(`
+          UPDATE mayors SET name_ar = ?, name_fr = ?, period_ar = ?, period_fr = ?, is_dec = ?, is_current = ?,
+            photo_url = ?, bio_ar = ?, bio_fr = ?, sort_order = ?, version = ?, updated_at = ?
+          WHERE id = ?
+        `).bind(d.name_ar, d.name_fr, d.period_ar, d.period_fr, d.is_dec ? 1 : 0, d.is_current ? 1 : 0, d.photo_url, d.bio_ar, d.bio_fr, d.sort_order, version, updatedAt, id),
+        auditStmt(db, user, 'UPDATE_MAYOR', 'mayor', id, { name_ar: d.name_ar, version }),
+      ]);
+      const saved = await db.prepare('SELECT * FROM mayors WHERE id = ?').bind(id).first();
+      return json({ item: { ...saved, is_dec: Boolean(saved.is_dec), is_current: Boolean(saved.is_current) } }, 200, request);
+    }
+
+    if (mayorMatch && method === 'DELETE') {
+      const denied = requireRole(user, ['super_admin'], request);
+      if (denied) return denied;
+      const id = decodeURIComponent(mayorMatch[1]);
+      const existing = await db.prepare('SELECT id FROM mayors WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      if (!existing) return json({ error: 'NOT_FOUND', message: 'Mayor not found.' }, 404, request);
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare('UPDATE mayors SET deleted_at = ?, version = ?, updated_at = ? WHERE id = ?').bind(updatedAt, version, updatedAt, id),
+        auditStmt(db, user, 'DELETE_MAYOR', 'mayor', id, { version }),
+      ]);
+      return json({ ok: true, id }, 200, request);
+    }
+
+    // HISTORY TIMELINE CRUD
+    if (method === 'GET' && path === '/api/v1/admin/history') {
+      const { results } = await db.prepare('SELECT * FROM history_entries WHERE deleted_at IS NULL ORDER BY sort_order ASC').all();
+      return json({ items: results || [] }, 200, request);
+    }
+
+    if (method === 'POST' && path === '/api/v1/admin/history') {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
+      const v = validateHistoryEntry(parsed.data);
+      if (!v.ok) return validateErrorResponse(v.issues, request);
+      const d = v.data;
+      const id = `hst-${crypto.randomUUID().slice(0, 8)}`;
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare(`
+          INSERT INTO history_entries (id, era_label_ar, era_label_fr, year_range, title_ar, title_fr, body_ar, body_fr, sort_order, source_note, image_url, version, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).bind(id, d.era_label_ar, d.era_label_fr, d.year_range, d.title_ar, d.title_fr, d.body_ar, d.body_fr, d.sort_order, d.source_note, d.image_url, version, updatedAt),
+        auditStmt(db, user, 'CREATE_HISTORY', 'history_entry', id, { year_range: d.year_range, version }),
+      ]);
+      const saved = await db.prepare('SELECT * FROM history_entries WHERE id = ?').bind(id).first();
+      return json({ item: saved }, 201, request);
+    }
+
+    const histImgMatch = path.match(/^\/api\/v1\/admin\/history\/([^/]+)\/image$/);
+    if (method === 'POST' && histImgMatch) {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const id = decodeURIComponent(histImgMatch[1]);
+      const existing = await db.prepare('SELECT id FROM history_entries WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      if (!existing) return json({ error: 'NOT_FOUND', message: 'History entry not found.' }, 404, request);
+      const up = await handleImageUpload(request, env);
+      if (!up.ok) return json(up.body, up.status, request);
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare('UPDATE history_entries SET image_url = ?, version = ?, updated_at = ? WHERE id = ?').bind(up.url, version, updatedAt, id),
+        auditStmt(db, user, 'UPLOAD_HISTORY_IMAGE', 'history_entry', id, { url: up.url, version }),
+      ]);
+      const saved = await db.prepare('SELECT * FROM history_entries WHERE id = ?').bind(id).first();
+      return json({ url: up.url, item: saved }, 201, request);
+    }
+
+    const histMatch = path.match(/^\/api\/v1\/admin\/history\/([^/]+)$/);
+    if (histMatch && method === 'PUT') {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const id = decodeURIComponent(histMatch[1]);
+      const existing = await db.prepare('SELECT id FROM history_entries WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      if (!existing) return json({ error: 'NOT_FOUND', message: 'History entry not found.' }, 404, request);
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
+      const v = validateHistoryEntry(parsed.data);
+      if (!v.ok) return validateErrorResponse(v.issues, request);
+      const d = v.data;
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare(`
+          UPDATE history_entries SET era_label_ar = ?, era_label_fr = ?, year_range = ?, title_ar = ?, title_fr = ?,
+            body_ar = ?, body_fr = ?, sort_order = ?, source_note = ?, image_url = ?, version = ?, updated_at = ?
+          WHERE id = ?
+        `).bind(d.era_label_ar, d.era_label_fr, d.year_range, d.title_ar, d.title_fr, d.body_ar, d.body_fr, d.sort_order, d.source_note, d.image_url, version, updatedAt, id),
+        auditStmt(db, user, 'UPDATE_HISTORY', 'history_entry', id, { version }),
+      ]);
+      const saved = await db.prepare('SELECT * FROM history_entries WHERE id = ?').bind(id).first();
+      return json({ item: saved }, 200, request);
+    }
+
+    if (histMatch && method === 'DELETE') {
+      const denied = requireRole(user, ['super_admin'], request);
+      if (denied) return denied;
+      const id = decodeURIComponent(histMatch[1]);
+      const existing = await db.prepare('SELECT id FROM history_entries WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      if (!existing) return json({ error: 'NOT_FOUND', message: 'History entry not found.' }, 404, request);
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare('UPDATE history_entries SET deleted_at = ?, version = ?, updated_at = ? WHERE id = ?').bind(updatedAt, version, updatedAt, id),
+        auditStmt(db, user, 'DELETE_HISTORY', 'history_entry', id, { version }),
+      ]);
+      return json({ ok: true, id }, 200, request);
+    }
+
+    // ARCHIVE OLD PHOTOS CRUD
+    if (method === 'GET' && path === '/api/v1/admin/archive-photos') {
+      const { results } = await db.prepare('SELECT * FROM archive_photos WHERE deleted_at IS NULL ORDER BY sort_order ASC, created_at DESC').all();
+      return json({ items: results || [] }, 200, request);
+    }
+
+    if (method === 'POST' && path === '/api/v1/admin/archive-photos') {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
+      const v = validateArchivePhoto(parsed.data);
+      if (!v.ok) return validateErrorResponse(v.issues, request);
+      const d = v.data;
+      const id = `arc-${crypto.randomUUID().slice(0, 8)}`;
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare(`
+          INSERT INTO archive_photos (id, title_ar, title_fr, era_label, year_label, caption_ar, caption_fr, image_url, credit_note, sort_order, version, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).bind(id, d.title_ar, d.title_fr, d.era_label, d.year_label, d.caption_ar, d.caption_fr, d.image_url, d.credit_note, d.sort_order, version, updatedAt, updatedAt),
+        auditStmt(db, user, 'CREATE_ARCHIVE_PHOTO', 'archive_photo', id, { title_ar: d.title_ar, version }),
+      ]);
+      const saved = await db.prepare('SELECT * FROM archive_photos WHERE id = ?').bind(id).first();
+      return json({ item: saved }, 201, request);
+    }
+
+    const arcImgMatch = path.match(/^\/api\/v1\/admin\/archive-photos\/([^/]+)\/image$/);
+    if (method === 'POST' && arcImgMatch) {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const id = decodeURIComponent(arcImgMatch[1]);
+      const existing = await db.prepare('SELECT id FROM archive_photos WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      if (!existing) return json({ error: 'NOT_FOUND', message: 'Archive photo not found.' }, 404, request);
+      const up = await handleImageUpload(request, env);
+      if (!up.ok) return json(up.body, up.status, request);
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare('UPDATE archive_photos SET image_url = ?, version = ?, updated_at = ? WHERE id = ?').bind(up.url, version, updatedAt, id),
+        auditStmt(db, user, 'UPLOAD_ARCHIVE_IMAGE', 'archive_photo', id, { url: up.url, version }),
+      ]);
+      const saved = await db.prepare('SELECT * FROM archive_photos WHERE id = ?').bind(id).first();
+      return json({ url: up.url, item: saved }, 201, request);
+    }
+
+    const arcMatch = path.match(/^\/api\/v1\/admin\/archive-photos\/([^/]+)$/);
+    if (arcMatch && method === 'PUT') {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const id = decodeURIComponent(arcMatch[1]);
+      const existing = await db.prepare('SELECT id FROM archive_photos WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      if (!existing) return json({ error: 'NOT_FOUND', message: 'Archive photo not found.' }, 404, request);
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
+      const v = validateArchivePhoto(parsed.data);
+      if (!v.ok) return validateErrorResponse(v.issues, request);
+      const d = v.data;
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare(`
+          UPDATE archive_photos SET title_ar = ?, title_fr = ?, era_label = ?, year_label = ?, caption_ar = ?, caption_fr = ?,
+            image_url = ?, credit_note = ?, sort_order = ?, version = ?, updated_at = ?
+          WHERE id = ?
+        `).bind(d.title_ar, d.title_fr, d.era_label, d.year_label, d.caption_ar, d.caption_fr, d.image_url, d.credit_note, d.sort_order, version, updatedAt, id),
+        auditStmt(db, user, 'UPDATE_ARCHIVE_PHOTO', 'archive_photo', id, { version }),
+      ]);
+      const saved = await db.prepare('SELECT * FROM archive_photos WHERE id = ?').bind(id).first();
+      return json({ item: saved }, 200, request);
+    }
+
+    if (arcMatch && method === 'DELETE') {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const id = decodeURIComponent(arcMatch[1]);
+      const existing = await db.prepare('SELECT id FROM archive_photos WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      if (!existing) return json({ error: 'NOT_FOUND', message: 'Archive photo not found.' }, 404, request);
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare('UPDATE archive_photos SET deleted_at = ?, version = ?, updated_at = ? WHERE id = ?').bind(updatedAt, version, updatedAt, id),
+        auditStmt(db, user, 'DELETE_ARCHIVE_PHOTO', 'archive_photo', id, { version }),
+      ]);
+      return json({ ok: true, id }, 200, request);
+    }
+
+    // THEN & NOW ("بين الأمس واليوم") CRUD
+    if (method === 'GET' && path === '/api/v1/admin/then-and-now') {
+      const { results } = await db.prepare('SELECT * FROM then_and_now WHERE deleted_at IS NULL ORDER BY sort_order ASC, created_at DESC').all();
+      return json({ items: results || [] }, 200, request);
+    }
+
+    if (method === 'POST' && path === '/api/v1/admin/then-and-now') {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
+      const v = validateThenAndNow(parsed.data);
+      if (!v.ok) return validateErrorResponse(v.issues, request);
+      const d = v.data;
+      const id = `tn-${crypto.randomUUID().slice(0, 8)}`;
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare(`
+          INSERT INTO then_and_now (id, title_ar, title_fr, description_ar, description_fr, old_year_label, new_year_label, old_image_url, new_image_url, place_id, sort_order, version, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).bind(id, d.title_ar, d.title_fr, d.description_ar, d.description_fr, d.old_year_label, d.new_year_label, d.old_image_url, d.new_image_url, d.place_id, d.sort_order, version, updatedAt, updatedAt),
+        auditStmt(db, user, 'CREATE_THEN_NOW', 'then_and_now', id, { title_ar: d.title_ar, version }),
+      ]);
+      const saved = await db.prepare('SELECT * FROM then_and_now WHERE id = ?').bind(id).first();
+      return json({ item: saved }, 201, request);
+    }
+
+    const tnImgMatch = path.match(/^\/api\/v1\/admin\/then-and-now\/([^/]+)\/image\/(old|new)$/);
+    if (method === 'POST' && tnImgMatch) {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const id = decodeURIComponent(tnImgMatch[1]);
+      const side = tnImgMatch[2];
+      const existing = await db.prepare('SELECT id FROM then_and_now WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      if (!existing) return json({ error: 'NOT_FOUND', message: 'Comparison not found.' }, 404, request);
+      const up = await handleImageUpload(request, env);
+      if (!up.ok) return json(up.body, up.status, request);
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      const col = side === 'old' ? 'old_image_url' : 'new_image_url';
+      await db.batch([
+        db.prepare(`UPDATE then_and_now SET ${col} = ?, version = ?, updated_at = ? WHERE id = ?`).bind(up.url, version, updatedAt, id),
+        auditStmt(db, user, 'UPLOAD_THEN_NOW_IMAGE', 'then_and_now', id, { side, url: up.url, version }),
+      ]);
+      const saved = await db.prepare('SELECT * FROM then_and_now WHERE id = ?').bind(id).first();
+      return json({ url: up.url, item: saved }, 201, request);
+    }
+
+    const tnMatch = path.match(/^\/api\/v1\/admin\/then-and-now\/([^/]+)$/);
+    if (tnMatch && method === 'PUT') {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const id = decodeURIComponent(tnMatch[1]);
+      const existing = await db.prepare('SELECT id FROM then_and_now WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      if (!existing) return json({ error: 'NOT_FOUND', message: 'Comparison not found.' }, 404, request);
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
+      const v = validateThenAndNow(parsed.data);
+      if (!v.ok) return validateErrorResponse(v.issues, request);
+      const d = v.data;
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare(`
+          UPDATE then_and_now SET title_ar = ?, title_fr = ?, description_ar = ?, description_fr = ?,
+            old_year_label = ?, new_year_label = ?, old_image_url = ?, new_image_url = ?,
+            place_id = ?, sort_order = ?, version = ?, updated_at = ?
+          WHERE id = ?
+        `).bind(d.title_ar, d.title_fr, d.description_ar, d.description_fr, d.old_year_label, d.new_year_label, d.old_image_url, d.new_image_url, d.place_id, d.sort_order, version, updatedAt, id),
+        auditStmt(db, user, 'UPDATE_THEN_NOW', 'then_and_now', id, { version }),
+      ]);
+      const saved = await db.prepare('SELECT * FROM then_and_now WHERE id = ?').bind(id).first();
+      return json({ item: saved }, 200, request);
+    }
+
+    if (tnMatch && method === 'DELETE') {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const id = decodeURIComponent(tnMatch[1]);
+      const existing = await db.prepare('SELECT id FROM then_and_now WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      if (!existing) return json({ error: 'NOT_FOUND', message: 'Comparison not found.' }, 404, request);
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare('UPDATE then_and_now SET deleted_at = ?, version = ?, updated_at = ? WHERE id = ?').bind(updatedAt, version, updatedAt, id),
+        auditStmt(db, user, 'DELETE_THEN_NOW', 'then_and_now', id, { version }),
+      ]);
+      return json({ ok: true, id }, 200, request);
     }
 
     // AUDIT LOGS (super_admin ONLY)

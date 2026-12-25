@@ -169,3 +169,91 @@ export async function updatePlaceLocation(
     body: JSON.stringify({ latitude, longitude, coordinates_verified: coordinatesVerified }),
   });
 }
+
+export interface MunicipalityProfile {
+  id: string;
+  name_ar: string;
+  name_fr: string;
+  founded_note_ar: string;
+  founded_note_fr: string;
+  description_ar: string;
+  description_fr: string;
+  address_ar: string;
+  address_fr: string;
+  postal_code: string;
+  daira_ar: string;
+  daira_fr: string;
+  wilaya_ar: string;
+  wilaya_fr: string;
+  phone: string;
+  email: string;
+  opening_hours_ar: string;
+  opening_hours_fr: string;
+  services: string[];
+  hero_image_url: string;
+  latitude: number | null;
+  longitude: number | null;
+  version: number;
+  updated_at: string;
+}
+
+export interface Mayor {
+  id: string;
+  name_ar: string;
+  name_fr: string;
+  period_ar: string;
+  period_fr: string;
+  is_dec: boolean;
+  is_current: boolean;
+  photo_url: string;
+  bio_ar: string;
+  bio_fr: string;
+  sort_order: number;
+}
+
+export interface HistoryEntry {
+  id: string;
+  era_label_ar: string;
+  era_label_fr: string;
+  year_range: string;
+  title_ar: string;
+  title_fr: string;
+  body_ar: string;
+  body_fr: string;
+  sort_order: number;
+  source_note: string;
+  image_url: string;
+}
+
+export interface ArchivePhoto {
+  id: string;
+  title_ar: string;
+  title_fr: string;
+  era_label: string;
+  year_label: string;
+  caption_ar: string;
+  caption_fr: string;
+  image_url: string;
+  credit_note: string;
+  sort_order: number;
+}
+
+export interface ThenAndNowItem {
+  id: string;
+  title_ar: string;
+  title_fr: string;
+  description_ar: string;
+  description_fr: string;
+  old_year_label: string;
+  new_year_label: string;
+  old_image_url: string;
+  new_image_url: string;
+  place_id: string | null;
+  sort_order: number;
+}
+
+export async function uploadSingleFile(endpoint: string, file: File): Promise<{ url: string }> {
+  const fd = new FormData();
+  fd.append('image', file);
+  return apiRequest<{ url: string }>(endpoint, { method: 'POST', body: fd });
+}

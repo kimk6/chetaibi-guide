@@ -313,3 +313,114 @@ export function validateReportStatus(body) {
     admin_note: checkStr(issues, body, 'admin_note', { max: 1000, required: false, defaultVal: '' }),
   });
 }
+
+function checkSafeUrl(issues, body, key, required = false) {
+  const v = checkStr(issues, body, key, { min: required ? 1 : 0, max: 600, required, defaultVal: '' }) ?? '';
+  if (!isSafeUrl(v)) {
+    issues.push({ path: key, message: 'Invalid URL protocol' });
+  }
+  return v;
+}
+
+export function validateMunicipality(body) {
+  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  const issues = [];
+  const servicesRaw = body.services ?? [];
+  let services = [];
+  if (!Array.isArray(servicesRaw) || servicesRaw.length > 30 || servicesRaw.some((s) => typeof s !== 'string' || s.length > 120)) {
+    issues.push({ path: 'services', message: 'services must be an array of up to 30 strings' });
+  } else {
+    services = servicesRaw.map((s) => s.trim()).filter(Boolean);
+  }
+  return result(issues, {
+    name_ar: checkStr(issues, body, 'name_ar', { min: 2, max: 160, trim: true }),
+    name_fr: checkStr(issues, body, 'name_fr', { min: 2, max: 160, trim: true }),
+    founded_note_ar: checkStr(issues, body, 'founded_note_ar', { max: 200, required: false, defaultVal: '' }),
+    founded_note_fr: checkStr(issues, body, 'founded_note_fr', { max: 200, required: false, defaultVal: '' }),
+    description_ar: checkStr(issues, body, 'description_ar', { min: 10, max: 4000 }),
+    description_fr: checkStr(issues, body, 'description_fr', { min: 10, max: 4000 }),
+    address_ar: checkStr(issues, body, 'address_ar', { max: 250, required: false, defaultVal: '' }),
+    address_fr: checkStr(issues, body, 'address_fr', { max: 250, required: false, defaultVal: '' }),
+    postal_code: checkStr(issues, body, 'postal_code', { max: 20, required: false, defaultVal: '23014' }),
+    daira_ar: checkStr(issues, body, 'daira_ar', { max: 120, required: false, defaultVal: '' }),
+    daira_fr: checkStr(issues, body, 'daira_fr', { max: 120, required: false, defaultVal: '' }),
+    wilaya_ar: checkStr(issues, body, 'wilaya_ar', { max: 120, required: false, defaultVal: '' }),
+    wilaya_fr: checkStr(issues, body, 'wilaya_fr', { max: 120, required: false, defaultVal: '' }),
+    phone: checkStr(issues, body, 'phone', { max: 40, required: false, defaultVal: '' }),
+    email: checkStr(issues, body, 'email', { max: 160, required: false, defaultVal: '' }),
+    opening_hours_ar: checkStr(issues, body, 'opening_hours_ar', { max: 250, required: false, defaultVal: '' }),
+    opening_hours_fr: checkStr(issues, body, 'opening_hours_fr', { max: 250, required: false, defaultVal: '' }),
+    services,
+    hero_image_url: checkSafeUrl(issues, body, 'hero_image_url', false),
+    latitude: checkNum(issues, body, 'latitude', { min: 36.0, max: 38.0, nullable: true, required: false }),
+    longitude: checkNum(issues, body, 'longitude', { min: 6.0, max: 9.0, nullable: true, required: false }),
+  });
+}
+
+export function validateMayor(body) {
+  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  const issues = [];
+  return result(issues, {
+    name_ar: checkStr(issues, body, 'name_ar', { min: 2, max: 140, trim: true }),
+    name_fr: checkStr(issues, body, 'name_fr', { min: 2, max: 140, trim: true }),
+    period_ar: checkStr(issues, body, 'period_ar', { min: 2, max: 60, trim: true }),
+    period_fr: checkStr(issues, body, 'period_fr', { min: 2, max: 60, trim: true }),
+    is_dec: checkBool(issues, body, 'is_dec', false),
+    is_current: checkBool(issues, body, 'is_current', false),
+    photo_url: checkSafeUrl(issues, body, 'photo_url', false),
+    bio_ar: checkStr(issues, body, 'bio_ar', { max: 1500, required: false, defaultVal: '' }),
+    bio_fr: checkStr(issues, body, 'bio_fr', { max: 1500, required: false, defaultVal: '' }),
+    sort_order: checkNum(issues, body, 'sort_order', { min: 0, max: 500, int: true, required: false, defaultVal: 0 }),
+  });
+}
+
+export function validateHistoryEntry(body) {
+  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  const issues = [];
+  return result(issues, {
+    era_label_ar: checkStr(issues, body, 'era_label_ar', { min: 2, max: 100, trim: true }),
+    era_label_fr: checkStr(issues, body, 'era_label_fr', { min: 2, max: 100, trim: true }),
+    year_range: checkStr(issues, body, 'year_range', { min: 2, max: 60, trim: true }),
+    title_ar: checkStr(issues, body, 'title_ar', { min: 2, max: 160, trim: true }),
+    title_fr: checkStr(issues, body, 'title_fr', { min: 2, max: 160, trim: true }),
+    body_ar: checkStr(issues, body, 'body_ar', { min: 5, max: 3000 }),
+    body_fr: checkStr(issues, body, 'body_fr', { min: 5, max: 3000 }),
+    sort_order: checkNum(issues, body, 'sort_order', { min: 0, max: 500, int: true, required: false, defaultVal: 0 }),
+    source_note: checkStr(issues, body, 'source_note', { max: 300, required: false, defaultVal: '' }),
+    image_url: checkSafeUrl(issues, body, 'image_url', false),
+  });
+}
+
+export function validateArchivePhoto(body) {
+  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  const issues = [];
+  return result(issues, {
+    title_ar: checkStr(issues, body, 'title_ar', { min: 2, max: 160, trim: true }),
+    title_fr: checkStr(issues, body, 'title_fr', { min: 2, max: 160, trim: true }),
+    era_label: checkStr(issues, body, 'era_label', { max: 80, required: false, defaultVal: '' }),
+    year_label: checkStr(issues, body, 'year_label', { max: 40, required: false, defaultVal: '' }),
+    caption_ar: checkStr(issues, body, 'caption_ar', { max: 1200, required: false, defaultVal: '' }),
+    caption_fr: checkStr(issues, body, 'caption_fr', { max: 1200, required: false, defaultVal: '' }),
+    image_url: checkSafeUrl(issues, body, 'image_url', true),
+    credit_note: checkStr(issues, body, 'credit_note', { max: 200, required: false, defaultVal: '' }),
+    sort_order: checkNum(issues, body, 'sort_order', { min: 0, max: 500, int: true, required: false, defaultVal: 0 }),
+  });
+}
+
+export function validateThenAndNow(body) {
+  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  const issues = [];
+  const placeId = body.place_id == null || body.place_id === '' ? null : checkStr(issues, body, 'place_id', { min: 2, max: 64 });
+  return result(issues, {
+    title_ar: checkStr(issues, body, 'title_ar', { min: 2, max: 160, trim: true }),
+    title_fr: checkStr(issues, body, 'title_fr', { min: 2, max: 160, trim: true }),
+    description_ar: checkStr(issues, body, 'description_ar', { max: 1500, required: false, defaultVal: '' }),
+    description_fr: checkStr(issues, body, 'description_fr', { max: 1500, required: false, defaultVal: '' }),
+    old_year_label: checkStr(issues, body, 'old_year_label', { max: 40, required: false, defaultVal: 'أمس' }),
+    new_year_label: checkStr(issues, body, 'new_year_label', { max: 40, required: false, defaultVal: 'اليوم' }),
+    old_image_url: checkSafeUrl(issues, body, 'old_image_url', true),
+    new_image_url: checkSafeUrl(issues, body, 'new_image_url', true),
+    place_id: placeId,
+    sort_order: checkNum(issues, body, 'sort_order', { min: 0, max: 500, int: true, required: false, defaultVal: 0 }),
+  });
+}
