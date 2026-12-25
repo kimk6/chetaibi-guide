@@ -150,7 +150,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                 }
                 val topRoutes = remember { dockItems.map { it.route }.toSet() }
 
-                androidx.compose.foundation.layout.Column(
+                Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.background),
@@ -158,7 +158,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                     NavHost(
                         navController = navController,
                         startDestination = "home",
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        modifier = Modifier.fillMaxSize(),
                     ) {
                         composable("home") {
                             HomeScreen(
@@ -336,6 +336,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                     launchSingleTop = true
                                 }
                             },
+                            modifier = Modifier.align(Alignment.BottomCenter),
                         )
                     }
                 }

@@ -462,7 +462,7 @@ fun WeatherSeaHomeCard(
                             maxLines = 1,
                             softWrap = false,
                         )
-                        if (isOffSeason && weather != null) {
+                        if (isOffSeason) {
                             Surface(
                                 color = if (isDark) Color.White.copy(alpha = 0.12f) else Color(0xFFE7F0F5),
                                 shape = RoundedCornerShape(999.dp),
