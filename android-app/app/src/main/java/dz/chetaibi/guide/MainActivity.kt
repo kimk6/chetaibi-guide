@@ -1,5 +1,6 @@
 package dz.chetaibi.guide
 
+import android.app.Activity
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -17,6 +18,7 @@ import androidx.compose.material.icons.filled.Map
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -26,7 +28,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -76,6 +80,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
     val events by vm.events.collectAsState()
     val announcements by vm.announcements.collectAsState()
     val directoryItems by vm.directoryItems.collectAsState()
+    val onboardingSlides by vm.onboardingSlides.collectAsState()
     val seenAnnouncementIds by vm.seenAnnouncementIds.collectAsState()
     val emergencyContacts by vm.emergencyContacts.collectAsState()
     val historyEntries by vm.historyEntries.collectAsState()
@@ -95,20 +100,43 @@ private fun ChetaibiRoot(vm: MainViewModel) {
 
     var selectedCategoryForExplore by remember { mutableStateOf<String?>(null) }
     var initialHeritageTab by remember { mutableIntStateOf(0) }
+    var previewOnboarding by remember { mutableStateOf(false) }
+    var homeHeroVisible by remember { mutableStateOf(true) }
+
+    val view = LocalView.current
 
     CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
         ChetaibiTheme(darkTheme = darkMode, isArabic = s.isArabic, paletteId = colorTheme) {
-            if (!onboardingDone) {
+            if (!onboardingDone || previewOnboarding) {
+                SideEffect {
+                    val window = (view.context as? Activity)?.window ?: return@SideEffect
+                    WindowInsetsControllerCompat(window, view).isAppearanceLightStatusBars = false
+                    WindowInsetsControllerCompat(window, view).isAppearanceLightNavigationBars = false
+                }
                 OnboardingScreen(
+                    slides = onboardingSlides,
+                    serverApiBase = internalMediaBase,
                     language = language,
                     s = s,
                     onLanguageChange = vm::setLanguage,
-                    onDone = vm::completeOnboarding,
+                    onDone = {
+                        if (previewOnboarding) previewOnboarding = false
+                        else vm.completeOnboarding()
+                    },
                 )
             } else {
                 val navController = rememberNavController()
                 val backStack by navController.currentBackStackEntryAsState()
                 val currentRoute = backStack?.destination?.route
+
+                // Automatically switch Status Bar icons between white (on dark Hero/Weather) and dark (on light screens/scrolled Home!)
+                val screenHasDarkTop = currentRoute == "weather" || (currentRoute == "home" && homeHeroVisible)
+                SideEffect {
+                    val window = (view.context as? Activity)?.window ?: return@SideEffect
+                    val controller = WindowInsetsControllerCompat(window, view)
+                    controller.isAppearanceLightStatusBars = !darkMode && !screenHasDarkTop
+                    controller.isAppearanceLightNavigationBars = !darkMode
+                }
 
                 val dockItems = remember(s) {
                     listOf(
@@ -147,6 +175,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                 heroBeachSeed = vm.heroBeachSeed,
                                 typewriterDone = heroTypewriterDone,
                                 onTypewriterDone = vm::markHeroTypewriterDone,
+                                onHeroVisibilityChanged = { visible -> homeHeroVisible = visible },
                                 s = s,
                                 onSelectCategory = { catId ->
                                     selectedCategoryForExplore = catId
@@ -218,6 +247,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                 itineraries = itineraries,
                                 historyEntries = historyEntries,
                                 places = places,
+                                serverApiBase = internalMediaBase,
                                 s = s,
                                 onOpenPlace = { id -> navController.navigate("place/$id") },
                                 onBack = { navController.popBackStack() },
@@ -289,6 +319,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                 onLanguageChange = vm::setLanguage,
                                 onDarkModeChange = vm::setDarkMode,
                                 onColorThemeChange = vm::setColorTheme,
+                                onPreviewOnboarding = { previewOnboarding = true },
                             )
                         }
                     }

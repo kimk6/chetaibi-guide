@@ -66,6 +66,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -170,7 +171,9 @@ fun WeatherCompositeIcon(
     isDay: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Canvas(modifier = modifier) {
+    Canvas(
+        modifier = modifier.graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen),
+    ) {
         val w = size.width
         val h = size.height
         val sunColor = Color(0xFFFFC857)
@@ -195,19 +198,19 @@ fun WeatherCompositeIcon(
                     }
                 } else {
                     drawCircle(Color(0xFFEBF4F8), radius = w * 0.30f, center = Offset(w * 0.48f, h * 0.5f))
-                    drawCircle(Color(0xFF0E2D45), radius = w * 0.25f, center = Offset(w * 0.62f, h * 0.42f))
+                    drawCircle(Color.Transparent, radius = w * 0.25f, center = Offset(w * 0.62f, h * 0.42f), blendMode = androidx.compose.ui.graphics.BlendMode.Clear)
                     drawCircle(sunColor, radius = w * 0.05f, center = Offset(w * 0.78f, h * 0.28f))
                     drawCircle(Color.White.copy(alpha = 0.85f), radius = w * 0.04f, center = Offset(w * 0.22f, h * 0.30f))
                 }
             }
             code in 1..2 -> {
-                // Sun/Moon peeking behind fluffy cloud (true partly cloudy!)
+                // Sun/Moon peeking behind fluffy cloud (true transparent crescent!)
                 if (isDay) {
                     drawCircle(sunColor.copy(alpha = 0.28f), radius = w * 0.30f, center = Offset(w * 0.65f, h * 0.34f))
                     drawCircle(sunColor, radius = w * 0.20f, center = Offset(w * 0.65f, h * 0.34f))
                 } else {
                     drawCircle(Color(0xFFEBF4F8), radius = w * 0.20f, center = Offset(w * 0.66f, h * 0.32f))
-                    drawCircle(Color(0xFF0E2D45), radius = w * 0.16f, center = Offset(w * 0.74f, h * 0.27f))
+                    drawCircle(Color.Transparent, radius = w * 0.16f, center = Offset(w * 0.74f, h * 0.27f), blendMode = androidx.compose.ui.graphics.BlendMode.Clear)
                 }
                 drawCircle(cloudLight, radius = w * 0.22f, center = Offset(w * 0.34f, h * 0.58f))
                 drawCircle(cloudLight, radius = w * 0.25f, center = Offset(w * 0.52f, h * 0.50f))

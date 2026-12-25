@@ -57,6 +57,7 @@ data class ItineraryEntity(
     val durationMinutes: Int,
     val difficulty: String,
     val imageKey: String,
+    val imageUrl: String = "",
     val stopsJson: String,
     val version: Int,
 )
@@ -219,6 +220,23 @@ data class DirectoryItemEntity(
     val openingHoursAr: String,
     val latitude: Double?,
     val longitude: Double?,
+    val sortOrder: Int,
+    val isPublished: Boolean,
+    val version: Int,
+)
+
+@Entity(tableName = "onboarding_slides")
+data class OnboardingSlideEntity(
+    @PrimaryKey val id: String,
+    val badgeAr: String,
+    val badgeFr: String,
+    val titleAr: String,
+    val titleFr: String,
+    val bodyAr: String,
+    val bodyFr: String,
+    val imageUrl: String,
+    val imageKey: String,
+    val accentColor: String, // "azure" | "coral" | "emerald" | "gold"
     val sortOrder: Int,
     val isPublished: Boolean,
     val version: Int,

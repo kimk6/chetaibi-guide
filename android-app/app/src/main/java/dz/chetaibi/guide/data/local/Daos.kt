@@ -143,6 +143,19 @@ interface GuideDao {
     @Query("DELETE FROM directory_items WHERE id = :id")
     suspend fun deleteDirectoryItemById(id: String)
 
+    // Customizable First-Launch Onboarding Slides (شاشة البداية)
+    @Query("SELECT * FROM onboarding_slides WHERE isPublished = 1 ORDER BY sortOrder ASC, id ASC")
+    fun observeOnboardingSlides(): Flow<List<OnboardingSlideEntity>>
+
+    @Query("SELECT COUNT(*) FROM onboarding_slides")
+    suspend fun countOnboardingSlides(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertOnboardingSlides(items: List<OnboardingSlideEntity>)
+
+    @Query("DELETE FROM onboarding_slides WHERE id = :id")
+    suspend fun deleteOnboardingSlideById(id: String)
+
     // Pending offline outbox
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun enqueueSubmission(item: PendingSubmissionEntity)

@@ -31,7 +31,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,7 +47,8 @@ data class DockNavItem(
 )
 
 /**
- * Modern Floating Glassmorphic Pill Bottom Dock with expanding active tab capsule.
+ * Modern 100% opaque Floating Pill Bottom Dock with smooth bottom fade scrim.
+ * Adapts cleanly to light mode (pure white) and dark mode (deep coastal surface) with zero bleed-through.
  */
 @Composable
 fun FloatingPillDock(
@@ -55,9 +58,24 @@ fun FloatingPillDock(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalChetaibiPalette.current
+    val bg = MaterialTheme.colorScheme.background
+    val isDark = bg.luminance() < 0.5f
+    val dockSurface = if (isDark) MaterialTheme.colorScheme.surface.copy(alpha = 1f) else Color.White
+    val dockBorder = if (isDark) Color.White.copy(alpha = 0.14f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+    val inactiveTint = if (isDark) Color.White.copy(alpha = 0.72f) else palette.lightInk.copy(alpha = 0.60f)
+    val activeBg = palette.primary
+    val activeFg = Color.White
+
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    0.0f to bg.copy(alpha = 0f),
+                    0.42f to bg.copy(alpha = 0.80f),
+                    1.0f to bg.copy(alpha = 0.99f),
+                )
+            )
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
@@ -65,11 +83,16 @@ fun FloatingPillDock(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(64.dp)
-                .shadow(elevation = 18.dp, shape = RoundedCornerShape(999.dp), ambientColor = Color.Black.copy(alpha = 0.35f), spotColor = palette.primary.copy(alpha = 0.25f))
+                .height(62.dp)
+                .shadow(
+                    elevation = if (isDark) 14.dp else 10.dp,
+                    shape = RoundedCornerShape(999.dp),
+                    ambientColor = Color(0xFF0A2A38).copy(alpha = if (isDark) 0.35f else 0.10f),
+                    spotColor = Color(0xFF0A2A38).copy(alpha = if (isDark) 0.35f else 0.12f),
+                )
                 .clip(RoundedCornerShape(999.dp))
-                .background(palette.dockBg)
-                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(999.dp))
+                .background(dockSurface)
+                .border(1.dp, dockBorder, RoundedCornerShape(999.dp))
                 .padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
@@ -77,19 +100,19 @@ fun FloatingPillDock(
             items.forEach { item ->
                 val selected = currentRoute == item.route
                 val bgColor by animateColorAsState(
-                    targetValue = if (selected) palette.dockActiveBg else Color.Transparent,
+                    targetValue = if (selected) activeBg else Color.Transparent,
                     animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                     label = "dockBg",
                 )
                 val fgColor by animateColorAsState(
-                    targetValue = if (selected) palette.dockActiveInk else Color.White.copy(alpha = 0.78f),
+                    targetValue = if (selected) activeFg else inactiveTint,
                     animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                     label = "dockFg",
                 )
                 val interaction = remember { MutableInteractionSource() }
                 Row(
                     modifier = Modifier
-                        .height(46.dp)
+                        .height(44.dp)
                         .clip(RoundedCornerShape(999.dp))
                         .background(bgColor)
                         .clickable(
@@ -118,7 +141,8 @@ fun FloatingPillDock(
                             fontWeight = FontWeight.ExtraBold,
                             color = fgColor,
                             maxLines = 1,
-                            overflow = TextOverflow.Clip,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }

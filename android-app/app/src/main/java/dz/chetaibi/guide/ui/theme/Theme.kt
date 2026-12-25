@@ -85,7 +85,7 @@ val AzurePalette = ChetaibiPalette(
     weatherGradient = listOf(Color(0xFF005F80), Color(0xFF009EC9), Color(0xFF48CAE4)),
     mapGradient = listOf(Color(0xFF0C536B), Color(0xFF148AA8), Color(0xFF20B5A6)),
     storyRing = listOf(Color(0xFF00D2D3), Color(0xFFFF6B4A), Color(0xFFFFB703)),
-    dockBg = Color(0xF60B1F2A),
+    dockBg = Color(0xFF0B1F2A),
     dockActiveBg = Color(0xFF00D2D3),
     dockActiveInk = Color(0xFF071C26),
 )

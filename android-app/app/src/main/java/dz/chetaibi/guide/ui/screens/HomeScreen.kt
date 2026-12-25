@@ -7,7 +7,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -39,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -49,9 +50,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -82,8 +84,6 @@ import dz.chetaibi.guide.ui.i18n.AppStrings
 import dz.chetaibi.guide.ui.theme.LocalChetaibiPalette
 import dz.chetaibi.guide.ui.util.ChetaibiSeason
 import kotlinx.coroutines.delay
-import kotlin.math.PI
-import kotlin.math.sin
 
 private val BEACH_ONLY_DRAWABLE_KEYS = setOf("chetaibi_hero_baie", "chetaibi_sables_dor")
 
@@ -103,6 +103,7 @@ fun HomeScreen(
     heroBeachSeed: Int,
     typewriterDone: Boolean,
     onTypewriterDone: () -> Unit,
+    onHeroVisibilityChanged: (Boolean) -> Unit = {},
     s: AppStrings,
     onSelectCategory: (String) -> Unit,
     onOpenExploreSearch: () -> Unit,
@@ -117,6 +118,17 @@ fun HomeScreen(
 ) {
     val palette = LocalChetaibiPalette.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val listState = rememberLazyListState()
+
+    // Tell MainActivity when the dark Hero scrolls offscreen so Status Bar icons switch to dark automatically
+    val heroVisible by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 340
+        }
+    }
+    LaunchedEffect(heroVisible) {
+        onHeroVisibilityChanged(heroVisible)
+    }
 
     val featured = remember(places) {
         val list = places.filter { it.isFeatured }
@@ -153,12 +165,12 @@ fun HomeScreen(
     val spotlightCompare = thenAndNow.firstOrNull()
     var posterIndex by remember { mutableStateOf<Int?>(null) }
 
-    // Centered Hero typewriter strings
+    // Centered Hero typewriter strings — balanced 2-line subtitle prevents orphan word ("بالتاريخ")
     val heroTitle = if (s.isArabic) "اكتشف شطايبي" else "Découvrez Chétaïbi"
     val heroSubtitle = if (s.isArabic) {
-        "جوهرة الساحل الشرقي الجزائري. حيث تمتزج الطبيعة بالتاريخ"
+        "جوهرة الساحل الشرقي الجزائري،\nحيث تمتزج الطبيعة بالتاريخ"
     } else {
-        "La perle du littoral est algérien, où nature et histoire se rencontrent"
+        "La perle du littoral est algérien,\noù nature et histoire se rencontrent"
     }
 
     var typedTitleLen by remember(heroTitle, typewriterDone) {
@@ -177,27 +189,21 @@ fun HomeScreen(
                 typedTitleLen = i
                 delay(48)
             }
-            delay(200)
+            delay(190)
             for (j in 1..heroSubtitle.length) {
                 typedSubLen = j
                 delay(24)
             }
-            delay(320)
+            delay(300)
             onTypewriterDone()
         }
     }
 
-    val inf = rememberInfiniteTransition(label = "homeOcean")
-    val wavePhase by inf.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart),
-        label = "homeWavePhase",
-    )
+    val inf = rememberInfiniteTransition(label = "homePulse")
     val pulseAlpha by inf.animateFloat(
-        initialValue = 0.35f,
+        initialValue = 0.45f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(1150, easing = LinearEasing), RepeatMode.Reverse),
         label = "livePulse",
     )
     val cursorAlpha by inf.animateFloat(
@@ -207,105 +213,79 @@ fun HomeScreen(
         label = "typeCursor",
     )
 
+    val heroTextShadow = remember {
+        Shadow(
+            color = Color(0xFF021620).copy(alpha = 0.46f),
+            offset = Offset(0f, 3f),
+            blurRadius = 10f,
+        )
+    }
+
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(bottom = 116.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(bottom = 112.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        // 1. Clean Centered Random-Beach Hero (zero badges, zero weather inside)
+        // 1. Clean Luminous Random-Beach Hero with Overlapping Search Pill
         item {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(292.dp)
-                    .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
-                    .background(Brush.linearGradient(palette.heroGradient)),
+                    .height(294.dp),
             ) {
-                PlaceMediaImage(
-                    imageUrl = chosenHeroBeach.first,
-                    fallbackKey = chosenHeroBeach.second,
-                    serverApiBase = serverApiBase,
-                    contentDescription = heroTitle,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                // Clean translucent scrim so centered text stays sharp on any beach photo
+                // Rounded beach photo backdrop ending 26dp above bottom so search pill straddles cleanly
                 Box(
                     modifier = Modifier
-                        .matchParentSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color(0xFF041D28).copy(alpha = 0.56f),
-                                    Color(0xFF041D28).copy(alpha = 0.40f),
-                                    Color(0xFF041D28).copy(alpha = 0.68f),
-                                )
-                            )
-                        ),
-                )
-                Canvas(
-                    modifier = Modifier
                         .fillMaxWidth()
-                        .height(42.dp)
-                        .align(Alignment.BottomCenter),
+                        .height(268.dp)
+                        .align(Alignment.TopCenter)
+                        .clip(RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp))
+                        .background(Brush.linearGradient(palette.heroGradient)),
                 ) {
-                    val w = size.width
-                    val h = size.height
-                    val wave1 = Path().apply {
-                        moveTo(0f, h)
-                        var x = 0f
-                        while (x <= w + 16f) {
-                            val y = h * 0.48f + sin((x / w) * 3.8f * PI + wavePhase).toFloat() * 5.5f
-                            lineTo(x, y)
-                            x += 16f
-                        }
-                        lineTo(w, h)
-                        close()
-                    }
-                    drawPath(wave1, Color.White.copy(alpha = 0.14f))
-                    val wave2 = Path().apply {
-                        moveTo(0f, h)
-                        var x = 0f
-                        while (x <= w + 16f) {
-                            val y = h * 0.72f + sin((x / w) * 4.5f * PI - wavePhase * 1.15f).toFloat() * 4.0f
-                            lineTo(x, y)
-                            x += 16f
-                        }
-                        lineTo(w, h)
-                        close()
-                    }
-                    drawPath(wave2, Color.White.copy(alpha = 0.22f))
-                }
+                    PlaceMediaImage(
+                        imageUrl = chosenHeroBeach.first,
+                        fallbackKey = chosenHeroBeach.second,
+                        serverApiBase = serverApiBase,
+                        contentDescription = heroTitle,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    // Light refined scrim preserves natural Mediterranean beach colors while keeping text sharp
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    0.0f to Color(0xFF041C27).copy(alpha = 0.34f),
+                                    0.38f to Color(0xFF041C27).copy(alpha = 0.22f),
+                                    0.72f to Color(0xFF041C27).copy(alpha = 0.46f),
+                                    1.0f to Color(0xFF041C27).copy(alpha = 0.56f),
+                                )
+                            ),
+                    )
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .statusBarsPadding()
-                        .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 22.dp),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    // Centered minimalist typewriter title + light subtitle
+                    // Centered minimalist typewriter title + balanced 2-line subtitle
                     Column(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .padding(horizontal = 10.dp),
+                            .fillMaxSize()
+                            .statusBarsPadding()
+                            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 44.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
                         val typingTitle = !typewriterDone && typedTitleLen < heroTitle.length
                         val typingSub = !typewriterDone && typedTitleLen >= heroTitle.length && typedSubLen < heroSubtitle.length
 
-                        // Measure full title invisibly to prevent layout jump while typing
                         Box(contentAlignment = Alignment.Center) {
                             Text(
                                 text = heroTitle,
                                 style = MaterialTheme.typography.displaySmall.copy(
-                                    fontSize = 31.sp,
-                                    lineHeight = 38.sp,
+                                    fontSize = 33.sp,
+                                    lineHeight = 40.sp,
                                     fontWeight = FontWeight.Black,
+                                    shadow = heroTextShadow,
                                 ),
                                 textAlign = TextAlign.Center,
                                 maxLines = 1,
@@ -317,9 +297,10 @@ fun HomeScreen(
                                     if (typingTitle && cursorAlpha > 0.45f) append("|")
                                 },
                                 style = MaterialTheme.typography.displaySmall.copy(
-                                    fontSize = 31.sp,
-                                    lineHeight = 38.sp,
+                                    fontSize = 33.sp,
+                                    lineHeight = 40.sp,
                                     fontWeight = FontWeight.Black,
+                                    shadow = heroTextShadow,
                                 ),
                                 color = Color.White,
                                 textAlign = TextAlign.Center,
@@ -336,7 +317,8 @@ fun HomeScreen(
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontSize = 14.5.sp,
                                     lineHeight = 22.sp,
-                                    fontWeight = FontWeight.Light,
+                                    fontWeight = FontWeight.Medium,
+                                    shadow = heroTextShadow,
                                 ),
                                 textAlign = TextAlign.Center,
                                 maxLines = 2,
@@ -350,23 +332,41 @@ fun HomeScreen(
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontSize = 14.5.sp,
                                     lineHeight = 22.sp,
-                                    fontWeight = FontWeight.Light,
+                                    fontWeight = FontWeight.Medium,
+                                    shadow = heroTextShadow,
                                 ),
-                                color = Color.White.copy(alpha = 0.94f),
+                                color = Color.White.copy(alpha = 0.96f),
                                 textAlign = TextAlign.Center,
                                 maxLines = 2,
                             )
                         }
                     }
+                }
 
-                    // Clean floating white search pill along bottom edge of Hero
+                // Floating White Search Pill cleanly overlapping the bottom edge of the Hero
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = if (isDark) MaterialTheme.colorScheme.surface else Color.White,
+                    shadowElevation = 0.dp,
+                    border = BorderStroke(
+                        1.dp,
+                        if (isDark) Color.White.copy(alpha = 0.12f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp)
+                        .align(Alignment.BottomCenter)
+                        .shadow(
+                            elevation = 10.dp,
+                            shape = RoundedCornerShape(20.dp),
+                            ambientColor = Color(0xFF0A2A38).copy(alpha = 0.10f),
+                            spotColor = Color(0xFF0A2A38).copy(alpha = 0.14f),
+                        )
+                        .springClickable(scaleDown = 0.98f, onClick = onOpenExploreSearch),
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .shadow(14.dp, RoundedCornerShape(20.dp), ambientColor = Color.Black.copy(alpha = 0.2f))
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(Color.White)
-                            .springClickable(scaleDown = 0.98f, onClick = onOpenExploreSearch)
                             .padding(horizontal = 14.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -380,12 +380,12 @@ fun HomeScreen(
                                 imageVector = Icons.Default.Search,
                                 contentDescription = null,
                                 tint = palette.primary,
-                                modifier = Modifier.size(22.dp),
+                                modifier = Modifier.size(21.dp),
                             )
                             Text(
                                 text = if (s.isArabic) "ابحث عن شاطئ أو معلم أو خدمة" else "Plage, lieu, service...",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = Color(0xFF516978),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -394,13 +394,13 @@ fun HomeScreen(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .size(34.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(palette.accent),
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(palette.primary.copy(alpha = 0.13f)),
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Tune,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = palette.primary,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -409,10 +409,10 @@ fun HomeScreen(
             }
         }
 
-        // 2. Municipal Announcements Stories Strip (TAP -> PURE IMAGE ONLY!)
+        // 2. Municipal Announcements (Balanced cards for 1..3 items, Story circles for 4+)
         if (activeAnnouncements.isNotEmpty()) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -428,7 +428,7 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .size(8.dp)
                                     .clip(CircleShape)
-                                    .background(palette.accent.copy(alpha = pulseAlpha)),
+                                    .background(palette.primary.copy(alpha = pulseAlpha)),
                             )
                             Text(
                                 text = if (s.isArabic) "إعلانات البلدية" else "Avis communaux",
@@ -437,81 +437,167 @@ fun HomeScreen(
                             )
                         }
                         Text(
-                            text = if (s.isArabic) "اضغط لعرض الإعلان" else "Voir l’affiche",
+                            text = if (s.isArabic) "${activeAnnouncements.size} إعلان" else "${activeAnnouncements.size} avis",
                             style = MaterialTheme.typography.labelMedium,
-                            color = palette.primary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
 
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        itemsIndexed(activeAnnouncements, key = { _, a -> a.id }) { idx, ann ->
-                            val seen = seenAnnouncementIds.contains(ann.id)
-                            val st = styleForAnnouncementKind(ann.kind)
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(5.dp),
-                                modifier = Modifier
-                                    .width(74.dp)
-                                    .springClickable(scaleDown = 0.92f) { posterIndex = idx },
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(66.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (seen) Brush.linearGradient(listOf(Color(0xFFB6C6CF), Color(0xFF9FB2BD)))
-                                                else Brush.linearGradient(st.ringGradient)
-                                            )
-                                            .padding(3.dp),
-                                        contentAlignment = Alignment.Center,
+                    if (activeAnnouncements.size <= 3) {
+                        // Balanced equal-width Story Chips so no half-empty dead space occurs!
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            activeAnnouncements.forEachIndexed { idx, ann ->
+                                val seen = seenAnnouncementIds.contains(ann.id)
+                                val st = styleForAnnouncementKind(ann.kind)
+                                val displayTitle = (if (s.isArabic) ann.titleAr else ann.titleFr)
+                                    .let { if (it.trim() == "اعلان") "إعلان" else it }
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (seen) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                                        else st.badgeColor.copy(alpha = 0.45f),
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .springClickable(scaleDown = 0.96f) { posterIndex = idx },
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .fillMaxSize()
+                                                .size(40.dp)
                                                 .clip(CircleShape)
-                                                .background(MaterialTheme.colorScheme.background)
-                                                .padding(2.5.dp)
-                                                .clip(CircleShape)
-                                                .background(Brush.linearGradient(st.gradient)),
+                                                .background(
+                                                    if (seen) Brush.linearGradient(listOf(Color(0xFFC4D1D8), Color(0xFF9FB2BD)))
+                                                    else Brush.linearGradient(st.ringGradient)
+                                                )
+                                                .padding(2.dp),
                                             contentAlignment = Alignment.Center,
                                         ) {
-                                            AnnouncementKindIcon(
-                                                kind = ann.kind,
-                                                modifier = Modifier.size(28.dp),
-                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .clip(CircleShape)
+                                                    .background(Brush.linearGradient(st.gradient)),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                AnnouncementKindIcon(
+                                                    kind = ann.kind,
+                                                    modifier = Modifier.size(20.dp),
+                                                )
+                                            }
                                         }
-                                    }
-                                    if (!seen) {
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.BottomCenter)
-                                                .clip(RoundedCornerShape(999.dp))
-                                                .background(st.badgeColor)
-                                                .border(1.5.dp, MaterialTheme.colorScheme.background, RoundedCornerShape(999.dp))
-                                                .padding(horizontal = 6.dp, vertical = 1.dp),
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp),
                                         ) {
                                             Text(
-                                                text = if (s.isArabic) "جديد" else "NEW",
+                                                text = displayTitle,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Text(
+                                                text = if (!seen) {
+                                                    if (s.isArabic) "جديد · اضغط للعرض" else "Nouveau"
+                                                } else {
+                                                    if (s.isArabic) st.labelAr else st.labelFr
+                                                },
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = Color.White,
-                                                fontWeight = FontWeight.Black,
+                                                color = if (!seen) st.badgeColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
                                             )
                                         }
                                     }
                                 }
-                                Text(
-                                    text = if (s.isArabic) ann.titleAr else ann.titleFr,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (seen) FontWeight.Medium else FontWeight.Bold,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center,
-                                    color = if (seen) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onBackground,
-                                )
+                            }
+                        }
+                    } else {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            itemsIndexed(activeAnnouncements, key = { _, a -> a.id }) { idx, ann ->
+                                val seen = seenAnnouncementIds.contains(ann.id)
+                                val st = styleForAnnouncementKind(ann.kind)
+                                val displayTitle = (if (s.isArabic) ann.titleAr else ann.titleFr)
+                                    .let { if (it.trim() == "اعلان") "إعلان" else it }
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                                    modifier = Modifier
+                                        .width(74.dp)
+                                        .springClickable(scaleDown = 0.92f) { posterIndex = idx },
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(64.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (seen) Brush.linearGradient(listOf(Color(0xFFB6C6CF), Color(0xFF9FB2BD)))
+                                                    else Brush.linearGradient(st.ringGradient)
+                                                )
+                                                .padding(3.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .clip(CircleShape)
+                                                    .background(MaterialTheme.colorScheme.background)
+                                                    .padding(2.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Brush.linearGradient(st.gradient)),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                AnnouncementKindIcon(
+                                                    kind = ann.kind,
+                                                    modifier = Modifier.size(26.dp),
+                                                )
+                                            }
+                                        }
+                                        if (!seen) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.BottomCenter)
+                                                    .clip(RoundedCornerShape(999.dp))
+                                                    .background(st.badgeColor)
+                                                    .border(1.5.dp, MaterialTheme.colorScheme.background, RoundedCornerShape(999.dp))
+                                                    .padding(horizontal = 6.dp, vertical = 1.dp),
+                                            ) {
+                                                Text(
+                                                    text = if (s.isArabic) "جديد" else "NEW",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = Color.White,
+                                                    fontWeight = FontWeight.Black,
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Text(
+                                        text = displayTitle,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (seen) FontWeight.Medium else FontWeight.Bold,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center,
+                                        color = if (seen) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onBackground,
+                                    )
+                                }
                             }
                         }
                     }
@@ -519,7 +605,7 @@ fun HomeScreen(
             }
         }
 
-        // 3. Rectangular Live Weather & Sea Card (calm animated graphic & waves, tap -> full WeatherMarineScreen)
+        // 3. Rectangular Live Weather & Sea Card (fixed shadow, crisp moon, smart sea hazard colors)
         item {
             WeatherSeaHomeCard(
                 weather = weather,
@@ -530,7 +616,7 @@ fun HomeScreen(
             )
         }
 
-        // 4. Custom Duotone Quick Shortcuts Grid (4 equal squircle tiles)
+        // 4. Custom Duotone Quick Shortcuts Grid (crisp hairline borders, zero muddy shadows)
         item {
             Row(
                 modifier = Modifier
@@ -540,31 +626,31 @@ fun HomeScreen(
             ) {
                 QuickDuotoneTile(
                     label = if (s.isArabic) "شواطئ" else "Plages",
-                    tintBg = palette.primary.copy(alpha = 0.13f),
+                    tintBg = palette.primary.copy(alpha = 0.12f),
                     onClick = { onSelectCategory("cat-beaches") },
                     modifier = Modifier.weight(1f),
-                ) { DuotoneBeachIcon(palette.primary, palette.accent, Modifier.size(26.dp)) }
+                ) { DuotoneBeachIcon(palette.primary, palette.accent, Modifier.size(25.dp)) }
 
                 QuickDuotoneTile(
                     label = if (s.isArabic) "طوارئ" else "Urgences",
-                    tintBg = Color(0xFFEF4444).copy(alpha = 0.12f),
+                    tintBg = Color(0xFFEF4444).copy(alpha = 0.11f),
                     onClick = onOpenEmergency,
                     modifier = Modifier.weight(1f),
-                ) { DuotoneEmergencyIcon(Modifier.size(26.dp)) }
+                ) { DuotoneEmergencyIcon(Modifier.size(25.dp)) }
 
                 QuickDuotoneTile(
                     label = if (s.isArabic) "مقارنة" else "Hier/Auj.",
-                    tintBg = palette.secondary.copy(alpha = 0.18f),
+                    tintBg = palette.secondary.copy(alpha = 0.16f),
                     onClick = { onOpenMunicipality(3) },
                     modifier = Modifier.weight(1f),
-                ) { DuotoneCompareIcon(palette.primary, palette.secondary, Modifier.size(26.dp)) }
+                ) { DuotoneCompareIcon(palette.primary, palette.secondary, Modifier.size(25.dp)) }
 
                 QuickDuotoneTile(
                     label = if (s.isArabic) "مسارات" else "Circuits",
-                    tintBg = palette.emerald.copy(alpha = 0.13f),
+                    tintBg = palette.emerald.copy(alpha = 0.12f),
                     onClick = onOpenRoutes,
                     modifier = Modifier.weight(1f),
-                ) { DuotoneRouteIcon(palette.emerald, palette.accent, Modifier.size(26.dp)) }
+                ) { DuotoneRouteIcon(palette.emerald, palette.accent, Modifier.size(25.dp)) }
             }
         }
 
@@ -587,6 +673,7 @@ fun HomeScreen(
                         text = if (s.isArabic) "عرض الكل" else "Tout voir",
                         style = MaterialTheme.typography.labelLarge,
                         color = palette.primary,
+                        fontWeight = FontWeight.Bold,
                         modifier = Modifier.springClickable { onSelectCategory("all") },
                     )
                 }
@@ -606,8 +693,13 @@ fun HomeScreen(
                             modifier = Modifier
                                 .width(248.dp)
                                 .height(228.dp)
-                                .shadow(10.dp, RoundedCornerShape(28.dp), ambientColor = Color.Black.copy(alpha = 0.2f))
-                                .clip(RoundedCornerShape(28.dp))
+                                .shadow(
+                                    elevation = 6.dp,
+                                    shape = RoundedCornerShape(26.dp),
+                                    ambientColor = Color(0xFF0A2A38).copy(alpha = 0.14f),
+                                    spotColor = Color(0xFF0A2A38).copy(alpha = 0.16f),
+                                )
+                                .clip(RoundedCornerShape(26.dp))
                                 .springClickable(scaleDown = 0.96f) { onOpenPlace(place.id) },
                         ) {
                             PlaceMediaImage(
@@ -623,9 +715,9 @@ fun HomeScreen(
                                     .background(
                                         Brush.verticalGradient(
                                             listOf(
-                                                Color.Black.copy(alpha = 0.16f),
+                                                Color.Black.copy(alpha = 0.12f),
                                                 Color.Transparent,
-                                                Color(0xFF071A24).copy(alpha = 0.88f),
+                                                Color(0xFF071A24).copy(alpha = 0.86f),
                                             )
                                         )
                                     ),
@@ -639,9 +731,11 @@ fun HomeScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
+                                // High-contrast pill readable over ANY bright sky!
                                 Surface(
-                                    color = if (isExcursion) palette.secondary else Color.White.copy(alpha = 0.24f),
+                                    color = if (isExcursion) palette.secondary else Color(0xFF061E29).copy(alpha = 0.62f),
                                     shape = RoundedCornerShape(999.dp),
+                                    border = if (!isExcursion) BorderStroke(0.5.dp, Color.White.copy(alpha = 0.28f)) else null,
                                 ) {
                                     Text(
                                         text = if (isExcursion) {
@@ -660,7 +754,7 @@ fun HomeScreen(
                                     modifier = Modifier
                                         .size(34.dp)
                                         .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.26f))
+                                        .background(Color(0xFF061E29).copy(alpha = 0.42f))
                                         .springClickable(scaleDown = 0.86f) { onToggleFavorite(place.id) },
                                 ) {
                                     Icon(
@@ -689,7 +783,7 @@ fun HomeScreen(
                                 Text(
                                     text = cleanSummary,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.88f),
+                                    color = Color.White.copy(alpha = 0.90f),
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -769,14 +863,14 @@ fun HomeScreen(
             }
         }
 
-        // 7. Interactive "بين الأمس واليوم" Teaser
+        // 7. Interactive "بين الأمس واليوم" Teaser (unified "عرض الكل" link style!)
         if (spotlightCompare != null) {
             item {
                 Surface(
                     shape = RoundedCornerShape(26.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    shadowElevation = 4.dp,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    shadowElevation = 0.dp,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
@@ -795,19 +889,13 @@ fun HomeScreen(
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Black,
                             )
-                            Surface(
-                                color = palette.secondary.copy(alpha = 0.24f),
-                                shape = RoundedCornerShape(999.dp),
+                            Text(
+                                text = if (s.isArabic) "عرض الكل" else "Voir tout",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = palette.primary,
+                                fontWeight = FontWeight.Bold,
                                 modifier = Modifier.springClickable { onOpenMunicipality(3) },
-                            ) {
-                                Text(
-                                    text = if (s.isArabic) "استعرض الكل" else "Voir tout",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                )
-                            }
+                            )
                         }
                         ThenAndNowSlider(
                             oldImageUrl = spotlightCompare.oldImageUrl,
@@ -847,8 +935,8 @@ private fun QuickDuotoneTile(
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 3.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+        shadowElevation = 0.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.52f)),
         modifier = modifier.springClickable(scaleDown = 0.93f, onClick = onClick),
     ) {
         Column(

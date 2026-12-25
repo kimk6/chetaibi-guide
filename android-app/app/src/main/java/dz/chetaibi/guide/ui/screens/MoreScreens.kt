@@ -396,6 +396,7 @@ fun SettingsScreen(
     onLanguageChange: (String) -> Unit,
     onDarkModeChange: (Boolean) -> Unit,
     onColorThemeChange: (String) -> Unit,
+    onPreviewOnboarding: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -567,6 +568,38 @@ fun SettingsScreen(
                         Text(s.darkModeLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     }
                     Switch(checked = darkMode, onCheckedChange = onDarkModeChange)
+                }
+            }
+
+            if (onPreviewOnboarding != null) {
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = if (s.isArabic) "شاشة البداية الترحيبية" else "Écran d’accueil",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = if (s.isArabic) "استعرض شرائح شاشة البداية المخصّصة من لوحة التحكم كما يراها الزائر الجديد." else "Prévisualisez les diapositives d’accueil configurées.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        OutlinedButton(
+                            onClick = onPreviewOnboarding,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                        ) {
+                            Text(
+                                text = if (s.isArabic) "معاينة شاشة البداية" else "Aperçu de l’écran de bienvenue",
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
                 }
             }
 

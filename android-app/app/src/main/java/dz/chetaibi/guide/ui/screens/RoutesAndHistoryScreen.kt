@@ -1,6 +1,5 @@
 package dz.chetaibi.guide.ui.screens
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -39,28 +39,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.google.gson.Gson
+import com.google.gson.annotations.SerializedName
 import com.google.gson.reflect.TypeToken
 import dz.chetaibi.guide.data.local.HistoryEntryEntity
 import dz.chetaibi.guide.data.local.ItineraryEntity
 import dz.chetaibi.guide.data.local.PlaceEntity
+import dz.chetaibi.guide.ui.components.PlaceMediaImage
 import dz.chetaibi.guide.ui.components.StatusPill
-import dz.chetaibi.guide.ui.components.drawableForKey
 import dz.chetaibi.guide.ui.i18n.AppStrings
-import dz.chetaibi.guide.ui.theme.EdoughPine
-import dz.chetaibi.guide.ui.theme.HarborTerracotta
-import dz.chetaibi.guide.ui.theme.TealDeep
+import dz.chetaibi.guide.ui.theme.LocalChetaibiPalette
 import dz.chetaibi.guide.ui.util.ChetaibiSeason
 
 private data class LocalStop(
-    val placeId: String = "",
-    val order: Int = 1,
-    val noteAr: String = "",
-    val noteFr: String = "",
+    @SerializedName(value = "place_id", alternate = ["placeId"]) val placeId: String = "",
+    @SerializedName(value = "stop_order", alternate = ["stopOrder", "order"]) val order: Int = 1,
+    @SerializedName(value = "note_ar", alternate = ["noteAr"]) val noteAr: String = "",
+    @SerializedName(value = "note_fr", alternate = ["noteFr"]) val noteFr: String = "",
 )
 
 @Composable
@@ -68,23 +65,30 @@ fun RoutesAndHistoryScreen(
     itineraries: List<ItineraryEntity>,
     historyEntries: List<HistoryEntryEntity>,
     places: List<PlaceEntity>,
+    serverApiBase: String,
     s: AppStrings,
     onOpenPlace: (String) -> Unit,
     onBack: (() -> Unit)? = null,
 ) {
+    val palette = LocalChetaibiPalette.current
     var mode by remember { mutableIntStateOf(0) } // 0 itineraries, 1 history
     val gson = remember { Gson() }
     val stopListType = remember { object : TypeToken<List<LocalStop>>() {}.type }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
+        Column(
+            modifier = Modifier
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (onBack != null) {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     }
                 }
-                Text(s.itinerariesTab, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(s.itinerariesTab, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 FilterChip(selected = mode == 0, onClick = { mode = 0 }, label = { Text(s.itinerariesTab) })
@@ -107,31 +111,42 @@ fun RoutesAndHistoryScreen(
                         }
                     }
                     Card(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(22.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column {
-                            Image(
-                                painter = painterResource(drawableForKey(itn.imageKey)),
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxWidth().height(150.dp),
+                            PlaceMediaImage(
+                                imageUrl = itn.imageUrl,
+                                fallbackKey = itn.imageKey,
+                                serverApiBase = serverApiBase,
+                                contentDescription = if (s.isArabic) itn.titleAr else itn.titleFr,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(158.dp),
                             )
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(if (s.isArabic) itn.titleAr else itn.titleFr, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                Text(if (s.isArabic) itn.summaryAr else itn.summaryFr, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    if (s.isArabic) itn.titleAr else itn.titleFr,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                                Text(
+                                    if (s.isArabic) itn.summaryAr else itn.summaryFr,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    StatusPill("${itn.distanceKm} ${s.kmUnit}", MaterialTheme.colorScheme.primaryContainer, TealDeep)
-                                    StatusPill("${itn.durationMinutes} ${s.minUnit}", EdoughPine.copy(alpha = 0.14f), EdoughPine)
-                                    StatusPill("${stops.size} ${s.stopsLabel}", HarborTerracotta.copy(alpha = 0.14f), HarborTerracotta)
+                                    StatusPill("${itn.distanceKm} ${s.kmUnit}", palette.primary.copy(alpha = 0.14f), palette.primaryDark)
+                                    StatusPill("${itn.durationMinutes} ${s.minUnit}", palette.emerald.copy(alpha = 0.14f), palette.emerald)
+                                    StatusPill("${stops.size} ${s.stopsLabel}", palette.accent.copy(alpha = 0.14f), palette.accent)
                                 }
                                 stops.sortedBy { it.order }.forEach { st ->
                                     val p = places.find { it.id == st.placeId }
                                     Surface(
-                                        color = MaterialTheme.colorScheme.surfaceVariant,
-                                        shape = RoundedCornerShape(10.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                                        shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clickable(enabled = p != null) { p?.let { onOpenPlace(it.id) } },
@@ -142,9 +157,9 @@ fun RoutesAndHistoryScreen(
                                                 modifier = Modifier
                                                     .size(26.dp)
                                                     .clip(CircleShape)
-                                                    .background(TealDeep),
+                                                    .background(palette.primary),
                                             ) {
-                                                Text("${st.order}", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                                                Text("${st.order}", color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                                             }
                                             Spacer(Modifier.width(10.dp))
                                             Column {
@@ -174,15 +189,15 @@ fun RoutesAndHistoryScreen(
             ) {
                 items(historyEntries, key = { it.id }) { h ->
                     Card(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(18.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                StatusPill(ChetaibiSeason.formatPeriodRange(h.yearRange, s.isArabic), HarborTerracotta.copy(alpha = 0.14f), HarborTerracotta)
-                                Text(if (s.isArabic) h.eraLabelAr else h.eraLabelFr, style = MaterialTheme.typography.labelMedium, color = TealDeep)
+                                StatusPill(ChetaibiSeason.formatPeriodRange(h.yearRange, s.isArabic), palette.accent.copy(alpha = 0.14f), palette.accent)
+                                Text(if (s.isArabic) h.eraLabelAr else h.eraLabelFr, style = MaterialTheme.typography.labelMedium, color = palette.primary)
                             }
                             Text(if (s.isArabic) h.titleAr else h.titleFr, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Text(if (s.isArabic) h.bodyAr else h.bodyFr, style = MaterialTheme.typography.bodyMedium)

@@ -21,10 +21,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ThenAndNowEntity::class,
         AnnouncementEntity::class,
         DirectoryItemEntity::class,
+        OnboardingSlideEntity::class,
         FavoriteEntity::class,
         PendingSubmissionEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -159,6 +160,29 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE itineraries ADD COLUMN imageUrl TEXT NOT NULL DEFAULT ''")
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS onboarding_slides (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        badgeAr TEXT NOT NULL,
+                        badgeFr TEXT NOT NULL,
+                        titleAr TEXT NOT NULL,
+                        titleFr TEXT NOT NULL,
+                        bodyAr TEXT NOT NULL,
+                        bodyFr TEXT NOT NULL,
+                        imageUrl TEXT NOT NULL,
+                        imageKey TEXT NOT NULL,
+                        accentColor TEXT NOT NULL,
+                        sortOrder INTEGER NOT NULL,
+                        isPublished INTEGER NOT NULL,
+                        version INTEGER NOT NULL
+                    )
+                """.trimIndent())
+            }
+        }
+
         @Volatile
         private var instance: AppDatabase? = null
 
@@ -168,7 +192,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "chetaibi_guide.db",
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { instance = it }
             }
         }
     }

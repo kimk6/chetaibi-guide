@@ -50,6 +50,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val thenAndNow: StateFlow<List<ThenAndNowEntity>> = repo.thenAndNow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val announcements: StateFlow<List<dz.chetaibi.guide.data.local.AnnouncementEntity>> = repo.announcements.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val directoryItems: StateFlow<List<dz.chetaibi.guide.data.local.DirectoryItemEntity>> = repo.directoryItems.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val onboardingSlides: StateFlow<List<dz.chetaibi.guide.data.local.OnboardingSlideEntity>> = repo.onboardingSlides.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val favoriteIds: StateFlow<List<String>> = repo.favoriteIds.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     // Pick a fresh random beach photo once per app launch (stable across tab navigation!)

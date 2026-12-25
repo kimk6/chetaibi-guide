@@ -17,6 +17,8 @@ import dz.chetaibi.guide.data.local.ItineraryEntity
 import dz.chetaibi.guide.data.local.MayorEntity
 import dz.chetaibi.guide.data.local.MunicipalSeedData
 import dz.chetaibi.guide.data.local.MunicipalityProfileEntity
+import dz.chetaibi.guide.data.local.OnboardingSeedData
+import dz.chetaibi.guide.data.local.OnboardingSlideEntity
 import dz.chetaibi.guide.data.local.PendingSubmissionEntity
 import dz.chetaibi.guide.data.local.PlaceEntity
 import dz.chetaibi.guide.data.local.ThenAndNowEntity
@@ -56,6 +58,7 @@ class ChetaibiRepository(
     val thenAndNow: Flow<List<ThenAndNowEntity>> = dao.observeThenAndNow()
     val announcements: Flow<List<AnnouncementEntity>> = dao.observeAnnouncements()
     val directoryItems: Flow<List<DirectoryItemEntity>> = dao.observeDirectoryItems()
+    val onboardingSlides: Flow<List<OnboardingSlideEntity>> = dao.observeOnboardingSlides()
     val favoriteIds: Flow<List<String>> = dao.observeFavoriteIds()
     val pendingCount: Flow<Int> = dao.observePendingCount()
 
@@ -85,6 +88,9 @@ class ChetaibiRepository(
             }
             if (dao.countDirectoryItems() == 0) {
                 dao.upsertDirectoryItems(DirectorySeedData.items)
+            }
+            if (dao.countOnboardingSlides() == 0) {
+                dao.upsertOnboardingSlides(OnboardingSeedData.slides)
             }
         }
     }
@@ -293,6 +299,7 @@ class ChetaibiRepository(
                                 durationMinutes = it.durationMinutes,
                                 difficulty = it.difficulty,
                                 imageKey = it.imageKey,
+                                imageUrl = it.imageUrl,
                                 stopsJson = gson.toJson(it.stops),
                                 version = it.version,
                             )
@@ -431,6 +438,29 @@ class ChetaibiRepository(
                     )
                 }
                 if (activeDir.isNotEmpty()) dao.upsertDirectoryItems(activeDir)
+
+                val activeOnb = mutableListOf<OnboardingSlideEntity>()
+                for (o in response.onboardingSlides) {
+                    if (o.deletedAt != null || !o.isPublished) dao.deleteOnboardingSlideById(o.id)
+                    else activeOnb.add(
+                        OnboardingSlideEntity(
+                            id = o.id,
+                            badgeAr = o.badgeAr,
+                            badgeFr = o.badgeFr.ifBlank { o.badgeAr },
+                            titleAr = o.titleAr,
+                            titleFr = o.titleFr.ifBlank { o.titleAr },
+                            bodyAr = o.bodyAr,
+                            bodyFr = o.bodyFr.ifBlank { o.bodyAr },
+                            imageUrl = o.imageUrl,
+                            imageKey = o.imageKey.ifBlank { "chetaibi_hero_baie" },
+                            accentColor = o.accentColor.ifBlank { "azure" },
+                            sortOrder = o.sortOrder,
+                            isPublished = o.isPublished,
+                            version = o.version,
+                        )
+                    )
+                }
+                if (activeOnb.isNotEmpty()) dao.upsertOnboardingSlides(activeOnb)
             }
 
             prefs.updateSyncCursor(response.latestVersion, response.serverTime)

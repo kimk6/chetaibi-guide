@@ -18,6 +18,7 @@ data class SyncResponseDto(
     @SerializedName("then_and_now") val thenAndNow: List<ThenAndNowDto> = emptyList(),
     val announcements: List<AnnouncementDto> = emptyList(),
     @SerializedName("directory_items") val directoryItems: List<DirectoryItemDto> = emptyList(),
+    @SerializedName("onboarding_slides") val onboardingSlides: List<OnboardingSlideDto> = emptyList(),
 )
 
 data class CategoryDto(
@@ -86,6 +87,7 @@ data class ItineraryDto(
     @SerializedName("duration_minutes") val durationMinutes: Int,
     val difficulty: String,
     @SerializedName("image_key") val imageKey: String = "chetaibi_hero_baie",
+    @SerializedName("image_url") val imageUrl: String = "",
     val stops: List<ItineraryStopDto> = emptyList(),
     val version: Int = 1,
     @SerializedName("deleted_at") val deletedAt: String? = null,
@@ -232,6 +234,23 @@ data class DirectoryItemDto(
     val latitude: Double? = null,
     val longitude: Double? = null,
     @SerializedName("sort_order") val sortOrder: Int = 0,
+    @SerializedName("is_published") val isPublished: Boolean = true,
+    val version: Int = 1,
+    @SerializedName("deleted_at") val deletedAt: String? = null,
+)
+
+data class OnboardingSlideDto(
+    val id: String,
+    @SerializedName("badge_ar") val badgeAr: String = "",
+    @SerializedName("badge_fr") val badgeFr: String = "",
+    @SerializedName("title_ar") val titleAr: String,
+    @SerializedName("title_fr") val titleFr: String = "",
+    @SerializedName("body_ar") val bodyAr: String = "",
+    @SerializedName("body_fr") val bodyFr: String = "",
+    @SerializedName("image_url") val imageUrl: String = "",
+    @SerializedName("image_key") val imageKey: String = "chetaibi_hero_baie",
+    @SerializedName("accent_color") val accentColor: String = "azure",
+    @SerializedName("sort_order") val sortOrder: Int = 1,
     @SerializedName("is_published") val isPublished: Boolean = true,
     val version: Int = 1,
     @SerializedName("deleted_at") val deletedAt: String? = null,
