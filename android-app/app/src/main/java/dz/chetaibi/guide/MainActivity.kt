@@ -9,6 +9,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Explore
@@ -149,7 +150,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                 }
                 val topRoutes = remember { dockItems.map { it.route }.toSet() }
 
-                Box(
+                androidx.compose.foundation.layout.Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.background),
@@ -157,7 +158,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                     NavHost(
                         navController = navController,
                         startDestination = "home",
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
                     ) {
                         composable("home") {
                             HomeScreen(
@@ -335,7 +336,6 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                     launchSingleTop = true
                                 }
                             },
-                            modifier = Modifier.align(Alignment.BottomCenter),
                         )
                     }
                 }

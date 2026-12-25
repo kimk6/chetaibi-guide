@@ -204,22 +204,22 @@ fun WeatherCompositeIcon(
                 }
             }
             code in 1..2 -> {
-                // Sun/Moon peeking behind fluffy cloud (true transparent crescent!)
+                // Sun/Moon perched clearly above fluffy cloud
                 if (isDay) {
-                    drawCircle(sunColor.copy(alpha = 0.28f), radius = w * 0.30f, center = Offset(w * 0.65f, h * 0.34f))
-                    drawCircle(sunColor, radius = w * 0.20f, center = Offset(w * 0.65f, h * 0.34f))
+                    drawCircle(sunColor.copy(alpha = 0.28f), radius = w * 0.28f, center = Offset(w * 0.66f, h * 0.30f))
+                    drawCircle(sunColor, radius = w * 0.18f, center = Offset(w * 0.66f, h * 0.30f))
                 } else {
-                    drawCircle(Color(0xFFEBF4F8), radius = w * 0.20f, center = Offset(w * 0.66f, h * 0.32f))
-                    drawCircle(Color.Transparent, radius = w * 0.16f, center = Offset(w * 0.74f, h * 0.27f), blendMode = androidx.compose.ui.graphics.BlendMode.Clear)
+                    drawCircle(Color(0xFFFFDF8E), radius = w * 0.19f, center = Offset(w * 0.68f, h * 0.27f))
+                    drawCircle(Color.Transparent, radius = w * 0.155f, center = Offset(w * 0.77f, h * 0.21f), blendMode = androidx.compose.ui.graphics.BlendMode.Clear)
                 }
-                drawCircle(cloudLight, radius = w * 0.22f, center = Offset(w * 0.34f, h * 0.58f))
-                drawCircle(cloudLight, radius = w * 0.25f, center = Offset(w * 0.52f, h * 0.50f))
-                drawCircle(cloudLight, radius = w * 0.18f, center = Offset(w * 0.68f, h * 0.60f))
+                drawCircle(cloudLight, radius = w * 0.20f, center = Offset(w * 0.32f, h * 0.64f))
+                drawCircle(cloudLight, radius = w * 0.23f, center = Offset(w * 0.49f, h * 0.56f))
+                drawCircle(cloudLight, radius = w * 0.16f, center = Offset(w * 0.66f, h * 0.66f))
                 drawRoundRect(
                     cloudLight,
-                    topLeft = Offset(w * 0.20f, h * 0.56f),
-                    size = androidx.compose.ui.geometry.Size(w * 0.58f, h * 0.24f),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(h * 0.12f, h * 0.12f),
+                    topLeft = Offset(w * 0.19f, h * 0.62f),
+                    size = androidx.compose.ui.geometry.Size(w * 0.55f, h * 0.21f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(h * 0.11f, h * 0.11f),
                 )
             }
             code >= 95 -> {
