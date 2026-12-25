@@ -827,7 +827,7 @@ private fun HistoryTimelineContent(
                                         if (s.isArabic) h.eraLabelAr else h.eraLabelFr,
                                         color = Color(0xFF5D3A08),
                                         style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
                                     )

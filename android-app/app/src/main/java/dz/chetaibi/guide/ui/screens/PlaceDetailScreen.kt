@@ -267,21 +267,22 @@ fun PlaceDetailScreen(
                             val uri = Uri.parse("geo:${place.latitude},${place.longitude}?q=${place.latitude},${place.longitude}($label)")
                             context.startActivity(Intent(Intent.ACTION_VIEW, uri))
                         },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).height(48.dp),
                     ) {
-                        Icon(Icons.Default.Navigation, contentDescription = null)
+                        Icon(Icons.Default.Navigation, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(s.openInMaps)
+                        Text(s.openInMaps, maxLines = 1, softWrap = false, fontWeight = FontWeight.Bold)
                     }
                 }
                 if (place.phone.isNotBlank()) {
                     OutlinedButton(
                         shape = RoundedCornerShape(14.dp),
                         onClick = { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${place.phone}"))) },
+                        modifier = Modifier.height(48.dp),
                     ) {
-                        Icon(Icons.Default.Phone, contentDescription = null)
+                        Icon(Icons.Default.Phone, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(s.callNow)
+                        Text(s.callNow, maxLines = 1, softWrap = false, fontWeight = FontWeight.Bold)
                     }
                 }
             }

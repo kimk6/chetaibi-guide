@@ -11,12 +11,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import dz.chetaibi.guide.data.local.PlaceEntity
-import dz.chetaibi.guide.data.repository.GeoUtils
+import dz.chetaibi.guide.ui.theme.LocalChetaibiPalette
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
@@ -67,7 +76,7 @@ private fun makeCategoryPinDrawable(
     if (selected) {
         val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = colorHex
-            alpha = 75
+            alpha = 85
         }
         c.drawCircle(cx, cy, r + 12f, halo)
     }
@@ -75,7 +84,6 @@ private fun makeCategoryPinDrawable(
     c.drawCircle(cx, cy, r + 4f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
     c.drawCircle(cx, cy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colorHex })
 
-    // Crisp white glyph inside pin matching category!
     val glyph = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFFFFFFFF.toInt()
         style = Paint.Style.STROKE
@@ -88,7 +96,6 @@ private fun makeCategoryPinDrawable(
 
     when (categoryId) {
         "cat-beaches" -> {
-            // Two ocean waves
             val p1 = Path().apply {
                 moveTo(cx - s, cy - s * 0.2f)
                 quadTo(cx - s * 0.5f, cy - s * 0.7f, cx, cy - s * 0.2f)
@@ -103,7 +110,6 @@ private fun makeCategoryPinDrawable(
             c.drawPath(p2, glyph)
         }
         "cat-nature" -> {
-            // Pine tree silhouette
             val tree = Path().apply {
                 moveTo(cx, cy - s)
                 lineTo(cx - s * 0.85f, cy + s * 0.35f)
@@ -114,7 +120,6 @@ private fun makeCategoryPinDrawable(
             c.drawLine(cx, cy + s * 0.35f, cx, cy + s * 0.9f, glyph)
         }
         "cat-heritage" -> {
-            // Classical temple/arch columns
             c.drawLine(cx - s * 0.9f, cy - s * 0.5f, cx + s * 0.9f, cy - s * 0.5f, glyph)
             c.drawLine(cx - s * 0.6f, cy - s * 0.4f, cx - s * 0.6f, cy + s * 0.7f, glyph)
             c.drawLine(cx, cy - s * 0.4f, cx, cy + s * 0.7f, glyph)
@@ -122,19 +127,16 @@ private fun makeCategoryPinDrawable(
             c.drawLine(cx - s * 0.95f, cy + s * 0.75f, cx + s * 0.95f, cy + s * 0.75f, glyph)
         }
         "cat-harbor" -> {
-            // Simple boat/anchor arc
             c.drawArc(RectF(cx - s * 0.7f, cy - s * 0.2f, cx + s * 0.7f, cy + s * 0.85f), 0f, 180f, false, glyph)
             c.drawLine(cx, cy - s * 0.8f, cx, cy + s * 0.85f, glyph)
             c.drawLine(cx - s * 0.5f, cy - s * 0.3f, cx + s * 0.5f, cy - s * 0.3f, glyph)
         }
         "cat-food" -> {
-            // Fork & knife hint
             c.drawLine(cx - s * 0.4f, cy - s * 0.75f, cx - s * 0.4f, cy + s * 0.8f, glyph)
             c.drawLine(cx + s * 0.4f, cy - s * 0.75f, cx + s * 0.4f, cy + s * 0.8f, glyph)
             c.drawCircle(cx + s * 0.4f, cy - s * 0.4f, s * 0.28f, fillGlyph)
         }
         else -> {
-            // Municipality / Services building
             c.drawRect(RectF(cx - s * 0.7f, cy - s * 0.5f, cx + s * 0.7f, cy + s * 0.8f), glyph)
             c.drawLine(cx - s * 0.9f, cy - s * 0.5f, cx, cy - s * 0.95f, glyph)
             c.drawLine(cx, cy - s * 0.95f, cx + s * 0.9f, cy - s * 0.5f, glyph)
@@ -144,15 +146,18 @@ private fun makeCategoryPinDrawable(
     return BitmapDrawable(context.resources, bmp)
 }
 
-private fun makeClusterDrawable(context: Context, count: Int): BitmapDrawable {
+private fun makeClusterDrawable(context: Context, count: Int, primaryColor: Int): BitmapDrawable {
     val size = 84
     val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
     val cx = size / 2f
     val cy = size / 2f
-    c.drawCircle(cx, cy, 38f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x550C5E6E })
+    c.drawCircle(cx, cy, 38f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = primaryColor
+        alpha = 90
+    })
     c.drawCircle(cx, cy, 30f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
-    c.drawCircle(cx, cy, 25f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0C5E6E.toInt() })
+    c.drawCircle(cx, cy, 25f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = primaryColor })
     val txtPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFFFFFFFF.toInt()
         textSize = 28f
@@ -164,14 +169,14 @@ private fun makeClusterDrawable(context: Context, count: Int): BitmapDrawable {
     return BitmapDrawable(context.resources, bmp)
 }
 
-private fun colorForPlace(p: PlaceEntity, selected: Boolean): Int {
-    if (selected) return 0xFFC85A32.toInt()
+private fun colorForPlace(p: PlaceEntity, selected: Boolean, primaryColor: Int, accentColor: Int): Int {
+    if (selected) return accentColor
     return when (p.categoryId) {
-        "cat-beaches" -> 0xFF0C5E6E.toInt()
-        "cat-nature" -> 0xFF2D6A4F.toInt()
-        "cat-heritage" -> 0xFFB06D27.toInt()
-        "cat-harbor" -> 0xFF1B8C9C.toInt()
-        "cat-food" -> 0xFFB42318.toInt()
+        "cat-beaches" -> primaryColor
+        "cat-nature" -> 0xFF10B981.toInt()
+        "cat-heritage" -> 0xFFD97706.toInt()
+        "cat-harbor" -> 0xFF0096C7.toInt()
+        "cat-food" -> 0xFFE11D48.toInt()
         else -> 0xFF3E565D.toInt()
     }
 }
@@ -187,6 +192,7 @@ private fun clusterPlaces(places: List<PlaceEntity>, zoom: Double): List<PinClus
         return places.mapNotNull { p ->
             val lat = p.latitude ?: return@mapNotNull null
             val lng = p.longitude ?: return@mapNotNull null
+            if (!lat.isFinite() || !lng.isFinite()) return@mapNotNull null
             PinCluster(mutableListOf(p), lat, lng)
         }
     }
@@ -199,6 +205,7 @@ private fun clusterPlaces(places: List<PlaceEntity>, zoom: Double): List<PinClus
     for (p in places) {
         val lat = p.latitude ?: continue
         val lng = p.longitude ?: continue
+        if (!lat.isFinite() || !lng.isFinite()) continue
         val match = clusters.firstOrNull { hypot(it.avgLat - lat, it.avgLng - lng) < threshold }
         if (match != null) {
             match.places.add(p)
@@ -222,57 +229,89 @@ fun RealChetaibiMap(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val palette = LocalChetaibiPalette.current
+    val primaryArgb = palette.primaryDark.toArgb()
+    val accentArgb = palette.accent.toArgb()
+
+    // Always read latest props inside MapListener callbacks without detaching MapView!
+    val latestPlaces by rememberUpdatedState(places)
+    val latestSelectedId by rememberUpdatedState(selectedPlaceId)
+    val latestIsArabic by rememberUpdatedState(isArabic)
+    val latestOnSelect by rememberUpdatedState(onSelectPlace)
+    val latestPrimary by rememberUpdatedState(primaryArgb)
+    val latestAccent by rememberUpdatedState(accentArgb)
+
+    var isDetached by remember { mutableStateOf(false) }
 
     remember {
         val cfg = Configuration.getInstance()
         val base = File(context.cacheDir, "osmdroid").apply { mkdirs() }
         cfg.osmdroidBasePath = base
         cfg.osmdroidTileCache = File(base, "tiles").apply { mkdirs() }
-        cfg.userAgentValue = "dz.chetaibi.guide/2.2"
+        cfg.userAgentValue = "dz.chetaibi.guide/3.1"
         cfg.expirationOverrideDuration = 1000L * 60L * 60L * 24L * 30L
         true
     }
 
-    fun populateMarkers(view: MapView) {
-        view.overlays.clear()
-        val clusters = clusterPlaces(places, view.zoomLevelDouble)
-        for (cl in clusters) {
-            if (cl.places.size == 1) {
-                val p = cl.places.first()
-                val lat = p.latitude ?: continue
-                val lon = p.longitude ?: continue
-                val isSelected = p.id == selectedPlaceId
-                val marker = Marker(view).apply {
-                    position = GeoPoint(lat, lon)
-                    title = if (isArabic) p.nameAr else p.nameFr
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                    icon = makeCategoryPinDrawable(context, colorForPlace(p, isSelected), p.categoryId, isSelected)
-                    setOnMarkerClickListener { _, _ ->
-                        onSelectPlace(p)
-                        view.controller.animateTo(GeoPoint(lat, lon))
-                        true
+    fun populateMarkersSafe(view: MapView) {
+        if (isDetached) return
+        try {
+            val overlays = view.overlays ?: return
+            overlays.clear()
+            val clusters = clusterPlaces(latestPlaces, view.zoomLevelDouble)
+            for (cl in clusters) {
+                if (cl.places.size == 1) {
+                    val p = cl.places.first()
+                    val lat = p.latitude ?: continue
+                    val lon = p.longitude ?: continue
+                    val isSelected = p.id == latestSelectedId
+                    val marker = Marker(view).apply {
+                        position = GeoPoint(lat, lon)
+                        title = if (latestIsArabic) p.nameAr else p.nameFr
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                        icon = makeCategoryPinDrawable(
+                            context,
+                            colorForPlace(p, isSelected, latestPrimary, latestAccent),
+                            p.categoryId,
+                            isSelected,
+                        )
+                        setOnMarkerClickListener { _, _ ->
+                            latestOnSelect(p)
+                            if (!isDetached) {
+                                view.controller.animateTo(GeoPoint(lat, lon))
+                            }
+                            true
+                        }
                     }
-                }
-                view.overlays.add(marker)
-            } else {
-                val marker = Marker(view).apply {
-                    position = GeoPoint(cl.avgLat, cl.avgLng)
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                    icon = makeClusterDrawable(context, cl.places.size)
-                    setOnMarkerClickListener { _, _ ->
-                        view.controller.animateTo(GeoPoint(cl.avgLat, cl.avgLng), (view.zoomLevelDouble + 1.6).coerceAtMost(16.0), 400L)
-                        true
+                    overlays.add(marker)
+                } else {
+                    val marker = Marker(view).apply {
+                        position = GeoPoint(cl.avgLat, cl.avgLng)
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                        icon = makeClusterDrawable(context, cl.places.size, latestPrimary)
+                        setOnMarkerClickListener { _, _ ->
+                            if (!isDetached) {
+                                view.controller.animateTo(
+                                    GeoPoint(cl.avgLat, cl.avgLng),
+                                    (view.zoomLevelDouble + 1.6).coerceAtMost(16.0),
+                                    400L,
+                                )
+                            }
+                            true
+                        }
                     }
+                    overlays.add(marker)
                 }
-                view.overlays.add(marker)
             }
+            view.invalidate()
+        } catch (_: Exception) {
+            // Protect UI from transient OSMDroid teardown races
         }
-        view.invalidate()
     }
 
     val mapView = remember {
         MapView(context).apply {
-            // Match Mediterranean teal-blue so loading/edge tiles never flash black!
             setBackgroundColor(android.graphics.Color.parseColor("#18566B"))
             setTileSource(EsriSatelliteSource)
             setMultiTouchControls(true)
@@ -284,37 +323,65 @@ fun RealChetaibiMap(
         }
     }
 
-    DisposableEffect(places, selectedPlaceId, isArabic) {
+    // Lifecycle strictly bound to screen mount/unmount — NEVER keyed on filters or selection!
+    DisposableEffect(lifecycleOwner, mapView) {
+        isDetached = false
         onMapRef(mapView)
         val listener = object : MapListener {
             override fun onScroll(event: ScrollEvent?): Boolean = false
             override fun onZoom(event: ZoomEvent?): Boolean {
-                populateMarkers(mapView)
+                if (!isDetached) {
+                    mapView.post { populateMarkersSafe(mapView) }
+                }
                 return false
             }
         }
         mapView.addMapListener(listener)
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> if (!isDetached) mapView.onResume()
+                Lifecycle.Event.ON_PAUSE -> if (!isDetached) mapView.onPause()
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
         mapView.onResume()
         onDispose {
+            isDetached = true
+            lifecycleOwner.lifecycle.removeObserver(observer)
             mapView.removeMapListener(listener)
-            mapView.onPause()
-            mapView.onDetach()
+            try {
+                mapView.onPause()
+                mapView.onDetach()
+            } catch (_: Exception) {
+            }
         }
+    }
+
+    // Safe reactive updates when category filter, selected pin, language, theme, or tile layer changes
+    LaunchedEffect(places, selectedPlaceId, isArabic, layerType, primaryArgb, accentArgb) {
+        if (isDetached) return@LaunchedEffect
+        val targetSource = when (layerType) {
+            MapLayerType.SATELLITE -> EsriSatelliteSource
+            MapLayerType.STREET -> TileSourceFactory.MAPNIK
+            MapLayerType.TOPO -> TileSourceFactory.OpenTopo
+        }
+        try {
+            if (mapView.tileProvider?.tileSource?.name() != targetSource.name()) {
+                mapView.setTileSource(targetSource)
+            }
+        } catch (_: Exception) {
+        }
+        populateMarkersSafe(mapView)
     }
 
     Box(modifier = modifier) {
         AndroidView(
             factory = { mapView },
             update = { view ->
-                val targetSource = when (layerType) {
-                    MapLayerType.SATELLITE -> EsriSatelliteSource
-                    MapLayerType.STREET -> TileSourceFactory.MAPNIK
-                    MapLayerType.TOPO -> TileSourceFactory.OpenTopo
+                if (!isDetached) {
+                    populateMarkersSafe(view)
                 }
-                if (view.tileProvider.tileSource.name() != targetSource.name()) {
-                    view.setTileSource(targetSource)
-                }
-                populateMarkers(view)
             },
             modifier = Modifier.fillMaxSize(),
         )

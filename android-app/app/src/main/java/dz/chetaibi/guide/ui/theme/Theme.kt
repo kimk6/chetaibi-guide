@@ -85,7 +85,7 @@ val AzurePalette = ChetaibiPalette(
     weatherGradient = listOf(Color(0xFF005F80), Color(0xFF009EC9), Color(0xFF48CAE4)),
     mapGradient = listOf(Color(0xFF0C536B), Color(0xFF148AA8), Color(0xFF20B5A6)),
     storyRing = listOf(Color(0xFF00D2D3), Color(0xFFFF6B4A), Color(0xFFFFB703)),
-    dockBg = Color(0xE80B1F2A),
+    dockBg = Color(0xF60B1F2A),
     dockActiveBg = Color(0xFF00D2D3),
     dockActiveInk = Color(0xFF071C26),
 )
@@ -111,7 +111,7 @@ val CoralPalette = ChetaibiPalette(
     weatherGradient = listOf(Color(0xFF023E8A), Color(0xFF0096C7), Color(0xFF48CAE4)),
     mapGradient = listOf(Color(0xFF005F73), Color(0xFF0A9396), Color(0xFFEE9B00)),
     storyRing = listOf(Color(0xFFFF595E), Color(0xFFFFCA3A), Color(0xFF0096C7)),
-    dockBg = Color(0xEB14213D),
+    dockBg = Color(0xF614213D),
     dockActiveBg = Color(0xFFFFCA3A),
     dockActiveInk = Color(0xFF14213D),
 )
@@ -137,7 +137,7 @@ val EdoughPalette = ChetaibiPalette(
     weatherGradient = listOf(Color(0xFF0C585F), Color(0xFF14919B), Color(0xFF45B69C)),
     mapGradient = listOf(Color(0xFF054A42), Color(0xFF00897B), Color(0xFF52B788)),
     storyRing = listOf(Color(0xFF00B4A0), Color(0xFF2EC4B6), Color(0xFFF4A261)),
-    dockBg = Color(0xEB062F2B),
+    dockBg = Color(0xF6062F2B),
     dockActiveBg = Color(0xFF2EC4B6),
     dockActiveInk = Color(0xFF042622),
 )

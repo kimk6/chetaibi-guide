@@ -336,14 +336,14 @@ fun PlaceCard(
                     text = cleanTitle,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = (if (s.isArabic) place.summaryAr else place.summaryFr).replace(" (Muharur)", "").replace("(Muharur)", ""),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -355,9 +355,7 @@ fun PlaceCard(
                         )
                     }
                     VerificationBadge(place.verificationStatus, s)
-                    if (place.swimmingStatus != "not_applicable" && dz.chetaibi.guide.ui.util.ChetaibiSeason.isSwimmingSeasonNow()) {
-                        SwimStatusBadge(place.swimmingStatus, s)
-                    } else if (place.swimmingStatus != "not_applicable") {
+                    if (place.swimmingStatus != "not_applicable") {
                         SwimStatusBadge(place.swimmingStatus, s)
                     }
                 }
