@@ -148,8 +148,8 @@ function emptyPlaceForm(lat = '37.06504', lng = '7.37998', coordsVerified = fals
 }
 
 export default function App() {
-  const [lang, setLang] = useState<Lang>('ar');
-  const t = TRANSLATIONS[lang];
+  const lang: Lang = 'ar';
+  const t = TRANSLATIONS.ar;
 
   const [user, setUser] = useState<AdminUser | null>(null);
   const [authChecking, setAuthChecking] = useState(true);
@@ -199,9 +199,9 @@ export default function App() {
   const [userForm, setUserForm] = useState({ email: '', full_name: '', password: '', role: 'editor' });
 
   useEffect(() => {
-    document.documentElement.lang = lang;
-    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
-  }, [lang]);
+    document.documentElement.lang = 'ar';
+    document.documentElement.dir = 'rtl';
+  }, []);
 
   const showToast = useCallback((kind: 'ok' | 'err', text: string) => {
     setToast({ kind, text });
@@ -346,6 +346,10 @@ export default function App() {
         .replace(/^-|-$/g, '');
       const payload = {
         ...placeForm,
+        name_fr: placeForm.name_fr.trim().length >= 2 ? placeForm.name_fr.trim() : placeForm.name_ar.trim(),
+        summary_fr: placeForm.summary_fr.trim().length >= 4 ? placeForm.summary_fr.trim() : placeForm.summary_ar.trim(),
+        description_fr: placeForm.description_fr.trim().length >= 10 ? placeForm.description_fr.trim() : placeForm.description_ar.trim(),
+        tips_fr: placeForm.tips_fr || placeForm.tips_ar,
         slug: cleanedSlug || `place-${Date.now()}`,
         latitude: placeForm.latitude.trim() ? Number(placeForm.latitude) : null,
         longitude: placeForm.longitude.trim() ? Number(placeForm.longitude) : null,
@@ -480,6 +484,8 @@ export default function App() {
         method: 'POST',
         body: JSON.stringify({
           ...eventForm,
+          title_fr: eventForm.title_fr.trim().length >= 3 ? eventForm.title_fr.trim() : eventForm.title_ar.trim(),
+          body_fr: eventForm.body_fr.trim().length >= 5 ? eventForm.body_fr.trim() : eventForm.body_ar.trim(),
           starts_at: eventForm.starts_at || null,
           ends_at: eventForm.ends_at || null,
           is_published: true,
@@ -500,7 +506,11 @@ export default function App() {
     try {
       await apiRequest('/admin/emergency', {
         method: 'POST',
-        body: JSON.stringify({ ...emgForm, priority: Number(emgForm.priority) || 10 }),
+        body: JSON.stringify({
+          ...emgForm,
+          label_fr: emgForm.label_fr.trim().length >= 2 ? emgForm.label_fr.trim() : emgForm.label_ar.trim(),
+          priority: Number(emgForm.priority) || 10,
+        }),
       });
       setEmgModalOpen(false);
       setEmgForm({ label_ar: '', label_fr: '', number: '', category: 'municipality', priority: '10' });
@@ -526,7 +536,7 @@ export default function App() {
   }
 
   if (authChecking) {
-    return <div className="login-shell"><div className="card">...</div></div>;
+    return <div className="login-shell"><div className="card">جاري التحميل...</div></div>;
   }
 
   if (!user) {
@@ -542,11 +552,8 @@ export default function App() {
             </div>
           </div>
           <div className="login-body">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBlockEnd: '1rem' }}>
+            <div style={{ marginBlockEnd: '1rem' }}>
               <h2 style={{ margin: 0, fontSize: '1.12rem' }}>{t.loginTitle}</h2>
-              <button type="button" className="btn btn-outline btn-sm" onClick={() => setLang(lang === 'ar' ? 'fr' : 'ar')}>
-                {t.langSwitch}
-              </button>
             </div>
             <p style={{ marginBlock: '0 1rem', color: 'var(--ink-muted)', fontSize: '0.88rem' }}>{t.loginSubtitle}</p>
             {loginError && <div className="toast err" style={{ marginBlockEnd: '0.9rem' }}>{loginError}</div>}
@@ -576,10 +583,10 @@ export default function App() {
     { key: 'dashboard', label: t.navDashboard },
     { key: 'map', label: t.navMap },
     { key: 'places', label: t.navPlaces, badge: stats?.counts.pendingCheckPlaces || 0 },
-    { key: 'municipality', label: lang === 'ar' ? 'مقر البلدية' : 'Commune (APC)' },
-    { key: 'mayors', label: lang === 'ar' ? 'رؤساء البلدية' : 'Présidents d’APC', badge: mayors.length },
-    { key: 'history', label: lang === 'ar' ? 'التاريخ والأرشيف' : 'Histoire & Archives' },
-    { key: 'then_now', label: lang === 'ar' ? 'بين الأمس واليوم' : 'Hier & Aujourd’hui', badge: thenAndNow.length },
+    { key: 'municipality', label: 'مقر البلدية' },
+    { key: 'mayors', label: 'رؤساء البلدية', badge: mayors.length },
+    { key: 'history', label: 'التاريخ والأرشيف' },
+    { key: 'then_now', label: 'بين الأمس واليوم', badge: thenAndNow.length },
     { key: 'itineraries', label: t.navItineraries },
     { key: 'events', label: t.navEvents },
     { key: 'emergency', label: t.navEmergency },
@@ -592,18 +599,18 @@ export default function App() {
   const filteredPlaces = places.filter((p) => {
     const q = search.trim().toLowerCase();
     if (!q) return true;
-    return p.name_ar.toLowerCase().includes(q) || p.name_fr.toLowerCase().includes(q) || p.slug.toLowerCase().includes(q);
+    return p.name_ar.toLowerCase().includes(q) || p.slug.toLowerCase().includes(q);
   });
 
   const catName = (id: string) => {
     const c = categories.find((x) => x.id === id);
-    return c ? (lang === 'ar' ? c.name_ar : c.name_fr) : id;
+    return c ? c.name_ar : id;
   };
 
   return (
     <div className="app-shell">
       <div className={`drawer-backdrop ${drawerOpen ? 'open' : ''}`} onClick={() => setDrawerOpen(false)} />
-      <aside className={`sidebar ${drawerOpen ? 'open' : ''}`} aria-label="Navigation">
+      <aside className={`sidebar ${drawerOpen ? 'open' : ''}`} aria-label="التنقل">
         <div className="brand-box">
           <div className="brand-mark" aria-hidden="true">ش</div>
           <div>
@@ -662,8 +669,12 @@ export default function App() {
                 {t.syncBadge}: v{stats.sync.global_version}
               </span>
             )}
-            <button type="button" className="btn btn-outline btn-sm" onClick={() => setLang(lang === 'ar' ? 'fr' : 'ar')}>
-              {t.langSwitch}
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={() => void loadAllData(user).then(() => showToast('ok', 'تم تحديث البيانات'))}
+            >
+              {t.refresh}
             </button>
           </div>
         </header>
@@ -843,7 +854,7 @@ export default function App() {
                     {events.map((ev) => (
                       <tr key={ev.id}>
                         <th>{lang === 'ar' ? ev.title_ar : ev.title_fr}</th>
-                        <td data-label={t.colType}><span className="badge badge-terra">{ev.event_type}</span></td>
+                        <td data-label={t.colType}><span className="badge badge-terra">{t[`evt_${ev.event_type}`] || ev.event_type}</span></td>
                         <td data-label={t.fieldStart}><span className="ltr">{ev.starts_at || '—'}</span></td>
                         <td data-label={t.colActions}>
                           {canEdit && (
@@ -881,9 +892,9 @@ export default function App() {
                   <tbody>
                     {emergency.map((em) => (
                       <tr key={em.id}>
-                        <th>{lang === 'ar' ? em.label_ar : em.label_fr}</th>
+                        <th>{em.label_ar}</th>
                         <td data-label={t.fieldNumber}><strong className="ltr">{em.number}</strong></td>
-                        <td data-label={t.colCategory}>{em.category}</td>
+                        <td data-label={t.colCategory}>{t[`emg_${em.category}`] || em.category}</td>
                         <td data-label={t.fieldPriority}>{em.priority}</td>
                       </tr>
                     ))}
@@ -894,56 +905,85 @@ export default function App() {
           )}
 
           {tab === 'reviews' && (
-            <div tabIndex={0} role="region" aria-labelledby="rev-caption" className="table-wrapper">
-              <table className="data-table">
-                <caption id="rev-caption">{t.navReviews} ({reviews.length})</caption>
-                <thead><tr><th>{t.colAuthor}</th><th>{t.colName}</th><th>{t.colRating}</th><th>{t.colComment}</th><th>{t.colStatus}</th><th>{t.colActions}</th></tr></thead>
-                <tbody>
-                  {reviews.length === 0 ? <tr><td colSpan={6}>{t.noData}</td></tr> : reviews.map((r) => (
-                    <tr key={r.id}>
-                      <th>{r.author_name}</th>
-                      <td data-label={t.colName}>{lang === 'ar' ? r.place_name_ar : r.place_name_fr}</td>
-                      <td data-label={t.colRating}>{'★'.repeat(r.rating)}</td>
-                      <td data-label={t.colComment}>{r.comment}</td>
-                      <td data-label={t.colStatus}>
-                        <span className={`badge ${r.status === 'approved' ? 'badge-pine' : r.status === 'rejected' ? 'badge-danger' : 'badge-caution'}`}>{t[r.status]}</span>
-                      </td>
-                      <td data-label={t.colActions}>
-                        <div className="row-actions">
-                          {r.status !== 'approved' && <button type="button" className="btn btn-success btn-sm" onClick={() => handleModerateReview(r.id, 'approved')}>{t.approve}</button>}
-                          {r.status !== 'rejected' && <button type="button" className="btn btn-danger btn-sm" onClick={() => handleModerateReview(r.id, 'rejected')}>{t.reject}</button>}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <>
+              <div className="toolbar">
+                <span style={{ color: 'var(--ink-muted)', fontSize: '0.9rem' }}>
+                  جميع تقييمات الشواطئ والمعالم المرسلة من التطبيق ({reviews.length})
+                </span>
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => void loadAllData(user).then(() => showToast('ok', 'تم تحديث التقييمات'))}>
+                  {t.refresh}
+                </button>
+              </div>
+              <div tabIndex={0} role="region" aria-labelledby="rev-caption" className="table-wrapper">
+                <table className="data-table">
+                  <caption id="rev-caption">{t.navReviews} ({reviews.length})</caption>
+                  <thead><tr><th>{t.colAuthor}</th><th>{t.colName}</th><th>{t.colRating}</th><th>{t.colComment}</th><th>{t.colStatus}</th><th>{t.colActions}</th></tr></thead>
+                  <tbody>
+                    {reviews.length === 0 ? <tr><td colSpan={6}>{t.noData}</td></tr> : reviews.map((r) => (
+                      <tr key={r.id}>
+                        <th>
+                          <div>{r.author_name}</div>
+                          <small className="ltr" style={{ color: 'var(--ink-muted)', fontWeight: 400 }}>{new Date(r.created_at).toLocaleDateString('ar-DZ')}</small>
+                        </th>
+                        <td data-label={t.colName}>{r.place_name_ar}</td>
+                        <td data-label={t.colRating} style={{ color: '#d9a05b', fontWeight: 700 }}>{'★'.repeat(r.rating)}</td>
+                        <td data-label={t.colComment}>{r.comment}</td>
+                        <td data-label={t.colStatus}>
+                          <span className={`badge ${r.status === 'approved' ? 'badge-pine' : r.status === 'rejected' ? 'badge-danger' : 'badge-caution'}`}>{t[r.status]}</span>
+                        </td>
+                        <td data-label={t.colActions}>
+                          <div className="row-actions">
+                            {r.status !== 'approved' && <button type="button" className="btn btn-success btn-sm" onClick={() => handleModerateReview(r.id, 'approved')}>{t.approve}</button>}
+                            {r.status !== 'rejected' && <button type="button" className="btn btn-danger btn-sm" onClick={() => handleModerateReview(r.id, 'rejected')}>{t.reject}</button>}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
 
           {tab === 'reports' && (
-            <div tabIndex={0} role="region" aria-labelledby="rep-caption" className="table-wrapper">
-              <table className="data-table">
-                <caption id="rep-caption">{t.navReports} ({reports.length})</caption>
-                <thead><tr><th>{t.colTitle}</th><th>{t.colType}</th><th>{t.colDetails}</th><th>{t.colStatus}</th><th>{t.colActions}</th></tr></thead>
-                <tbody>
-                  {reports.length === 0 ? <tr><td colSpan={5}>{t.noData}</td></tr> : reports.map((rep) => (
-                    <tr key={rep.id}>
-                      <th>{rep.title}</th>
-                      <td data-label={t.colType}><span className="badge badge-teal">{rep.report_type}</span></td>
-                      <td data-label={t.colDetails}>{rep.details}</td>
-                      <td data-label={t.colStatus}><span className={`badge ${rep.status === 'resolved' ? 'badge-pine' : rep.status === 'rejected' ? 'badge-danger' : 'badge-caution'}`}>{t[rep.status]}</span></td>
-                      <td data-label={t.colActions}>
-                        <div className="row-actions">
-                          <button type="button" className="btn btn-outline btn-sm" onClick={() => handleReportStatus(rep.id, 'in_review')}>{t.in_review}</button>
-                          <button type="button" className="btn btn-success btn-sm" onClick={() => handleReportStatus(rep.id, 'resolved')}>{t.resolved}</button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <>
+              <div className="toolbar">
+                <span style={{ color: 'var(--ink-muted)', fontSize: '0.9rem' }}>
+                  جميع البلاغات والملاحظات والاقتراحات المرسلة من المستخدمين ({reports.length})
+                </span>
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => void loadAllData(user).then(() => showToast('ok', 'تم تحديث البلاغات'))}>
+                  {t.refresh}
+                </button>
+              </div>
+              <div tabIndex={0} role="region" aria-labelledby="rep-caption" className="table-wrapper">
+                <table className="data-table">
+                  <caption id="rep-caption">{t.navReports} ({reports.length})</caption>
+                  <thead><tr><th>{t.colTitle}</th><th>{t.colType}</th><th>{t.colDetails}</th><th>{t.colContact}</th><th>{t.colStatus}</th><th>{t.colActions}</th></tr></thead>
+                  <tbody>
+                    {reports.length === 0 ? <tr><td colSpan={6}>{t.noData}</td></tr> : reports.map((rep) => (
+                      <tr key={rep.id}>
+                        <th>
+                          <div>{rep.title}</div>
+                          {rep.place_name_ar && <small style={{ color: 'var(--teal-deep)', fontWeight: 500 }}>المعلم: {rep.place_name_ar}</small>}
+                          <div><small className="ltr" style={{ color: 'var(--ink-muted)', fontWeight: 400 }}>{new Date(rep.created_at).toLocaleDateString('ar-DZ')}</small></div>
+                        </th>
+                        <td data-label={t.colType}><span className="badge badge-teal">{t[`rep_${rep.report_type}`] || rep.report_type}</span></td>
+                        <td data-label={t.colDetails}>{rep.details}</td>
+                        <td data-label={t.colContact}><span className="ltr">{rep.reporter_contact || '—'}</span></td>
+                        <td data-label={t.colStatus}><span className={`badge ${rep.status === 'resolved' ? 'badge-pine' : rep.status === 'rejected' ? 'badge-danger' : 'badge-caution'}`}>{t[rep.status]}</span></td>
+                        <td data-label={t.colActions}>
+                          <div className="row-actions">
+                            <button type="button" className="btn btn-outline btn-sm" onClick={() => handleReportStatus(rep.id, 'in_review')}>{t.in_review}</button>
+                            <button type="button" className="btn btn-success btn-sm" onClick={() => handleReportStatus(rep.id, 'resolved')}>{t.resolved}</button>
+                            <button type="button" className="btn btn-danger btn-sm" onClick={() => handleReportStatus(rep.id, 'rejected')}>{t.reject}</button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
 
           {tab === 'users' && isSuper && (
@@ -961,7 +1001,7 @@ export default function App() {
                       <tr key={u.id}>
                         <th>{u.full_name}</th>
                         <td data-label={t.email}><span className="ltr">{u.email}</span></td>
-                        <td data-label={t.fieldRole}><span className="badge badge-teal">{u.role}</span></td>
+                        <td data-label={t.fieldRole}><span className="badge badge-teal">{u.role === 'super_admin' ? t.roleSuperAdmin : u.role === 'editor' ? t.roleEditor : t.roleModerator}</span></td>
                         <td data-label={t.colActive}>{u.is_active ? t.active : t.inactive}</td>
                       </tr>
                     ))}
@@ -1111,22 +1151,19 @@ export default function App() {
           )}
 
           <div className="form-field"><label>{t.fieldNameAr}</label><input required value={placeForm.name_ar} onChange={(e) => setPlaceForm({ ...placeForm, name_ar: e.target.value })} /></div>
-          <div className="form-field"><label>{t.fieldNameFr}</label><input className="ltr" required value={placeForm.name_fr} onChange={(e) => setPlaceForm({ ...placeForm, name_fr: e.target.value })} /></div>
           <div className="form-field"><label>{t.fieldSlug}</label><input className="ltr" required pattern="[a-z0-9-]+" value={placeForm.slug} onChange={(e) => setPlaceForm({ ...placeForm, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, '-') })} /></div>
           <div className="form-field">
             <label>{t.colCategory}</label>
             <select value={placeForm.category_id} onChange={(e) => setPlaceForm({ ...placeForm, category_id: e.target.value })}>
-              {categories.map((c) => <option key={c.id} value={c.id}>{lang === 'ar' ? c.name_ar : c.name_fr}</option>)}
+              {categories.map((c) => <option key={c.id} value={c.id}>{c.name_ar}</option>)}
             </select>
           </div>
           <div className="form-field"><label>{t.fieldSummaryAr}</label><input required value={placeForm.summary_ar} onChange={(e) => setPlaceForm({ ...placeForm, summary_ar: e.target.value })} /></div>
-          <div className="form-field"><label>{t.fieldSummaryFr}</label><input className="ltr" required value={placeForm.summary_fr} onChange={(e) => setPlaceForm({ ...placeForm, summary_fr: e.target.value })} /></div>
           <div className="form-field full"><label>{t.fieldDescAr}</label><textarea required minLength={10} value={placeForm.description_ar} onChange={(e) => setPlaceForm({ ...placeForm, description_ar: e.target.value })} /></div>
-          <div className="form-field full"><label>{t.fieldDescFr}</label><textarea className="ltr" required minLength={10} value={placeForm.description_fr} onChange={(e) => setPlaceForm({ ...placeForm, description_fr: e.target.value })} /></div>
 
           {placeModalOpen && (
             <div className="form-field full">
-              <label>{lang === 'ar' ? 'تحديد الموقع على الخريطة الواقعية' : 'Position sur la carte réelle'}</label>
+              <label>تحديد الموقع على الخريطة الواقعية</label>
               <PlaceLocationPicker
                 latitude={placeForm.latitude ? Number(placeForm.latitude) : 37.06504}
                 longitude={placeForm.longitude ? Number(placeForm.longitude) : 7.37998}
@@ -1185,14 +1222,15 @@ export default function App() {
       {/* Event Modal */}
       <Modal open={eventModalOpen} titleId="evt-modal-title" title={t.addEvent} onClose={() => setEventModalOpen(false)}>
         <form onSubmit={handleCreateEvent} className="form-grid">
-          <div className="form-field"><label>{t.fieldNameAr}</label><input required value={eventForm.title_ar} onChange={(e) => setEventForm({ ...eventForm, title_ar: e.target.value })} /></div>
-          <div className="form-field"><label>{t.fieldNameFr}</label><input className="ltr" required value={eventForm.title_fr} onChange={(e) => setEventForm({ ...eventForm, title_fr: e.target.value })} /></div>
-          <div className="form-field full"><label>{t.fieldDescAr}</label><textarea required value={eventForm.body_ar} onChange={(e) => setEventForm({ ...eventForm, body_ar: e.target.value })} /></div>
-          <div className="form-field full"><label>{t.fieldDescFr}</label><textarea className="ltr" required value={eventForm.body_fr} onChange={(e) => setEventForm({ ...eventForm, body_fr: e.target.value })} /></div>
+          <div className="form-field full"><label>{t.fieldNameAr}</label><input required minLength={3} value={eventForm.title_ar} onChange={(e) => setEventForm({ ...eventForm, title_ar: e.target.value })} /></div>
+          <div className="form-field full"><label>{t.fieldDescAr}</label><textarea required minLength={5} value={eventForm.body_ar} onChange={(e) => setEventForm({ ...eventForm, body_ar: e.target.value })} /></div>
           <div className="form-field">
             <label>{t.colType}</label>
             <select value={eventForm.event_type} onChange={(e) => setEventForm({ ...eventForm, event_type: e.target.value })}>
-              <option value="alert">alert</option><option value="season">season</option><option value="heritage">heritage</option><option value="festival">festival</option>
+              <option value="alert">{t.evt_alert}</option>
+              <option value="season">{t.evt_season}</option>
+              <option value="heritage">{t.evt_heritage}</option>
+              <option value="festival">{t.evt_festival}</option>
             </select>
           </div>
           <div className="form-field"><label>{t.fieldStart}</label><input className="ltr" type="date" value={eventForm.starts_at} onChange={(e) => setEventForm({ ...eventForm, starts_at: e.target.value })} /></div>
@@ -1206,13 +1244,17 @@ export default function App() {
       {/* Emergency Modal */}
       <Modal open={emgModalOpen} titleId="emg-modal-title" title={t.addEmergency} onClose={() => setEmgModalOpen(false)}>
         <form onSubmit={handleCreateEmergency} className="form-grid">
-          <div className="form-field"><label>{t.fieldNameAr}</label><input required value={emgForm.label_ar} onChange={(e) => setEmgForm({ ...emgForm, label_ar: e.target.value })} /></div>
-          <div className="form-field"><label>{t.fieldNameFr}</label><input className="ltr" required value={emgForm.label_fr} onChange={(e) => setEmgForm({ ...emgForm, label_fr: e.target.value })} /></div>
+          <div className="form-field full"><label>{t.fieldNameAr}</label><input required value={emgForm.label_ar} onChange={(e) => setEmgForm({ ...emgForm, label_ar: e.target.value })} /></div>
           <div className="form-field"><label>{t.fieldNumber}</label><input className="ltr" required value={emgForm.number} onChange={(e) => setEmgForm({ ...emgForm, number: e.target.value })} /></div>
           <div className="form-field">
             <label>{t.colCategory}</label>
             <select value={emgForm.category} onChange={(e) => setEmgForm({ ...emgForm, category: e.target.value })}>
-              <option value="municipality">municipality</option><option value="civil_protection">civil_protection</option><option value="police">police</option><option value="gendarmerie">gendarmerie</option><option value="medical">medical</option><option value="maritime">maritime</option>
+              <option value="municipality">{t.emg_municipality}</option>
+              <option value="civil_protection">{t.emg_civil_protection}</option>
+              <option value="police">{t.emg_police}</option>
+              <option value="gendarmerie">{t.emg_gendarmerie}</option>
+              <option value="medical">{t.emg_medical}</option>
+              <option value="maritime">{t.emg_maritime}</option>
             </select>
           </div>
           <div className="form-footer full">

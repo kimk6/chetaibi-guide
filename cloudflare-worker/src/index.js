@@ -451,7 +451,7 @@ async function handleApi(request, env, url) {
   if (method === 'GET' && path === '/api/v1/municipality') {
     const [profileRow, { results: mayors }, { results: history }, { results: archivePhotos }, { results: thenAndNow }] = await Promise.all([
       db.prepare('SELECT * FROM municipality_profile WHERE id = ?').bind('apc-chetaibi').first(),
-      db.prepare('SELECT * FROM mayors WHERE deleted_at IS NULL ORDER BY sort_order ASC').all(),
+      db.prepare('SELECT * FROM mayors WHERE deleted_at IS NULL ORDER BY is_current DESC, sort_order DESC').all(),
       db.prepare('SELECT * FROM history_entries WHERE deleted_at IS NULL ORDER BY sort_order ASC').all(),
       db.prepare('SELECT * FROM archive_photos WHERE deleted_at IS NULL ORDER BY sort_order ASC, created_at DESC').all(),
       db.prepare('SELECT * FROM then_and_now WHERE deleted_at IS NULL ORDER BY sort_order ASC, created_at DESC').all(),
@@ -467,6 +467,180 @@ async function handleApi(request, env, url) {
       200,
       request
     );
+  }
+
+  // LIVE WEATHER & SEA CONDITIONS (Chétaïbi ONLY — Open-Meteo + Marine model, 15-min edge cache)
+  if (method === 'GET' && path === '/api/v1/weather') {
+    const cache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
+    const cacheKey = new Request(`${url.origin}/api/v1/weather?zone=chetaibi-v1`, { method: 'GET' });
+    if (cache) {
+      const hit = await cache.match(cacheKey);
+      if (hit) {
+        const hdrs = new Headers(hit.headers);
+        Object.entries(corsHeaders(request)).forEach(([k, v]) => hdrs.set(k, v));
+        return new Response(hit.body, { status: hit.status, headers: hdrs });
+      }
+    }
+
+    const weatherUrl =
+      'https://api.open-meteo.com/v1/forecast?latitude=37.0681&longitude=7.3814' +
+      '&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure' +
+      '&hourly=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m,precipitation_probability' +
+      '&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max,wind_speed_10m_max' +
+      '&timezone=Africa%2FAlgiers&forecast_days=5';
+    const marineUrl =
+      'https://marine-api.open-meteo.com/v1/marine?latitude=37.08&longitude=7.38' +
+      '&current=wave_height,wave_direction,wave_period,sea_surface_temperature,swell_wave_height,swell_wave_period' +
+      '&hourly=wave_height,wave_direction,sea_surface_temperature' +
+      '&timezone=Africa%2FAlgiers&forecast_days=3';
+
+    const [wRes, mRes] = await Promise.all([
+      fetch(weatherUrl, { signal: AbortSignal.timeout(7000) }),
+      fetch(marineUrl, { signal: AbortSignal.timeout(7000) }),
+    ]);
+
+    if (!wRes.ok) {
+      return json({ error: 'WEATHER_UNAVAILABLE', message: 'Unable to fetch Chétaïbi weather.' }, 502, request);
+    }
+    const w = await wRes.json();
+    const m = mRes.ok ? await mRes.json() : null;
+
+    const cur = w.current || {};
+    const mCur = m?.current || {};
+    const waveH = typeof mCur.wave_height === 'number' ? mCur.wave_height : null;
+    const windSpd = typeof cur.wind_speed_10m === 'number' ? cur.wind_speed_10m : 0;
+    const gusts = typeof cur.wind_gusts_10m === 'number' ? cur.wind_gusts_10m : 0;
+    const code = typeof cur.weather_code === 'number' ? cur.weather_code : 0;
+    const stormy = code >= 95 || (code >= 63 && code <= 67) || (code >= 81 && code <= 82);
+
+    let level = 'safe';
+    let labelAr = 'مناسب وهادئ للسباحة';
+    let labelFr = 'Mer calme — propice à la baignade';
+    let adviceAr = 'الأمواج خفيفة والرياح معتدلة. يُرجى احترام رايات الحراسة البحرية دائماً.';
+    let adviceFr = 'Houle faible et vent modéré. Respectez toujours les drapeaux de plage.';
+
+    if (stormy || (waveH != null && waveH >= 1.5) || windSpd >= 35 || gusts >= 55) {
+      level = 'dangerous';
+      labelAr = 'بحر هائج — السباحة غير منصوح بها';
+      labelFr = 'Mer agitée — baignade déconseillée';
+      adviceAr = 'ارتفاع أمواج ملحوظ أو رياح قوية قد تسبب تيارات ساحبة خطرة. التزم بالراية الحمراء.';
+      adviceFr = 'Vagues élevées ou vents forts. Risque de courants dangereux — prudence absolue.';
+    } else if ((waveH != null && waveH >= 0.9) || windSpd >= 24 || gusts >= 40) {
+      level = 'rough';
+      labelAr = 'متموّج — حذر شديد عند السباحة';
+      labelFr = 'Mer peu agitée — grande prudence';
+      adviceAr = 'البحر متموّج نسبياً وغير مناسب للأطفال أو غير المتقنين للسباحة.';
+      adviceFr = 'Mer formée, déconseillée aux enfants et nageurs débutants.';
+    } else if ((waveH != null && waveH >= 0.5) || windSpd >= 16) {
+      level = 'caution';
+      labelAr = 'معتدل — سباحة بحذر';
+      labelFr = 'Mer modérée — vigilance';
+      adviceAr = 'تموجات خفيفة إلى متوسطة؛ اختر الشواطئ المحروسة كالخليج الغربي أو الرمال الذهبية.';
+      adviceFr = 'Légère houle : privilégiez les plages surveillées.';
+    }
+
+    // Align next 24 hourly samples starting from current local hour
+    const hTimes = w.hourly?.time || [];
+    const curHourPrefix = String(cur.time || '').slice(0, 13);
+    let startIdx = hTimes.findIndex((t) => String(t).slice(0, 13) === curHourPrefix);
+    if (startIdx < 0) startIdx = 0;
+
+    const mTimes = m?.hourly?.time || [];
+    const mMap = new Map();
+    for (let i = 0; i < mTimes.length; i++) {
+      mMap.set(String(mTimes[i]).slice(0, 13), {
+        wave_height: m.hourly.wave_height?.[i] ?? null,
+        wave_direction: m.hourly.wave_direction?.[i] ?? null,
+        sea_surface_temperature: m.hourly.sea_surface_temperature?.[i] ?? null,
+      });
+    }
+
+    const hourly = [];
+    for (let i = startIdx; i < Math.min(startIdx + 24, hTimes.length); i++) {
+      const ts = String(hTimes[i]);
+      const mk = mMap.get(ts.slice(0, 13)) || {};
+      hourly.push({
+        time: ts,
+        temperature: w.hourly.temperature_2m?.[i] ?? null,
+        weather_code: w.hourly.weather_code?.[i] ?? 0,
+        wind_speed: w.hourly.wind_speed_10m?.[i] ?? null,
+        wind_direction: w.hourly.wind_direction_10m?.[i] ?? null,
+        precip_probability: w.hourly.precipitation_probability?.[i] ?? 0,
+        wave_height: mk.wave_height ?? null,
+        wave_direction: mk.wave_direction ?? null,
+        sea_temp: mk.sea_surface_temperature ?? null,
+      });
+    }
+
+    const dTimes = w.daily?.time || [];
+    const daily = dTimes.map((date, i) => ({
+      date,
+      weather_code: w.daily.weather_code?.[i] ?? 0,
+      temp_max: w.daily.temperature_2m_max?.[i] ?? null,
+      temp_min: w.daily.temperature_2m_min?.[i] ?? null,
+      sunrise: w.daily.sunrise?.[i] ?? null,
+      sunset: w.daily.sunset?.[i] ?? null,
+      uv_max: w.daily.uv_index_max?.[i] ?? null,
+      precip_probability_max: w.daily.precipitation_probability_max?.[i] ?? 0,
+      wind_speed_max: w.daily.wind_speed_10m_max?.[i] ?? null,
+    }));
+
+    const payload = {
+      location: {
+        name_ar: 'شطايبي',
+        name_fr: 'Chétaïbi',
+        wilaya_ar: 'عنابة',
+        wilaya_fr: 'Annaba',
+        latitude: 37.0681,
+        longitude: 7.3814,
+      },
+      current: {
+        time: cur.time || new Date().toISOString(),
+        temperature: cur.temperature_2m ?? null,
+        apparent_temperature: cur.apparent_temperature ?? null,
+        humidity: cur.relative_humidity_2m ?? null,
+        is_day: cur.is_day === 1,
+        precipitation: cur.precipitation ?? 0,
+        weather_code: code,
+        cloud_cover: cur.cloud_cover ?? 0,
+        wind_speed: windSpd,
+        wind_direction: cur.wind_direction_10m ?? 0,
+        wind_gusts: gusts,
+        pressure: cur.surface_pressure ?? null,
+      },
+      marine: {
+        wave_height: waveH,
+        wave_direction: mCur.wave_direction ?? null,
+        wave_period: mCur.wave_period ?? null,
+        sea_surface_temperature: mCur.sea_surface_temperature ?? null,
+        swell_wave_height: mCur.swell_wave_height ?? null,
+        swell_wave_period: mCur.swell_wave_period ?? null,
+      },
+      sea_advice: {
+        level,
+        label_ar: labelAr,
+        label_fr: labelFr,
+        advice_ar: adviceAr,
+        advice_fr: adviceFr,
+      },
+      hourly,
+      daily,
+      fetched_at: new Date().toISOString(),
+    };
+
+    const res = new Response(JSON.stringify(payload), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'public, max-age=900',
+        ...BASE_SECURITY_HEADERS,
+        ...corsHeaders(request),
+      },
+    });
+    if (cache) {
+      await cache.put(cacheKey, res.clone());
+    }
+    return res;
   }
 
   if (method === 'GET' && path === '/api/v1/sync') {
@@ -508,7 +682,7 @@ async function handleApi(request, env, url) {
       db.prepare('SELECT * FROM emergency_contacts WHERE version > ?').bind(sinceVersion).all(),
       db.prepare('SELECT * FROM history_entries WHERE version > ? ORDER BY sort_order ASC').bind(sinceVersion).all(),
       db.prepare('SELECT * FROM municipality_profile WHERE id = ? AND version > ?').bind('apc-chetaibi', sinceVersion).first(),
-      db.prepare('SELECT * FROM mayors WHERE version > ? ORDER BY sort_order ASC').bind(sinceVersion).all(),
+      db.prepare('SELECT * FROM mayors WHERE version > ? ORDER BY is_current DESC, sort_order DESC').bind(sinceVersion).all(),
       db.prepare('SELECT * FROM archive_photos WHERE version > ? ORDER BY sort_order ASC').bind(sinceVersion).all(),
       db.prepare('SELECT * FROM then_and_now WHERE version > ? ORDER BY sort_order ASC').bind(sinceVersion).all(),
     ]);
@@ -591,8 +765,8 @@ async function handleApi(request, env, url) {
     return json({ user: auth.user }, 200, request);
   }
 
-  // --- COMMUNITY ---
-  if (method === 'POST' && path === '/api/v1/community/reviews') {
+  // --- COMMUNITY --- (supports both canonical /community/* and legacy short aliases used by earlier APK builds)
+  if (method === 'POST' && (path === '/api/v1/community/reviews' || path === '/api/v1/reviews')) {
     const parsed = await readJsonBody(request);
     if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
     const v = validateReviewCreate(parsed.data);
@@ -619,7 +793,7 @@ async function handleApi(request, env, url) {
     return json({ id, status: 'pending', message: 'Review submitted and awaiting moderation.' }, 201, request);
   }
 
-  if (method === 'POST' && path === '/api/v1/community/reports') {
+  if (method === 'POST' && (path === '/api/v1/community/reports' || path === '/api/v1/reports')) {
     const parsed = await readJsonBody(request);
     if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
     const v = validateReportCreate(parsed.data);
@@ -1107,10 +1281,10 @@ async function handleApi(request, env, url) {
       let stmt;
       if (status && ['pending', 'approved', 'rejected'].includes(status)) {
         stmt = db
-          .prepare('SELECT r.*, p.name_ar AS place_name_ar, p.name_fr AS place_name_fr FROM reviews r JOIN places p ON p.id = r.place_id WHERE r.status = ? ORDER BY r.created_at DESC')
+          .prepare('SELECT r.*, COALESCE(p.name_ar, r.place_id) AS place_name_ar, COALESCE(p.name_fr, r.place_id) AS place_name_fr FROM reviews r LEFT JOIN places p ON p.id = r.place_id WHERE r.status = ? ORDER BY r.created_at DESC')
           .bind(status);
       } else {
-        stmt = db.prepare('SELECT r.*, p.name_ar AS place_name_ar, p.name_fr AS place_name_fr FROM reviews r JOIN places p ON p.id = r.place_id ORDER BY r.created_at DESC');
+        stmt = db.prepare('SELECT r.*, COALESCE(p.name_ar, r.place_id) AS place_name_ar, COALESCE(p.name_fr, r.place_id) AS place_name_fr FROM reviews r LEFT JOIN places p ON p.id = r.place_id ORDER BY r.created_at DESC');
       }
       const { results } = await stmt.all();
       return json({ items: results || [] }, 200, request);
@@ -1280,7 +1454,7 @@ async function handleApi(request, env, url) {
 
     // MAYORS CRUD
     if (method === 'GET' && path === '/api/v1/admin/mayors') {
-      const { results } = await db.prepare('SELECT * FROM mayors WHERE deleted_at IS NULL ORDER BY sort_order ASC').all();
+      const { results } = await db.prepare('SELECT * FROM mayors WHERE deleted_at IS NULL ORDER BY is_current DESC, sort_order DESC').all();
       return json({ items: (results || []).map((m) => ({ ...m, is_dec: Boolean(m.is_dec), is_current: Boolean(m.is_current) })) }, 200, request);
     }
 
@@ -1294,13 +1468,18 @@ async function handleApi(request, env, url) {
       const d = v.data;
       const id = `may-${crypto.randomUUID().slice(0, 8)}`;
       const { version, updatedAt } = await bumpSyncVersion(db);
-      await db.batch([
+      const stmts = [];
+      if (d.is_current) {
+        stmts.push(db.prepare('UPDATE mayors SET is_current = 0, version = ?, updated_at = ? WHERE is_current = 1').bind(version, updatedAt));
+      }
+      stmts.push(
         db.prepare(`
           INSERT INTO mayors (id, name_ar, name_fr, period_ar, period_fr, is_dec, is_current, photo_url, bio_ar, bio_fr, sort_order, version, updated_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).bind(id, d.name_ar, d.name_fr, d.period_ar, d.period_fr, d.is_dec ? 1 : 0, d.is_current ? 1 : 0, d.photo_url, d.bio_ar, d.bio_fr, d.sort_order, version, updatedAt),
-        auditStmt(db, user, 'CREATE_MAYOR', 'mayor', id, { name_ar: d.name_ar, period_ar: d.period_ar, version }),
-      ]);
+        auditStmt(db, user, 'CREATE_MAYOR', 'mayor', id, { name_ar: d.name_ar, period_ar: d.period_ar, version })
+      );
+      await db.batch(stmts);
       const saved = await db.prepare('SELECT * FROM mayors WHERE id = ?').bind(id).first();
       return json({ item: { ...saved, is_dec: Boolean(saved.is_dec), is_current: Boolean(saved.is_current) } }, 201, request);
     }
@@ -1336,14 +1515,19 @@ async function handleApi(request, env, url) {
       if (!v.ok) return validateErrorResponse(v.issues, request);
       const d = v.data;
       const { version, updatedAt } = await bumpSyncVersion(db);
-      await db.batch([
+      const stmts = [];
+      if (d.is_current) {
+        stmts.push(db.prepare('UPDATE mayors SET is_current = 0, version = ?, updated_at = ? WHERE is_current = 1 AND id != ?').bind(version, updatedAt, id));
+      }
+      stmts.push(
         db.prepare(`
           UPDATE mayors SET name_ar = ?, name_fr = ?, period_ar = ?, period_fr = ?, is_dec = ?, is_current = ?,
             photo_url = ?, bio_ar = ?, bio_fr = ?, sort_order = ?, version = ?, updated_at = ?
           WHERE id = ?
         `).bind(d.name_ar, d.name_fr, d.period_ar, d.period_fr, d.is_dec ? 1 : 0, d.is_current ? 1 : 0, d.photo_url, d.bio_ar, d.bio_fr, d.sort_order, version, updatedAt, id),
-        auditStmt(db, user, 'UPDATE_MAYOR', 'mayor', id, { name_ar: d.name_ar, version }),
-      ]);
+        auditStmt(db, user, 'UPDATE_MAYOR', 'mayor', id, { name_ar: d.name_ar, version })
+      );
+      await db.batch(stmts);
       const saved = await db.prepare('SELECT * FROM mayors WHERE id = ?').bind(id).first();
       return json({ item: { ...saved, is_dec: Boolean(saved.is_dec), is_current: Boolean(saved.is_current) } }, 200, request);
     }
