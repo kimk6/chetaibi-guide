@@ -313,3 +313,194 @@ fun DuotoneMunicipalityIcon(primary: Color, primaryDark: Color, accent: Color, m
         )
     }
 }
+
+data class EventCardStyle(
+    val labelAr: String,
+    val labelFr: String,
+    val bgLight: Color,
+    val bgDark: Color,
+    val borderLight: Color,
+    val borderDark: Color,
+    val accent: Color,
+    val badgeBgLight: Color,
+    val badgeBgDark: Color,
+)
+
+fun styleForEventType(type: String): EventCardStyle = when (type) {
+    "heritage" -> EventCardStyle(
+        labelAr = "تراث وتاريخ",
+        labelFr = "Patrimoine",
+        bgLight = Color(0xFFFBF5E8),
+        bgDark = Color(0xFF2B2316),
+        borderLight = Color(0xFFE7D3AD),
+        borderDark = Color(0xFF5A4624),
+        accent = Color(0xFFA86F1A),
+        badgeBgLight = Color(0xFFF3E4C6),
+        badgeBgDark = Color(0xFF3E311B),
+    )
+    "season" -> EventCardStyle(
+        labelAr = "موسم",
+        labelFr = "Saison",
+        bgLight = Color(0xFFE8F7F9),
+        bgDark = Color(0xFF102A30),
+        borderLight = Color(0xFFB5E1E7),
+        borderDark = Color(0xFF1F535E),
+        accent = Color(0xFF008090),
+        badgeBgLight = Color(0xFFCEEBF0),
+        badgeBgDark = Color(0xFF163D46),
+    )
+    "festival" -> EventCardStyle(
+        labelAr = "فعالية",
+        labelFr = "Événement",
+        bgLight = Color(0xFFEFEDFE),
+        bgDark = Color(0xFF1E1B36),
+        borderLight = Color(0xFFCECAF8),
+        borderDark = Color(0xFF3E3874),
+        accent = Color(0xFF5046C8),
+        badgeBgLight = Color(0xFFDFDCFC),
+        badgeBgDark = Color(0xFF2D2854),
+    )
+    "alert" -> EventCardStyle(
+        labelAr = "تنبيه مهم",
+        labelFr = "Alerte",
+        bgLight = Color(0xFFFEF2F2),
+        bgDark = Color(0xFF32171A),
+        borderLight = Color(0xFFF8C7C7),
+        borderDark = Color(0xFF6B282E),
+        accent = Color(0xFFDC2626),
+        badgeBgLight = Color(0xFFFEE2E2),
+        badgeBgDark = Color(0xFF4B2024),
+    )
+    else -> EventCardStyle(
+        labelAr = "معلومة",
+        labelFr = "Information",
+        bgLight = Color(0xFFEDF5FE),
+        bgDark = Color(0xFF132438),
+        borderLight = Color(0xFFC2DCFB),
+        borderDark = Color(0xFF23476D),
+        accent = Color(0xFF2563EB),
+        badgeBgLight = Color(0xFFD9EAFC),
+        badgeBgDark = Color(0xFF1B3452),
+    )
+}
+
+/**
+ * Calm custom icon for the 5 municipal/tourism event card styles.
+ */
+@Composable
+fun EventCustomIcon(type: String, tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val strokeW = w * 0.08f
+        when (type) {
+            "heritage" -> {
+                // Classic Roman arch & twin columns (Tacatua heritage feel)
+                val pediment = Path().apply {
+                    moveTo(w * 0.14f, h * 0.34f)
+                    lineTo(w * 0.50f, h * 0.14f)
+                    lineTo(w * 0.86f, h * 0.34f)
+                    close()
+                }
+                drawPath(pediment, color = tint.copy(alpha = 0.25f))
+                drawPath(pediment, color = tint, style = Stroke(width = strokeW * 0.85f, join = StrokeJoin.Round))
+                val arch = Path().apply {
+                    moveTo(w * 0.34f, h * 0.78f)
+                    lineTo(w * 0.34f, h * 0.52f)
+                    quadraticTo(w * 0.50f, h * 0.34f, w * 0.66f, h * 0.52f)
+                    lineTo(w * 0.66f, h * 0.78f)
+                }
+                drawPath(arch, color = tint, style = Stroke(width = strokeW * 0.9f, cap = StrokeCap.Round))
+                drawLine(tint, Offset(w * 0.21f, h * 0.36f), Offset(w * 0.21f, h * 0.78f), strokeWidth = strokeW, cap = StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.79f, h * 0.36f), Offset(w * 0.79f, h * 0.78f), strokeWidth = strokeW, cap = StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.12f, h * 0.82f), Offset(w * 0.88f, h * 0.82f), strokeWidth = strokeW * 1.1f, cap = StrokeCap.Round)
+            }
+            "season" -> {
+                // Warm sun over gentle sea wave
+                drawCircle(tint.copy(alpha = 0.22f), radius = w * 0.25f, center = Offset(w * 0.50f, h * 0.38f))
+                drawCircle(tint, radius = w * 0.16f, center = Offset(w * 0.50f, h * 0.38f))
+                for (i in listOf(-60f, -25f, 10f, 45f)) {
+                    val rad = Math.toRadians(i.toDouble() - 90.0)
+                    val sx = w * 0.50f + kotlin.math.cos(rad).toFloat() * w * 0.22f
+                    val sy = h * 0.38f + kotlin.math.sin(rad).toFloat() * h * 0.22f
+                    val ex = w * 0.50f + kotlin.math.cos(rad).toFloat() * w * 0.31f
+                    val ey = h * 0.38f + kotlin.math.sin(rad).toFloat() * h * 0.31f
+                    drawLine(tint, Offset(sx, sy), Offset(ex, ey), strokeWidth = strokeW * 0.75f, cap = StrokeCap.Round)
+                }
+                val wave1 = Path().apply {
+                    moveTo(w * 0.12f, h * 0.66f)
+                    quadraticTo(w * 0.31f, h * 0.54f, w * 0.50f, h * 0.66f)
+                    quadraticTo(w * 0.69f, h * 0.78f, w * 0.88f, h * 0.66f)
+                }
+                val wave2 = Path().apply {
+                    moveTo(w * 0.18f, h * 0.82f)
+                    quadraticTo(w * 0.34f, h * 0.72f, w * 0.50f, h * 0.82f)
+                    quadraticTo(w * 0.66f, h * 0.92f, w * 0.82f, h * 0.82f)
+                }
+                drawPath(wave1, color = tint, style = Stroke(width = strokeW * 0.95f, cap = StrokeCap.Round))
+                drawPath(wave2, color = tint.copy(alpha = 0.55f), style = Stroke(width = strokeW * 0.85f, cap = StrokeCap.Round))
+            }
+            "festival" -> {
+                // Four-point festive sparkle star + secondary dot star
+                val star = Path().apply {
+                    moveTo(w * 0.46f, h * 0.14f)
+                    quadraticTo(w * 0.52f, h * 0.46f, w * 0.82f, h * 0.52f)
+                    quadraticTo(w * 0.52f, h * 0.58f, w * 0.46f, h * 0.88f)
+                    quadraticTo(w * 0.40f, h * 0.58f, w * 0.12f, h * 0.52f)
+                    quadraticTo(w * 0.40f, h * 0.46f, w * 0.46f, h * 0.14f)
+                    close()
+                }
+                drawPath(star, color = tint.copy(alpha = 0.24f))
+                drawPath(star, color = tint, style = Stroke(width = strokeW * 0.85f, join = StrokeJoin.Round))
+                drawCircle(tint, radius = w * 0.08f, center = Offset(w * 0.78f, h * 0.22f))
+                drawCircle(tint.copy(alpha = 0.55f), radius = w * 0.05f, center = Offset(w * 0.20f, h * 0.24f))
+            }
+            "alert" -> {
+                // Refined shield with exclamation mark
+                val shield = Path().apply {
+                    moveTo(w * 0.50f, h * 0.12f)
+                    lineTo(w * 0.82f, h * 0.25f)
+                    lineTo(w * 0.80f, h * 0.56f)
+                    quadraticTo(w * 0.74f, h * 0.78f, w * 0.50f, h * 0.88f)
+                    quadraticTo(w * 0.26f, h * 0.78f, w * 0.20f, h * 0.56f)
+                    lineTo(w * 0.18f, h * 0.25f)
+                    close()
+                }
+                drawPath(shield, color = tint.copy(alpha = 0.16f))
+                drawPath(shield, color = tint, style = Stroke(width = strokeW * 0.9f, join = StrokeJoin.Round))
+                drawLine(tint, Offset(w * 0.50f, h * 0.34f), Offset(w * 0.50f, h * 0.58f), strokeWidth = strokeW * 1.1f, cap = StrokeCap.Round)
+                drawCircle(tint, radius = w * 0.055f, center = Offset(w * 0.50f, h * 0.71f))
+            }
+            else -> {
+                // Calm info ring
+                drawCircle(tint.copy(alpha = 0.16f), radius = w * 0.36f, center = Offset(w * 0.50f, h * 0.50f))
+                drawCircle(tint, radius = w * 0.36f, center = Offset(w * 0.50f, h * 0.50f), style = Stroke(width = strokeW * 0.9f))
+                drawCircle(tint, radius = w * 0.055f, center = Offset(w * 0.50f, h * 0.31f))
+                drawLine(tint, Offset(w * 0.50f, h * 0.45f), Offset(w * 0.50f, h * 0.69f), strokeWidth = strokeW * 1.1f, cap = StrokeCap.Round)
+            }
+        }
+    }
+}
+
+data class DirectoryCategoryMeta(
+    val id: String,
+    val labelAr: String,
+    val labelFr: String,
+    val tint: Color,
+)
+
+val DIRECTORY_CATEGORIES = listOf(
+    DirectoryCategoryMeta("all", "الكل", "Tout", Color(0xFF008090)),
+    DirectoryCategoryMeta("admin", "الإدارة والأمن", "Admin & Sécurité", Color(0xFF1D4ED8)),
+    DirectoryCategoryMeta("health", "الصحة والإسعاف", "Santé & Secours", Color(0xFFDC2626)),
+    DirectoryCategoryMeta("transport", "النقل", "Transport", Color(0xFF0891B2)),
+    DirectoryCategoryMeta("tourism", "الميناء والسياحة", "Port & Tourisme", Color(0xFF059669)),
+    DirectoryCategoryMeta("education", "التعليم", "Éducation", Color(0xFF7C3AED)),
+    DirectoryCategoryMeta("religion", "المساجد", "Mosquées", Color(0xFF0F766E)),
+    DirectoryCategoryMeta("commerce", "التجارة", "Commerce", Color(0xFFD97706)),
+    DirectoryCategoryMeta("other", "أخرى", "Autres", Color(0xFF475569)),
+)
+
+fun directoryCategoryMeta(cat: String): DirectoryCategoryMeta =
+    DIRECTORY_CATEGORIES.firstOrNull { it.id == cat } ?: DIRECTORY_CATEGORIES.last()
+

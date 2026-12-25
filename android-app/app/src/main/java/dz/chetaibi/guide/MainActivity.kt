@@ -75,6 +75,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
     val itineraries by vm.itineraries.collectAsState()
     val events by vm.events.collectAsState()
     val announcements by vm.announcements.collectAsState()
+    val directoryItems by vm.directoryItems.collectAsState()
     val seenAnnouncementIds by vm.seenAnnouncementIds.collectAsState()
     val emergencyContacts by vm.emergencyContacts.collectAsState()
     val historyEntries by vm.historyEntries.collectAsState()
@@ -86,6 +87,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
     val liveReviews by vm.liveReviews.collectAsState()
     val weather by vm.weather.collectAsState()
     val weatherLoading by vm.weatherLoading.collectAsState()
+    val heroTypewriterDone by vm.heroTypewriterDone.collectAsState()
     val internalMediaBase = vm.internalMediaBase
 
     val s = stringsFor(language)
@@ -142,6 +144,9 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                 weatherLoading = weatherLoading,
                                 favoriteIds = favoriteIds,
                                 serverApiBase = internalMediaBase,
+                                heroBeachSeed = vm.heroBeachSeed,
+                                typewriterDone = heroTypewriterDone,
+                                onTypewriterDone = vm::markHeroTypewriterDone,
                                 s = s,
                                 onSelectCategory = { catId ->
                                     selectedCategoryForExplore = catId
@@ -177,6 +182,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                             ExploreScreen(
                                 categories = categories,
                                 places = places,
+                                directoryItems = directoryItems,
                                 favoriteIds = favoriteIds,
                                 initialCategoryId = selectedCategoryForExplore,
                                 serverApiBase = internalMediaBase,

@@ -205,3 +205,21 @@ data class AnnouncementEntity(
     val isPublished: Boolean,
     val version: Int,
 )
+
+@Entity(tableName = "directory_items")
+data class DirectoryItemEntity(
+    @PrimaryKey val id: String,
+    val nameAr: String,
+    val nameFr: String,
+    val category: String, // "admin" | "health" | "education" | "religion" | "transport" | "commerce" | "tourism" | "other"
+    val descriptionAr: String,
+    val descriptionFr: String,
+    val addressAr: String,
+    val phone: String,
+    val openingHoursAr: String,
+    val latitude: Double?,
+    val longitude: Double?,
+    val sortOrder: Int,
+    val isPublished: Boolean,
+    val version: Int,
+)

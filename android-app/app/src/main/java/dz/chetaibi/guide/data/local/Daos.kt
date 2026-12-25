@@ -130,6 +130,19 @@ interface GuideDao {
     @Query("DELETE FROM announcements WHERE id = :id")
     suspend fun deleteAnnouncementById(id: String)
 
+    // Chétaïbi Directory (دليل شطايبي — Facilities, Institutions & Services)
+    @Query("SELECT * FROM directory_items WHERE isPublished = 1 ORDER BY sortOrder ASC, id ASC")
+    fun observeDirectoryItems(): Flow<List<DirectoryItemEntity>>
+
+    @Query("SELECT COUNT(*) FROM directory_items")
+    suspend fun countDirectoryItems(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertDirectoryItems(items: List<DirectoryItemEntity>)
+
+    @Query("DELETE FROM directory_items WHERE id = :id")
+    suspend fun deleteDirectoryItemById(id: String)
+
     // Pending offline outbox
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun enqueueSubmission(item: PendingSubmissionEntity)

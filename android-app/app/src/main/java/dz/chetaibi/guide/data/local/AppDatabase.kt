@@ -20,10 +20,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ArchivePhotoEntity::class,
         ThenAndNowEntity::class,
         AnnouncementEntity::class,
+        DirectoryItemEntity::class,
         FavoriteEntity::class,
         PendingSubmissionEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -135,6 +136,29 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS directory_items (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        nameAr TEXT NOT NULL,
+                        nameFr TEXT NOT NULL,
+                        category TEXT NOT NULL,
+                        descriptionAr TEXT NOT NULL,
+                        descriptionFr TEXT NOT NULL,
+                        addressAr TEXT NOT NULL,
+                        phone TEXT NOT NULL,
+                        openingHoursAr TEXT NOT NULL,
+                        latitude REAL,
+                        longitude REAL,
+                        sortOrder INTEGER NOT NULL,
+                        isPublished INTEGER NOT NULL,
+                        version INTEGER NOT NULL
+                    )
+                """.trimIndent())
+            }
+        }
+
         @Volatile
         private var instance: AppDatabase? = null
 
@@ -144,7 +168,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "chetaibi_guide.db",
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { instance = it }
             }
         }
     }

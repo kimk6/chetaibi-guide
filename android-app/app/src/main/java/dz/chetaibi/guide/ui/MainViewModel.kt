@@ -49,7 +49,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val archivePhotos: StateFlow<List<ArchivePhotoEntity>> = repo.archivePhotos.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val thenAndNow: StateFlow<List<ThenAndNowEntity>> = repo.thenAndNow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val announcements: StateFlow<List<dz.chetaibi.guide.data.local.AnnouncementEntity>> = repo.announcements.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val directoryItems: StateFlow<List<dz.chetaibi.guide.data.local.DirectoryItemEntity>> = repo.directoryItems.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val favoriteIds: StateFlow<List<String>> = repo.favoriteIds.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    // Pick a fresh random beach photo once per app launch (stable across tab navigation!)
+    val heroBeachSeed: Int = kotlin.random.Random.nextInt(0, 10_000)
+
+    // Play the smooth Hero typewriter effect once per app launch
+    private val _heroTypewriterDone = MutableStateFlow(false)
+    val heroTypewriterDone: StateFlow<Boolean> = _heroTypewriterDone.asStateFlow()
+
+    fun markHeroTypewriterDone() {
+        _heroTypewriterDone.value = true
+    }
 
     private val _liveReviews = MutableStateFlow<List<PublicReviewDto>>(emptyList())
     val liveReviews: StateFlow<List<PublicReviewDto>> = _liveReviews.asStateFlow()

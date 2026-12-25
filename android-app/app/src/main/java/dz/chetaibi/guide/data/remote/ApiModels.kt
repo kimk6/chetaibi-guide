@@ -17,6 +17,7 @@ data class SyncResponseDto(
     @SerializedName("archive_photos") val archivePhotos: List<ArchivePhotoDto> = emptyList(),
     @SerializedName("then_and_now") val thenAndNow: List<ThenAndNowDto> = emptyList(),
     val announcements: List<AnnouncementDto> = emptyList(),
+    @SerializedName("directory_items") val directoryItems: List<DirectoryItemDto> = emptyList(),
 )
 
 data class CategoryDto(
@@ -212,6 +213,24 @@ data class AnnouncementDto(
     @SerializedName("image_url") val imageUrl: String = "",
     @SerializedName("starts_at") val startsAt: String? = null,
     @SerializedName("ends_at") val endsAt: String? = null,
+    @SerializedName("sort_order") val sortOrder: Int = 0,
+    @SerializedName("is_published") val isPublished: Boolean = true,
+    val version: Int = 1,
+    @SerializedName("deleted_at") val deletedAt: String? = null,
+)
+
+data class DirectoryItemDto(
+    val id: String,
+    @SerializedName("name_ar") val nameAr: String,
+    @SerializedName("name_fr") val nameFr: String = "",
+    val category: String = "other",
+    @SerializedName("description_ar") val descriptionAr: String = "",
+    @SerializedName("description_fr") val descriptionFr: String = "",
+    @SerializedName("address_ar") val addressAr: String = "",
+    val phone: String = "",
+    @SerializedName("opening_hours_ar") val openingHoursAr: String = "",
+    val latitude: Double? = null,
+    val longitude: Double? = null,
     @SerializedName("sort_order") val sortOrder: Int = 0,
     @SerializedName("is_published") val isPublished: Boolean = true,
     val version: Int = 1,

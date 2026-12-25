@@ -6,8 +6,8 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,45 +29,35 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import dz.chetaibi.guide.R
+import androidx.compose.ui.unit.sp
 import dz.chetaibi.guide.data.local.AnnouncementEntity
 import dz.chetaibi.guide.data.local.CategoryEntity
 import dz.chetaibi.guide.data.local.EventEntity
@@ -81,18 +70,22 @@ import dz.chetaibi.guide.ui.components.AnnouncementPosterDialog
 import dz.chetaibi.guide.ui.components.DuotoneBeachIcon
 import dz.chetaibi.guide.ui.components.DuotoneCompareIcon
 import dz.chetaibi.guide.ui.components.DuotoneEmergencyIcon
-import dz.chetaibi.guide.ui.components.DuotoneMunicipalityIcon
 import dz.chetaibi.guide.ui.components.DuotoneRouteIcon
+import dz.chetaibi.guide.ui.components.EventCustomIcon
 import dz.chetaibi.guide.ui.components.PlaceMediaImage
 import dz.chetaibi.guide.ui.components.ThenAndNowSlider
+import dz.chetaibi.guide.ui.components.WeatherSeaHomeCard
 import dz.chetaibi.guide.ui.components.springClickable
 import dz.chetaibi.guide.ui.components.styleForAnnouncementKind
+import dz.chetaibi.guide.ui.components.styleForEventType
 import dz.chetaibi.guide.ui.i18n.AppStrings
 import dz.chetaibi.guide.ui.theme.LocalChetaibiPalette
 import dz.chetaibi.guide.ui.util.ChetaibiSeason
+import kotlinx.coroutines.delay
 import kotlin.math.PI
-import kotlin.math.roundToInt
 import kotlin.math.sin
+
+private val BEACH_ONLY_DRAWABLE_KEYS = setOf("chetaibi_hero_baie", "chetaibi_sables_dor")
 
 @Composable
 fun HomeScreen(
@@ -107,6 +100,9 @@ fun HomeScreen(
     weatherLoading: Boolean,
     favoriteIds: List<String>,
     serverApiBase: String,
+    heroBeachSeed: Int,
+    typewriterDone: Boolean,
+    onTypewriterDone: () -> Unit,
     s: AppStrings,
     onSelectCategory: (String) -> Unit,
     onOpenExploreSearch: () -> Unit,
@@ -120,10 +116,31 @@ fun HomeScreen(
     onAnnouncementSeen: (String) -> Unit,
 ) {
     val palette = LocalChetaibiPalette.current
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
     val featured = remember(places) {
         val list = places.filter { it.isFeatured }
         if (list.isNotEmpty()) list else places.take(6)
     }
+
+    // Strictly beaches ONLY for the random Hero background (never harbor/heritage/lighthouse)
+    val heroBeachCandidates = remember(places) {
+        val list = mutableListOf<Pair<String, String>>()
+        places
+            .filter { it.categoryId == "cat-beaches" && it.imageUrl.isNotBlank() }
+            .forEach { p ->
+                val safeFallback = if (p.imageKey in BEACH_ONLY_DRAWABLE_KEYS) p.imageKey else "chetaibi_hero_baie"
+                list.add(p.imageUrl.trim() to safeFallback)
+            }
+        list.add("" to "chetaibi_hero_baie")
+        list.add("" to "chetaibi_sables_dor")
+        list.distinct()
+    }
+    val chosenHeroBeach = remember(heroBeachCandidates, heroBeachSeed) {
+        val idx = ((heroBeachSeed % heroBeachCandidates.size) + heroBeachCandidates.size) % heroBeachCandidates.size
+        heroBeachCandidates[idx]
+    }
+
     val activeAnnouncements = remember(announcements) {
         announcements.filter {
             it.isPublished && it.imageUrl.isNotBlank() && ChetaibiSeason.isEventCurrentlyActive(it.startsAt, it.endsAt)
@@ -135,6 +152,40 @@ fun HomeScreen(
     }
     val spotlightCompare = thenAndNow.firstOrNull()
     var posterIndex by remember { mutableStateOf<Int?>(null) }
+
+    // Centered Hero typewriter strings
+    val heroTitle = if (s.isArabic) "اكتشف شطايبي" else "Découvrez Chétaïbi"
+    val heroSubtitle = if (s.isArabic) {
+        "جوهرة الساحل الشرقي الجزائري. حيث تمتزج الطبيعة بالتاريخ"
+    } else {
+        "La perle du littoral est algérien, où nature et histoire se rencontrent"
+    }
+
+    var typedTitleLen by remember(heroTitle, typewriterDone) {
+        mutableIntStateOf(if (typewriterDone) heroTitle.length else 0)
+    }
+    var typedSubLen by remember(heroSubtitle, typewriterDone) {
+        mutableIntStateOf(if (typewriterDone) heroSubtitle.length else 0)
+    }
+
+    LaunchedEffect(heroTitle, heroSubtitle, typewriterDone) {
+        if (!typewriterDone) {
+            typedTitleLen = 0
+            typedSubLen = 0
+            delay(180)
+            for (i in 1..heroTitle.length) {
+                typedTitleLen = i
+                delay(48)
+            }
+            delay(200)
+            for (j in 1..heroSubtitle.length) {
+                typedSubLen = j
+                delay(24)
+            }
+            delay(320)
+            onTypewriterDone()
+        }
+    }
 
     val inf = rememberInfiniteTransition(label = "homeOcean")
     val wavePhase by inf.animateFloat(
@@ -149,6 +200,12 @@ fun HomeScreen(
         animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Reverse),
         label = "livePulse",
     )
+    val cursorAlpha by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(450, easing = LinearEasing), RepeatMode.Reverse),
+        label = "typeCursor",
+    )
 
     LazyColumn(
         modifier = Modifier
@@ -157,30 +214,32 @@ fun HomeScreen(
         contentPadding = PaddingValues(bottom = 116.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // 1. Panoramic Modern Pop Rounded-Bottom Hero
+        // 1. Clean Centered Random-Beach Hero (zero badges, zero weather inside)
         item {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(292.dp)
                     .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
                     .background(Brush.linearGradient(palette.heroGradient)),
             ) {
-                Image(
-                    painter = painterResource(R.drawable.chetaibi_hero_baie),
-                    contentDescription = s.appTitle,
-                    contentScale = ContentScale.Crop,
-                    alpha = 0.56f,
-                    modifier = Modifier.matchParentSize(),
+                PlaceMediaImage(
+                    imageUrl = chosenHeroBeach.first,
+                    fallbackKey = chosenHeroBeach.second,
+                    serverApiBase = serverApiBase,
+                    contentDescription = heroTitle,
+                    modifier = Modifier.fillMaxSize(),
                 )
+                // Clean translucent scrim so centered text stays sharp on any beach photo
                 Box(
                     modifier = Modifier
                         .matchParentSize()
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    palette.heroGradient.first().copy(alpha = 0.68f),
-                                    palette.heroGradient[1].copy(alpha = 0.28f),
-                                    palette.heroGradient.last().copy(alpha = 0.62f),
+                                    Color(0xFF041D28).copy(alpha = 0.56f),
+                                    Color(0xFF041D28).copy(alpha = 0.40f),
+                                    Color(0xFF041D28).copy(alpha = 0.68f),
                                 )
                             )
                         ),
@@ -188,7 +247,7 @@ fun HomeScreen(
                 Canvas(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .height(42.dp)
                         .align(Alignment.BottomCenter),
                 ) {
                     val w = size.width
@@ -197,7 +256,7 @@ fun HomeScreen(
                         moveTo(0f, h)
                         var x = 0f
                         while (x <= w + 16f) {
-                            val y = h * 0.44f + sin((x / w) * 3.8f * PI + wavePhase).toFloat() * 6.5f
+                            val y = h * 0.48f + sin((x / w) * 3.8f * PI + wavePhase).toFloat() * 5.5f
                             lineTo(x, y)
                             x += 16f
                         }
@@ -209,171 +268,102 @@ fun HomeScreen(
                         moveTo(0f, h)
                         var x = 0f
                         while (x <= w + 16f) {
-                            val y = h * 0.68f + sin((x / w) * 4.5f * PI - wavePhase * 1.15f).toFloat() * 4.5f
+                            val y = h * 0.72f + sin((x / w) * 4.5f * PI - wavePhase * 1.15f).toFloat() * 4.0f
                             lineTo(x, y)
                             x += 16f
                         }
                         lineTo(w, h)
                         close()
                     }
-                    drawPath(wave2, Color.White.copy(alpha = 0.20f))
+                    drawPath(wave2, Color.White.copy(alpha = 0.22f))
                 }
 
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .fillMaxSize()
                         .statusBarsPadding()
-                        .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                        .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 22.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFF34D399).copy(alpha = pulseAlpha)),
-                            )
-                            Text(
-                                text = if (s.isArabic) "شطايبي · عنابة" else "Chétaïbi · Annaba",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = Color.White.copy(alpha = 0.94f),
-                            )
-                        }
-                        Text(
-                            text = if (s.isArabic) "اكتشف سحر الساحل" else "L’âme de la côte",
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = Color.White,
-                            fontWeight = FontWeight.Black,
-                            maxLines = 2,
-                        )
-                    }
-
-                    // Refined concise Live Weather & Sea Badge (essential data only, zero bloat)
-                    val cur = weather?.current
-                    val marine = weather?.marine
-                    val advice = weather?.seaAdvice
-                    val statusColor = when (advice?.level) {
-                        "dangerous" -> Color(0xFFEF4444)
-                        "caution" -> Color(0xFFF59E0B)
-                        else -> Color(0xFF10B981)
-                    }
-                    val statusShort = when {
-                        advice != null -> {
-                            val lbl = if (s.isArabic) advice.labelAr else advice.labelFr
-                            lbl.substringBefore("·").trim()
-                        }
-                        weatherLoading -> if (s.isArabic) "تحديث..." else "MAJ..."
-                        else -> if (s.isArabic) "الطقس والبحر" else "Météo & Mer"
-                    }
-
-                    Surface(
-                        color = Color(0xFF062530).copy(alpha = 0.44f),
-                        shape = RoundedCornerShape(18.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.30f)),
+                    // Centered minimalist typewriter title + light subtitle
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .springClickable(scaleDown = 0.97f, onClick = onOpenWeather),
+                            .weight(1f)
+                            .padding(horizontal = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                        val typingTitle = !typewriterDone && typedTitleLen < heroTitle.length
+                        val typingSub = !typewriterDone && typedTitleLen >= heroTitle.length && typedSubLen < heroSubtitle.length
+
+                        // Measure full title invisibly to prevent layout jump while typing
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = heroTitle,
+                                style = MaterialTheme.typography.displaySmall.copy(
+                                    fontSize = 31.sp,
+                                    lineHeight = 38.sp,
+                                    fontWeight = FontWeight.Black,
+                                ),
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                modifier = Modifier.alpha(0f),
+                            )
+                            Text(
+                                text = buildString {
+                                    append(heroTitle.take(typedTitleLen))
+                                    if (typingTitle && cursorAlpha > 0.45f) append("|")
+                                },
+                                style = MaterialTheme.typography.displaySmall.copy(
+                                    fontSize = 31.sp,
+                                    lineHeight = 38.sp,
+                                    fontWeight = FontWeight.Black,
+                                ),
+                                color = Color.White,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                            )
+                        }
+
+                        Box(
+                            contentAlignment = Alignment.TopCenter,
+                            modifier = Modifier.padding(top = 8.dp),
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    WeatherCompositeIcon(
-                                        code = cur?.weatherCode ?: 1,
-                                        isDay = cur?.isDay ?: true,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                        Text(
-                                            text = cur?.temperature?.let { "${it.roundToInt()}°" } ?: "—°",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = Color.White,
-                                            fontWeight = FontWeight.Black,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                        )
-                                    }
-                                }
-
-                                Box(modifier = Modifier.width(1.dp).height(14.dp).background(Color.White.copy(alpha = 0.28f)))
-
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                ) {
-                                    Icon(Icons.Default.Waves, contentDescription = null, tint = Color(0xFF7CE8F4), modifier = Modifier.size(14.dp))
-                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                        Text(
-                                            text = marine?.waveHeight?.let { String.format(java.util.Locale.US, "%.1fm", it) } ?: "—",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = Color.White,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                        )
-                                    }
-                                }
-
-                                Box(modifier = Modifier.width(1.dp).height(14.dp).background(Color.White.copy(alpha = 0.28f)))
-
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                ) {
-                                    Icon(Icons.Default.Air, contentDescription = null, tint = Color(0xFFE0F7FA), modifier = Modifier.size(14.dp))
-                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                        Text(
-                                            text = cur?.windSpeed?.let { "${it.roundToInt()} km/h" } ?: "—",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = Color.White,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                        )
-                                    }
-                                }
-                            }
-
-                            Spacer(Modifier.width(6.dp))
-
-                            Surface(
-                                color = statusColor.copy(alpha = 0.94f),
-                                shape = RoundedCornerShape(999.dp),
-                            ) {
-                                Text(
-                                    text = statusShort,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                )
-                            }
+                            Text(
+                                text = heroSubtitle,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = 14.5.sp,
+                                    lineHeight = 22.sp,
+                                    fontWeight = FontWeight.Light,
+                                ),
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                modifier = Modifier.alpha(0f),
+                            )
+                            Text(
+                                text = buildString {
+                                    append(heroSubtitle.take(typedSubLen))
+                                    if (typingSub && cursorAlpha > 0.45f) append("|")
+                                },
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = 14.5.sp,
+                                    lineHeight = 22.sp,
+                                    fontWeight = FontWeight.Light,
+                                ),
+                                color = Color.White.copy(alpha = 0.94f),
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                            )
                         }
                     }
 
-                    // Floating White Glass Search Pill
+                    // Clean floating white search pill along bottom edge of Hero
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .shadow(14.dp, RoundedCornerShape(20.dp), ambientColor = Color.Black.copy(alpha = 0.18f))
+                            .shadow(14.dp, RoundedCornerShape(20.dp), ambientColor = Color.Black.copy(alpha = 0.2f))
                             .clip(RoundedCornerShape(20.dp))
                             .background(Color.White)
                             .springClickable(scaleDown = 0.98f, onClick = onOpenExploreSearch)
@@ -529,80 +519,15 @@ fun HomeScreen(
             }
         }
 
-        // 3. Municipality & Memory Spotlight Card (Sea & Map Bento cards removed per user request)
+        // 3. Rectangular Live Weather & Sea Card (calm animated graphic & waves, tap -> full WeatherMarineScreen)
         item {
-            Column(
+            WeatherSeaHomeCard(
+                weather = weather,
+                loading = weatherLoading,
+                s = s,
+                onClick = onOpenWeather,
                 modifier = Modifier.padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    shadowElevation = 4.dp,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .springClickable { onOpenMunicipality(0) },
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(50.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(
-                                            palette.primary.copy(alpha = 0.16f),
-                                            palette.secondary.copy(alpha = 0.22f),
-                                        )
-                                    )
-                                ),
-                        ) {
-                            DuotoneMunicipalityIcon(
-                                primary = palette.primary,
-                                primaryDark = palette.primaryDark,
-                                accent = palette.accent,
-                                modifier = Modifier.size(28.dp),
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = if (s.isArabic) "بلدية شطايبي والذاكرة" else "Commune & Mémoire",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = if (s.isArabic) "الخدمات · الرؤساء · التاريخ · الأرشيف" else "Services · Présidents · Histoire · Archives",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(palette.primary),
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                }
-            }
+            )
         }
 
         // 4. Custom Duotone Quick Shortcuts Grid (4 equal squircle tiles)
@@ -775,13 +700,18 @@ fun HomeScreen(
             }
         }
 
-        // 6. Active Seasonal Notice Strip (strictly filtered by date)
+        // 6. Calm Styled Event Card (5 admin-selectable types with custom elegant icons)
         if (activeEvent != null) {
             item {
+                val evStyle = styleForEventType(activeEvent.eventType)
+                val bgCol = if (isDark) evStyle.bgDark else evStyle.bgLight
+                val borderCol = if (isDark) evStyle.borderDark else evStyle.borderLight
+                val badgeBg = if (isDark) evStyle.badgeBgDark else evStyle.badgeBgLight
+
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = palette.accent.copy(alpha = 0.12f),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, palette.accent.copy(alpha = 0.28f)),
+                    shape = RoundedCornerShape(24.dp),
+                    color = bgCol,
+                    border = BorderStroke(1.dp, borderCol),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
@@ -794,17 +724,37 @@ fun HomeScreen(
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(palette.accent),
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(badgeBg),
                         ) {
-                            Icon(Icons.Default.Warning, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                            EventCustomIcon(
+                                type = activeEvent.eventType,
+                                tint = evStyle.accent,
+                                modifier = Modifier.size(26.dp),
+                            )
                         }
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.weight(1f)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
+                            Surface(
+                                color = badgeBg,
+                                shape = RoundedCornerShape(999.dp),
+                            ) {
+                                Text(
+                                    text = if (s.isArabic) evStyle.labelAr else evStyle.labelFr,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = evStyle.accent,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                )
+                            }
                             Text(
                                 text = if (s.isArabic) activeEvent.titleAr else activeEvent.titleFr,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                             )
                             Text(
                                 text = if (s.isArabic) activeEvent.bodyAr else activeEvent.bodyFr,
@@ -826,7 +776,7 @@ fun HomeScreen(
                     shape = RoundedCornerShape(26.dp),
                     color = MaterialTheme.colorScheme.surface,
                     shadowElevation = 4.dp,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
@@ -898,7 +848,7 @@ private fun QuickDuotoneTile(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 3.dp,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
         modifier = modifier.springClickable(scaleDown = 0.93f, onClick = onClick),
     ) {
         Column(

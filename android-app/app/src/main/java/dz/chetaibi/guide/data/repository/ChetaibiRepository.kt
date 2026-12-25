@@ -7,6 +7,8 @@ import dz.chetaibi.guide.data.local.AppDatabase
 import dz.chetaibi.guide.data.local.ArchivePhotoEntity
 import dz.chetaibi.guide.data.local.CategoryEntity
 import dz.chetaibi.guide.data.local.ChetaibiSeedData
+import dz.chetaibi.guide.data.local.DirectoryItemEntity
+import dz.chetaibi.guide.data.local.DirectorySeedData
 import dz.chetaibi.guide.data.local.EmergencyContactEntity
 import dz.chetaibi.guide.data.local.EventEntity
 import dz.chetaibi.guide.data.local.FavoriteEntity
@@ -53,6 +55,7 @@ class ChetaibiRepository(
     val archivePhotos: Flow<List<ArchivePhotoEntity>> = dao.observeArchivePhotos()
     val thenAndNow: Flow<List<ThenAndNowEntity>> = dao.observeThenAndNow()
     val announcements: Flow<List<AnnouncementEntity>> = dao.observeAnnouncements()
+    val directoryItems: Flow<List<DirectoryItemEntity>> = dao.observeDirectoryItems()
     val favoriteIds: Flow<List<String>> = dao.observeFavoriteIds()
     val pendingCount: Flow<Int> = dao.observePendingCount()
 
@@ -79,6 +82,9 @@ class ChetaibiRepository(
             }
             if (dao.countThenAndNow() == 0) {
                 dao.upsertThenAndNow(MunicipalSeedData.thenAndNow)
+            }
+            if (dao.countDirectoryItems() == 0) {
+                dao.upsertDirectoryItems(DirectorySeedData.items)
             }
         }
     }
@@ -401,6 +407,30 @@ class ChetaibiRepository(
                     )
                 }
                 if (activeAnn.isNotEmpty()) dao.upsertAnnouncements(activeAnn)
+
+                val activeDir = mutableListOf<DirectoryItemEntity>()
+                for (d in response.directoryItems) {
+                    if (d.deletedAt != null || !d.isPublished) dao.deleteDirectoryItemById(d.id)
+                    else activeDir.add(
+                        DirectoryItemEntity(
+                            id = d.id,
+                            nameAr = d.nameAr,
+                            nameFr = d.nameFr.ifBlank { d.nameAr },
+                            category = d.category,
+                            descriptionAr = d.descriptionAr,
+                            descriptionFr = d.descriptionFr.ifBlank { d.descriptionAr },
+                            addressAr = d.addressAr,
+                            phone = d.phone,
+                            openingHoursAr = d.openingHoursAr,
+                            latitude = d.latitude,
+                            longitude = d.longitude,
+                            sortOrder = d.sortOrder,
+                            isPublished = d.isPublished,
+                            version = d.version,
+                        )
+                    )
+                }
+                if (activeDir.isNotEmpty()) dao.upsertDirectoryItems(activeDir)
             }
 
             prefs.updateSyncCursor(response.latestVersion, response.serverTime)
