@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -65,6 +65,7 @@ fun ThenAndNowSlider(
     serverApiBase: String,
     modifier: Modifier = Modifier,
     height: Dp = 230.dp,
+    isArabic: Boolean = true,
 ) {
     var rawFraction by remember { mutableFloatStateOf(0.5f) }
     val fraction by animateFloatAsState(targetValue = rawFraction, label = "split")
@@ -150,7 +151,7 @@ fun ThenAndNowSlider(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Default.CompareArrows,
+                    imageVector = androidx.compose.material.icons.Icons.AutoMirrored.Filled.CompareArrows,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(20.dp),
@@ -190,18 +191,18 @@ fun ThenAndNowSlider(
                 )
             }
 
-            // Subtle drag hint pill at bottom
+            // Subtle localized drag hint pill at bottom
             Row(
                 horizontalArrangement = Arrangement.Center,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 10.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(Color.Black.copy(alpha = 0.45f))
+                    .background(Color.Black.copy(alpha = 0.52f))
                     .padding(horizontal = 12.dp, vertical = 4.dp),
             ) {
                 Text(
-                    text = "← اسحب للمقارنة / Glisser →",
+                    text = if (isArabic) "← اسحب للمقارنة →" else "← Glisser pour comparer →",
                     style = MaterialTheme.typography.labelSmall,
                     color = Color.White.copy(alpha = 0.95f),
                 )

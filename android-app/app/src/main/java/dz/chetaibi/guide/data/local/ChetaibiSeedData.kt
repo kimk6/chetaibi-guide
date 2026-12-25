@@ -137,8 +137,8 @@ object ChetaibiSeedData {
             slug = "sidi-akkacha-bay",
             nameAr = "خليج وقرية سيدي عكاشة",
             nameFr = "Baie & Village de Sidi Akkacha",
-            summaryAr = "خليج بري وموقع تاريخي روماني قديم (Muharur) ذو مكانة روحية عند السكان.",
-            summaryFr = "Crique préservée et ancien relais romain (Muharur), lieu chargé d’histoire.",
+            summaryAr = "خليج بري وموقع تاريخي روماني قديم ذو مكانة روحية عند السكان.",
+            summaryFr = "Crique préservée et ancien relais romain, lieu chargé d’histoire.",
             descriptionAr = "تقع غرب شطايبي بنحو 8 كم، وتجمع بين الشاطئ البكر والذاكرة التاريخية؛ كانت محطة رومانية على الطريق الساحلي ومأوى خلال مقاومة سي زغدود عام 1841، وتضم ضريح سيدي عكاشة.",
             descriptionFr = "À environ 8 km à l’ouest de Chétaïbi, Sidi Akkacha mêle plage sauvage et mémoire historique (étape romaine Muharur et refuge de Si Zeghdoud en 1841).",
             tipsAr = "التغطية الهاتفية تضعف هنا؛ اعتمد على الخريطة المحفوظة دون إنترنت.",
@@ -255,7 +255,7 @@ object ChetaibiSeedData {
             id = "plc-cap-de-fer",
             categoryId = "cat-nature",
             slug = "cap-de-fer-lighthouse",
-            nameAr = "رأس الحديد ومنارة 1907 (رحلة مجاورة)",
+            nameAr = "رأس الحديد ومنارة 1907",
             nameFr = "Cap de Fer & Phare de 1907 (Excursion)",
             summaryAr = "الطرف الغربي لكتلة إيدوغ ومنارة تاريخية قرب أقصى نقطة شمال البر الجزائري.",
             summaryFr = "Extrémité occidentale du massif de l’Edough et phare historique (Skikda).",
@@ -397,7 +397,7 @@ object ChetaibiSeedData {
             durationMinutes = 420,
             difficulty = "rugged",
             imageKey = "chetaibi_cap_de_fer",
-            stopsJson = """[{"placeId":"plc-fontaine-romaine","order":1,"noteAr":"صخرة رأس الأسد والآثار الساحلية.","noteFr":"Côte rocheuse antique."},{"placeId":"plc-baie-ouest","order":2,"noteAr":"إطلالة الخليج الغربي الفيروزية.","noteFr":"Panorama sur la Baie Ouest."},{"placeId":"plc-sidi-akkacha","order":3,"noteAr":"محطة Muharur الرومانية وخليج سيدي عكاشة.","noteFr":"Halte historique à Sidi Akkacha."},{"placeId":"plc-cap-de-fer","order":4,"noteAr":"رأس الحديد (يتطلب سيارة).","noteFr":"Cap de Fer (voiture nécessaire)."}]""",
+            stopsJson = """[{"placeId":"plc-fontaine-romaine","order":1,"noteAr":"صخرة رأس الأسد والآثار الساحلية.","noteFr":"Côte rocheuse antique."},{"placeId":"plc-baie-ouest","order":2,"noteAr":"إطلالة الخليج الغربي الفيروزية.","noteFr":"Panorama sur la Baie Ouest."},{"placeId":"plc-sidi-akkacha","order":3,"noteAr":"محطة رومانية تاريخية وخليج سيدي عكاشة.","noteFr":"Halte historique à Sidi Akkacha."},{"placeId":"plc-cap-de-fer","order":4,"noteAr":"رأس الحديد (يتطلب سيارة).","noteFr":"Cap de Fer (voiture nécessaire)."}]""",
             version = 1,
         ),
         ItineraryEntity(
@@ -416,9 +416,9 @@ object ChetaibiSeedData {
     )
 
     val events = listOf(
-        EventEntity("evt-summer-safety", "تذكير سلامة موسم الاصطياف", "Rappel sécurité saison estivale", "تحقق دائماً من القائمة الولائية للشواطئ المسموحة والمحروسة قبل السباحة، واحفظ غابات إيدوغ من خطر الحرائق.", "Vérifiez toujours la liste officielle de la wilaya des plages autorisées et protégez la forêt d’Edough des incendies.", "alert", "2026-06-01", "2026-09-30", 1),
+        EventEntity("evt-summer-safety", "تذكير سلامة موسم الاصطياف", "Rappel sécurité saison estivale", "تحقق دائماً من القائمة الولائية للشواطئ المسموحة والمحروسة قبل السباحة، واحفظ غابات إيدوغ من خطر الحرائق.", "Vérifiez toujours la liste officielle de la wilaya des plages autorisées et protégez la forêt d’Edough des incendies.", "alert", "2026-06-02", "2026-09-30", 1),
         EventEntity("evt-fantasia-tradition", "التراث المحلي: مواسم سيدي بوفرنانة", "Tradition : Moussem de Sidi Boufernana", "تحتفي الذاكرة المحلية بمواسم شعبية وفنتازيا سنوية. تابع التواريخ الرسمية عند إعلانها.", "La mémoire locale célèbre des rendez-vous traditionnels et fantasias annuelles.", "heritage", null, null, 1),
-        EventEntity("evt-winter-hiking", "موسم الاستكشاف الخريفي والشتوي", "Saison randonnée hors été", "أشهر الربيع والخريف مثالية للمشي الساحلي وتصوير الميناء بعيداً عن الازدحام الصيفي.", "Le printemps et l’automne sont idéaux pour la randonnée côtière et la photographie.", "season", "2026-10-01", "2027-05-31", 1),
+        EventEntity("evt-winter-hiking", "موسم الاستكشاف الخريفي والشتوي", "Saison randonnée hors été", "أشهر الشتاء والربيع مثالية للمشي الساحلي وتصوير الميناء وغابات إيدوغ بعيداً عن ازدحام الصيف.", "L’hiver et le printemps sont idéaux pour la randonnée côtière et la photographie.", "season", "2026-10-01", "2027-06-01", 1),
     )
 
     val emergencyContacts = listOf(
@@ -432,10 +432,10 @@ object ChetaibiSeedData {
     )
 
     val historyEntries = listOf(
-        HistoryEntryEntity("hst-roman", "العهد الروماني", "Époque romaine", "القرون الأولى م", "تاكاتوا (Tacatua) ومقالع البورفير", "Tacatua et le commerce antique", "كانت شطايبي مرفأً رومانياً طبيعياً ونقطة انطلاق طريق ساحلي يمر عبر سيدي عكاشة ورأس الحديد، واشتهرت بتصدير الصخور البركانية نحو روما.", "Port naturel romain et départ d’une voie côtière vers Muharur et Zacca, connu pour l’exportation du porphyre.", 1, "Wikipedia EN/FR/AR"),
-        HistoryEntryEntity("hst-tekkouch", "العهد الأمازيغي والإسلامي", "Période berbère & musulmane", "القرون الوسطى", "تيكوش / تكوش (Tekkouch)", "Tekkouch", "عُرفت باسم تكوش المستمد من التسمية الأمازيغية تيكوش، وارتبط خليج سيدي عكاشة بذاكرة المنطقة.", "Nommée Tekkouch d’après l’amazigh Teccuche, étroitement liée à la baie de Sidi Akkacha.", 2, "Wikipedia AR/EN"),
-        HistoryEntryEntity("hst-resistance", "المقاومة الشعبية", "Résistance populaire", "1830–1841", "إمداد عنابة وثورة سي زغدود", "Soutien à Annaba & Si Zeghdoud", "في 1830 أمدّت قوارب تكوش عنابة ليلاً بالمؤن، وفي 1841 احتضنت إيدوغ وسيدي عكاشة مقاومة سي زغدود.", "En 1830, des barques ravitaillaient Annaba la nuit ; en 1841, Sidi Akkacha accueillit Si Zeghdoud.", 3, "Wikipedia EN"),
-        HistoryEntryEntity("hst-herbillon", "الفترة الاستعمارية", "Période coloniale", "1869–1962", "Herbillon والربط البحري", "Herbillon", "أُطلق عليها اسم Herbillon وكانت السفينة Le Caramy تربطها بحرياً بعنابة (Bône).", "Rebaptisée Herbillon, reliée à Bône par le navire Le Caramy.", 4, "Wikipedia AR/EN"),
-        HistoryEntryEntity("hst-independence", "بعد الاستقلال", "Indépendance", "1962–اليوم", "شطايبي تكريماً للشهيد شطايبي عمار", "Chétaïbi", "حملت اسم شطايبي تخليداً للشهيد شطايبي عمار لتصبح وجهة ساحلية هادئة غرب عنابة.", "Nommée Chétaïbi en hommage au martyr Chétaïbi Ammar.", 5, "Wikipedia AR/EN"),
+        HistoryEntryEntity("hst-roman", "العهد الروماني", "Époque romaine", "القرون الأولى م", "تاكاتوا ومقالع البورفير", "Tacatua et le commerce antique", "كانت شطايبي مرفأً رومانياً طبيعياً ونقطة انطلاق طريق ساحلي يمر غرباً عبر سيدي عكاشة ورأس الحديد، واشتهرت بتصدير الصخور البركانية نحو روما.", "Port naturel romain et départ d’une voie côtière vers Muharur et Zacca, connu pour l’exportation du porphyre.", 1, ""),
+        HistoryEntryEntity("hst-tekkouch", "العهد الأمازيغي والإسلامي", "Période berbère & musulmane", "القرون الوسطى", "تيكوش", "Tekkouch", "عُرفت باسم تكوش المستمد من التسمية الأمازيغية تيكوش، وارتبط خليج سيدي عكاشة بذاكرة المنطقة.", "Nommée Tekkouch d’après l’amazigh Teccuche, étroitement liée à la baie de Sidi Akkacha.", 2, ""),
+        HistoryEntryEntity("hst-resistance", "المقاومة الشعبية", "Résistance populaire", "1830 - 1841", "إمداد عنابة وثورة سي زغدود", "Soutien à Annaba & Si Zeghdoud", "في 1830 أمدّت قوارب تكوش عنابة ليلاً بالمؤن، وفي 1841 احتضنت إيدوغ وسيدي عكاشة مقاومة سي زغدود.", "En 1830, des barques ravitaillaient Annaba la nuit ; en 1841, Sidi Akkacha accueillit Si Zeghdoud.", 3, ""),
+        HistoryEntryEntity("hst-herbillon", "الفترة الاستعمارية", "Période coloniale", "1869 - 1962", "هيربيون والربط البحري", "Herbillon", "أُطلق عليها خلال الفترة الاستعمارية اسم «هيربيون»، وكانت الباخرة البحرية تربطها بعنابة، وشُيّد مقر البلدية عام 1930.", "Rebaptisée Herbillon, reliée à Bône par le navire Le Caramy.", 4, ""),
+        HistoryEntryEntity("hst-independence", "بعد الاستقلال", "Indépendance", "1962 - اليوم", "شطايبي تكريماً للشهيد شطايبي عمار", "Chétaïbi", "حملت اسم شطايبي تخليداً للشهيد شطايبي عمار لتصبح وجهة ساحلية هادئة غرب عنابة.", "Nommée Chétaïbi en hommage au martyr Chétaïbi Ammar.", 5, ""),
     )
 }

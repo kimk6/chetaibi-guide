@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -134,6 +135,7 @@ fun PlaceDetailScreen(
                 onClick = onBack,
                 modifier = Modifier
                     .align(Alignment.TopStart)
+                    .statusBarsPadding()
                     .padding(14.dp)
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.92f)),
@@ -144,6 +146,7 @@ fun PlaceDetailScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .align(Alignment.TopEnd)
+                    .statusBarsPadding()
                     .padding(14.dp),
             ) {
                 IconButton(
@@ -198,11 +201,32 @@ fun PlaceDetailScreen(
             modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(if (s.isArabic) place.nameAr else place.nameFr, style = MaterialTheme.typography.headlineMedium)
+            val rawName = if (s.isArabic) place.nameAr else place.nameFr
+            val isExcursion = place.id == "plc-cap-de-fer" || rawName.contains("رحلة مجاورة") || rawName.contains("Excursion", ignoreCase = true)
+            val displayName = rawName
+                .replace("(رحلة مجاورة)", "")
+                .replace("(Excursion)", "", ignoreCase = true)
+                .trim()
+            Text(displayName, style = MaterialTheme.typography.headlineMedium)
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 VerificationBadge(place.verificationStatus, s)
-                SwimStatusBadge(place.swimmingStatus, s)
+                if (isExcursion) {
+                    Surface(
+                        color = SandGold.copy(alpha = 0.25f),
+                        shape = RoundedCornerShape(999.dp),
+                    ) {
+                        Text(
+                            text = if (s.isArabic) "رحلة مجاورة" else "Excursion voisine",
+                            color = Color(0xFF5D3A08),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                } else {
+                    SwimStatusBadge(place.swimmingStatus, s)
+                }
             }
 
             // 3-stat summary strip

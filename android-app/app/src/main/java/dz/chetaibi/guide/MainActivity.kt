@@ -3,6 +3,7 @@ package dz.chetaibi.guide
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -14,6 +15,7 @@ import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,11 +52,15 @@ import dz.chetaibi.guide.ui.screens.RoutesAndHistoryScreen
 import dz.chetaibi.guide.ui.screens.SettingsScreen
 import dz.chetaibi.guide.ui.screens.WeatherMarineScreen
 import dz.chetaibi.guide.ui.theme.ChetaibiTheme
+import dz.chetaibi.guide.ui.theme.TealBright
+import dz.chetaibi.guide.ui.theme.TealContainer
+import dz.chetaibi.guide.ui.theme.TealDeep
 
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
             ChetaibiRoot(viewModel)
@@ -104,31 +110,41 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                 val currentRoute = backStack?.destination?.route
 
                 val topRoutes = setOf("home", "explore", "map", "heritage", "more")
+                val navItemColors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = if (darkMode) androidx.compose.ui.graphics.Color.White else TealDeep,
+                    selectedTextColor = if (darkMode) androidx.compose.ui.graphics.Color(0xFFBCEEF4) else TealDeep,
+                    indicatorColor = if (darkMode) TealBright.copy(alpha = 0.28f) else TealContainer,
+                    unselectedIconColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                )
 
                 Scaffold(
                     bottomBar = {
                         if (currentRoute in topRoutes) {
                             NavigationBar(
                                 containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface,
-                                tonalElevation = 6.dp,
+                                tonalElevation = 4.dp,
                             ) {
                                 NavigationBarItem(
                                     selected = currentRoute == "home",
                                     onClick = { navController.navigate("home") { popUpTo("home") { inclusive = false }; launchSingleTop = true } },
                                     icon = { Icon(Icons.Default.Home, contentDescription = s.navHome) },
                                     label = { Text(s.navHome) },
+                                    colors = navItemColors,
                                 )
                                 NavigationBarItem(
                                     selected = currentRoute == "explore",
                                     onClick = { navController.navigate("explore") { popUpTo("home") { inclusive = false }; launchSingleTop = true } },
                                     icon = { Icon(Icons.Default.Explore, contentDescription = s.navExplore) },
                                     label = { Text(s.navExplore) },
+                                    colors = navItemColors,
                                 )
                                 NavigationBarItem(
                                     selected = currentRoute == "map",
                                     onClick = { navController.navigate("map") { popUpTo("home") { inclusive = false }; launchSingleTop = true } },
                                     icon = { Icon(Icons.Default.Map, contentDescription = s.navMap) },
                                     label = { Text(s.navMap) },
+                                    colors = navItemColors,
                                 )
                                 NavigationBarItem(
                                     selected = currentRoute == "heritage",
@@ -138,12 +154,14 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                     },
                                     icon = { Icon(Icons.Default.AccountBalance, contentDescription = s.navRoutes) },
                                     label = { Text(s.navRoutes) },
+                                    colors = navItemColors,
                                 )
                                 NavigationBarItem(
                                     selected = currentRoute == "more",
                                     onClick = { navController.navigate("more") { popUpTo("home") { inclusive = false }; launchSingleTop = true } },
                                     icon = { Icon(Icons.Default.MoreHoriz, contentDescription = s.navMore) },
                                     label = { Text(s.navMore) },
+                                    colors = navItemColors,
                                 )
                             }
                         }
@@ -152,7 +170,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                     NavHost(
                         navController = navController,
                         startDestination = "home",
-                        modifier = Modifier.padding(padding),
+                        modifier = Modifier.padding(bottom = padding.calculateBottomPadding()),
                     ) {
                         composable("home") {
                             HomeScreen(
@@ -210,6 +228,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                         composable("map") {
                             MapScreen(
                                 places = places,
+                                categories = categories,
                                 serverApiBase = internalMediaBase,
                                 s = s,
                                 onOpenPlace = { id -> navController.navigate("place/$id") },

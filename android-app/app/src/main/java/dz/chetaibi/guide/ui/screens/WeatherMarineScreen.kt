@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -161,6 +162,121 @@ private fun shortDayName(dateIso: String, index: Int, isArabic: Boolean): String
 }
 
 /**
+ * Custom crisp composite weather illustration (fixes Sun-only icon for partly cloudy).
+ */
+@Composable
+fun WeatherCompositeIcon(
+    code: Int,
+    isDay: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val sunColor = Color(0xFFFFC857)
+        val cloudLight = Color(0xFFF2F7F9)
+        val cloudShade = Color(0xFFC8DCE2)
+        val rainColor = Color(0xFF64D2FF)
+
+        when {
+            code == 0 -> {
+                if (isDay) {
+                    drawCircle(sunColor.copy(alpha = 0.25f), radius = w * 0.46f, center = Offset(w * 0.5f, h * 0.5f))
+                    drawCircle(sunColor, radius = w * 0.28f, center = Offset(w * 0.5f, h * 0.5f))
+                    for (i in 0 until 8) {
+                        val a = Math.toRadians(i * 45.0)
+                        drawLine(
+                            sunColor,
+                            Offset(w * 0.5f + cos(a).toFloat() * w * 0.34f, h * 0.5f + sin(a).toFloat() * h * 0.34f),
+                            Offset(w * 0.5f + cos(a).toFloat() * w * 0.44f, h * 0.5f + sin(a).toFloat() * h * 0.44f),
+                            strokeWidth = w * 0.06f,
+                            cap = StrokeCap.Round,
+                        )
+                    }
+                } else {
+                    drawCircle(Color(0xFFEBF4F8), radius = w * 0.30f, center = Offset(w * 0.48f, h * 0.5f))
+                    drawCircle(Color(0xFF0E2D45), radius = w * 0.25f, center = Offset(w * 0.62f, h * 0.42f))
+                    drawCircle(sunColor, radius = w * 0.05f, center = Offset(w * 0.78f, h * 0.28f))
+                    drawCircle(Color.White.copy(alpha = 0.85f), radius = w * 0.04f, center = Offset(w * 0.22f, h * 0.30f))
+                }
+            }
+            code in 1..2 -> {
+                // Sun/Moon peeking behind fluffy cloud (true partly cloudy!)
+                if (isDay) {
+                    drawCircle(sunColor.copy(alpha = 0.28f), radius = w * 0.30f, center = Offset(w * 0.65f, h * 0.34f))
+                    drawCircle(sunColor, radius = w * 0.20f, center = Offset(w * 0.65f, h * 0.34f))
+                } else {
+                    drawCircle(Color(0xFFEBF4F8), radius = w * 0.20f, center = Offset(w * 0.66f, h * 0.32f))
+                    drawCircle(Color(0xFF0E2D45), radius = w * 0.16f, center = Offset(w * 0.74f, h * 0.27f))
+                }
+                drawCircle(cloudLight, radius = w * 0.22f, center = Offset(w * 0.34f, h * 0.58f))
+                drawCircle(cloudLight, radius = w * 0.25f, center = Offset(w * 0.52f, h * 0.50f))
+                drawCircle(cloudLight, radius = w * 0.18f, center = Offset(w * 0.68f, h * 0.60f))
+                drawRoundRect(
+                    cloudLight,
+                    topLeft = Offset(w * 0.20f, h * 0.56f),
+                    size = androidx.compose.ui.geometry.Size(w * 0.58f, h * 0.24f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(h * 0.12f, h * 0.12f),
+                )
+            }
+            code >= 95 -> {
+                drawCircle(cloudShade, radius = w * 0.21f, center = Offset(w * 0.32f, h * 0.44f))
+                drawCircle(cloudShade, radius = w * 0.24f, center = Offset(w * 0.52f, h * 0.36f))
+                drawCircle(cloudShade, radius = w * 0.18f, center = Offset(w * 0.70f, h * 0.46f))
+                drawRoundRect(
+                    cloudShade,
+                    topLeft = Offset(w * 0.18f, h * 0.42f),
+                    size = androidx.compose.ui.geometry.Size(w * 0.64f, h * 0.22f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(h * 0.11f, h * 0.11f),
+                )
+                val bolt = Path().apply {
+                    moveTo(w * 0.52f, h * 0.60f)
+                    lineTo(w * 0.42f, h * 0.78f)
+                    lineTo(w * 0.52f, h * 0.78f)
+                    lineTo(w * 0.46f, h * 0.96f)
+                    lineTo(w * 0.62f, h * 0.73f)
+                    lineTo(w * 0.51f, h * 0.73f)
+                    close()
+                }
+                drawPath(bolt, sunColor)
+            }
+            code in 51..82 -> {
+                drawCircle(cloudLight, radius = w * 0.21f, center = Offset(w * 0.32f, h * 0.44f))
+                drawCircle(cloudLight, radius = w * 0.24f, center = Offset(w * 0.52f, h * 0.36f))
+                drawCircle(cloudLight, radius = w * 0.18f, center = Offset(w * 0.70f, h * 0.46f))
+                drawRoundRect(
+                    cloudLight,
+                    topLeft = Offset(w * 0.18f, h * 0.42f),
+                    size = androidx.compose.ui.geometry.Size(w * 0.64f, h * 0.22f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(h * 0.11f, h * 0.11f),
+                )
+                for (rx in listOf(0.32f, 0.50f, 0.68f)) {
+                    drawLine(
+                        rainColor,
+                        Offset(w * rx, h * 0.70f),
+                        Offset(w * (rx - 0.05f), h * 0.88f),
+                        strokeWidth = w * 0.06f,
+                        cap = StrokeCap.Round,
+                    )
+                }
+            }
+            else -> {
+                drawCircle(cloudShade, radius = w * 0.20f, center = Offset(w * 0.62f, h * 0.42f))
+                drawCircle(cloudLight, radius = w * 0.22f, center = Offset(w * 0.34f, h * 0.54f))
+                drawCircle(cloudLight, radius = w * 0.25f, center = Offset(w * 0.52f, h * 0.46f))
+                drawCircle(cloudLight, radius = w * 0.18f, center = Offset(w * 0.70f, h * 0.56f))
+                drawRoundRect(
+                    cloudLight,
+                    topLeft = Offset(w * 0.20f, h * 0.52f),
+                    size = androidx.compose.ui.geometry.Size(w * 0.62f, h * 0.24f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(h * 0.12f, h * 0.12f),
+                )
+            }
+        }
+    }
+}
+
+/**
  * Compact flagship live Weather & Sea preview card for HomeScreen.
  */
 @Composable
@@ -192,7 +308,6 @@ fun WeatherSeaCompactCard(
             .background(Brush.linearGradient(bgColors))
             .clickable(onClick = onClick),
     ) {
-        // Animated Mediterranean wave strip at bottom of card
         val waveAmp = ((marine?.waveHeight ?: 0.6).coerceIn(0.2, 2.5) * 6.0).toFloat()
         Canvas(
             modifier = Modifier
@@ -238,7 +353,7 @@ fun WeatherSeaCompactCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top,
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (s.isArabic) "الطقس وحالة البحر · شطايبي" else "Météo & Mer · Chétaïbi",
                         style = MaterialTheme.typography.labelMedium,
@@ -246,7 +361,7 @@ fun WeatherSeaCompactCard(
                         fontWeight = FontWeight.SemiBold,
                     )
                     if (weather != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                 Text(
                                     text = "${cur?.temperature?.roundToInt() ?: "--"}°",
@@ -263,7 +378,7 @@ fun WeatherSeaCompactCard(
                                     fontWeight = FontWeight.Bold,
                                 )
                                 Text(
-                                    text = if (s.isArabic) "اضغط للتفاصيل والرسومات التفاعلية" else "Voir les prévisions interactives",
+                                    text = if (s.isArabic) "توقعات البحر والجو ←" else "Prévisions détaillées →",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Color(0xFFC4E7EE),
                                 )
@@ -289,15 +404,14 @@ fun WeatherSeaCompactCard(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(52.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.16f)),
+                        .background(Color.White.copy(alpha = 0.14f)),
                 ) {
-                    Icon(
-                        imageVector = wmoIcon(cur?.weatherCode ?: 1, cur?.isDay ?: true),
-                        contentDescription = null,
-                        tint = SandGold,
-                        modifier = Modifier.size(28.dp),
+                    WeatherCompositeIcon(
+                        code = cur?.weatherCode ?: 1,
+                        isDay = cur?.isDay ?: true,
+                        modifier = Modifier.size(38.dp),
                     )
                 }
             }
@@ -308,18 +422,21 @@ fun WeatherSeaCompactCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     MiniStatPill(
-                        Icons.Default.Waves,
-                        marine?.waveHeight?.let { String.format(java.util.Locale.US, "%.1f m", it) } ?: "—",
+                        icon = Icons.Default.Waves,
+                        label = null,
+                        value = marine?.waveHeight?.let { String.format(java.util.Locale.US, "%.1f m", it) } ?: "—",
                         modifier = Modifier.weight(1f),
                     )
                     MiniStatPill(
-                        Icons.Default.Air,
-                        "${cur?.windSpeed?.roundToInt() ?: 0} km/h",
+                        icon = Icons.Default.Air,
+                        label = null,
+                        value = "${cur?.windSpeed?.roundToInt() ?: 0} km/h",
                         modifier = Modifier.weight(1f),
                     )
                     MiniStatPill(
-                        Icons.Default.Thermostat,
-                        marine?.seaSurfaceTemp?.let { String.format(java.util.Locale.US, "بحر %.0f°", it) } ?: "—",
+                        icon = Icons.Default.Thermostat,
+                        label = if (s.isArabic) "الماء" else "Eau",
+                        value = marine?.seaSurfaceTemp?.let { String.format(java.util.Locale.US, "%.0f°", it) } ?: "—",
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -352,7 +469,7 @@ fun WeatherSeaCompactCard(
 }
 
 @Composable
-private fun MiniStatPill(icon: ImageVector, value: String, modifier: Modifier = Modifier) {
+private fun MiniStatPill(icon: ImageVector, label: String?, value: String, modifier: Modifier = Modifier) {
     Surface(
         color = Color.White.copy(alpha = 0.16f),
         shape = RoundedCornerShape(12.dp),
@@ -364,6 +481,14 @@ private fun MiniStatPill(icon: ImageVector, value: String, modifier: Modifier = 
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Icon(icon, contentDescription = null, tint = Color(0xFFE3F7FA), modifier = Modifier.size(14.dp))
+            if (!label.isNullOrBlank()) {
+                Text(
+                    text = label,
+                    color = Color(0xFFE3F7FA),
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                )
+            }
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Text(
                     text = value,
@@ -448,6 +573,7 @@ fun WeatherMarineScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .statusBarsPadding()
                         .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 36.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -489,11 +615,10 @@ fun WeatherMarineScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Icon(
-                                imageVector = wmoIcon(cur?.weatherCode ?: 0, cur?.isDay ?: true),
-                                contentDescription = null,
-                                tint = SandGold,
-                                modifier = Modifier.size(56.dp),
+                            WeatherCompositeIcon(
+                                code = cur?.weatherCode ?: 0,
+                                isDay = cur?.isDay ?: true,
+                                modifier = Modifier.size(68.dp),
                             )
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                 Text(
@@ -545,9 +670,10 @@ fun WeatherMarineScreen(
         }
 
         if (weather != null) {
-            // Sea Safety Advisory Banner
+            // Smart Seasonal Sea Safety & Boating Advisory Banner (June 2 – Sep 30 aware)
             item {
                 val badgeCol = adviceColor(advice?.level ?: "safe")
+                val seasonLabel = if (s.isArabic) weather.season.labelAr else weather.season.labelFr
                 Card(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = badgeCol.copy(alpha = 0.14f)),
@@ -556,31 +682,76 @@ fun WeatherMarineScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(CircleShape)
-                                .background(badgeCol),
-                        ) {
-                            Icon(Icons.Default.Waves, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (seasonLabel.isNotBlank()) {
+                            Surface(
+                                color = if (weather.season.isSwimmingSeason) Color(0xFF1B9E6D).copy(alpha = 0.18f) else Color(0xFF0C5E6E).copy(alpha = 0.16f),
+                                shape = RoundedCornerShape(999.dp),
+                            ) {
+                                Text(
+                                    text = seasonLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (weather.season.isSwimmingSeason) Color(0xFF127A54) else Color(0xFF0C5E6E),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                )
+                            }
                         }
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(CircleShape)
+                                    .background(badgeCol),
+                            ) {
+                                Icon(Icons.Default.Waves, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                            }
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    text = if (s.isArabic) (advice?.labelAr ?: "") else (advice?.labelFr ?: ""),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = if (s.isArabic) (advice?.adviceAr ?: "") else (advice?.adviceFr ?: ""),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        weather.boatingAdvice?.let { boat ->
+                            val boatCol = adviceColor(boat.level)
+                            Surface(
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(boatCol))
+                                    Text(
+                                        text = if (s.isArabic) "الصيد والقوارب: ${boat.labelAr}" else "Pêche & bateaux : ${boat.labelFr}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+                        }
+                        val bestWin = if (s.isArabic) weather.bestWindowAr else weather.bestWindowFr
+                        if (bestWin.isNotBlank()) {
                             Text(
-                                text = if (s.isArabic) (advice?.labelAr ?: "") else (advice?.labelFr ?: ""),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                text = if (s.isArabic) (advice?.adviceAr ?: "") else (advice?.adviceFr ?: ""),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                text = "★ $bestWin",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold,
                             )
                         }
                     }

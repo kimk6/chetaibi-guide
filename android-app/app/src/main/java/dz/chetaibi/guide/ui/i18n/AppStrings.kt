@@ -82,7 +82,7 @@ data class AppStrings(
 val ArabicStrings = AppStrings(
     isArabic = true,
     appTitle = "شطايبي",
-    appSubtitle = "البوابة الرسمية للبلدية والسياحة — ولاية عنابة",
+    appSubtitle = "دليل شطايبي — السياحة والبلدية",
     onboardingTitle1 = "مرحباً بكم في بلدية شطايبي",
     onboardingBody1 = "اكتشف شواطئ الخليج الغربي والرمال الذهبية، وتعرّف على مقر البلدية ورؤسائها وتاريخها العريق بين الأمس واليوم.",
     onboardingTitle2 = "دليلك الساحلي والبلدي في كل الأوقات",
@@ -161,7 +161,7 @@ val ArabicStrings = AppStrings(
 val FrenchStrings = AppStrings(
     isArabic = false,
     appTitle = "Chétaïbi",
-    appSubtitle = "Portail de la commune & du tourisme — Annaba",
+    appSubtitle = "Guide de Chétaïbi — Tourisme & Commune",
     onboardingTitle1 = "Bienvenue à Chétaïbi",
     onboardingBody1 = "Découvrez les plages de la Baie Ouest et des Sables d’Or, le siège de la commune, ses présidents d’APC et son histoire en images.",
     onboardingTitle2 = "Votre guide côtier & communal",

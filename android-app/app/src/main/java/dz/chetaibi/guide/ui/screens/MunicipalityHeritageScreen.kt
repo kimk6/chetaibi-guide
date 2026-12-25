@@ -9,8 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,24 +18,33 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Compare
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import dz.chetaibi.guide.ui.util.ChetaibiSeason
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -111,12 +118,12 @@ fun MunicipalityHeritageScreen(
     )
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Coastal gradient header
+        // Coastal header with fixed 4-tab bar (zero clipping on 'الأرشيف'!)
         Surface(
             color = TealDeep,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(modifier = Modifier.padding(top = 18.dp, bottom = 14.dp)) {
+            Column(modifier = Modifier.statusBarsPadding().padding(top = 14.dp, bottom = 12.dp)) {
                 Text(
                     text = if (s.isArabic) "بلدية شطايبي وذاكرتها" else "Commune & Mémoire",
                     style = MaterialTheme.typography.headlineSmall,
@@ -125,39 +132,46 @@ fun MunicipalityHeritageScreen(
                     modifier = Modifier.padding(horizontal = 18.dp),
                 )
                 Text(
-                    text = if (s.isArabic) "مقر البلدية · الرؤساء · التايم لاين · الأرشيف" else "APC · Présidents · Chronologie · Archives",
+                    text = if (s.isArabic) "مقر البلدية · الرؤساء · الخط الزمني · الأرشيف" else "APC · Présidents · Chronologie · Archives",
                     style = MaterialTheme.typography.bodySmall,
                     color = Color(0xFFD4EEF2),
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
                 )
                 Spacer(Modifier.height(12.dp))
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    items(tabs) { (label, icon, idx) ->
+                    tabs.forEach { (label, icon, idx) ->
                         val selected = activeTab == idx
                         Surface(
-                            color = if (selected) Color.White else Color.White.copy(alpha = 0.16f),
-                            shape = RoundedCornerShape(999.dp),
-                            modifier = Modifier.clickable { activeTab = idx },
+                            color = if (selected) Color.White else Color.White.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { activeTab = idx },
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
                             ) {
                                 Icon(
                                     icon,
                                     contentDescription = null,
                                     tint = if (selected) TealDeep else Color.White,
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(18.dp),
                                 )
                                 Text(
                                     text = label,
-                                    style = MaterialTheme.typography.labelLarge,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = if (selected) TealDeep else Color.White,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
@@ -230,6 +244,7 @@ fun MunicipalityHeritageScreen(
                     onClick = { lightboxArchive = null },
                     modifier = Modifier
                         .align(Alignment.TopEnd)
+                        .statusBarsPadding()
                         .padding(16.dp)
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.2f)),
@@ -265,6 +280,7 @@ fun MunicipalityHeritageScreen(
                         oldLabel = item.oldYearLabel,
                         newLabel = item.newYearLabel,
                         serverApiBase = serverApiBase,
+                        isArabic = s.isArabic,
                         height = 380.dp,
                     )
                     val desc = if (s.isArabic) item.descriptionAr else item.descriptionFr
@@ -277,6 +293,7 @@ fun MunicipalityHeritageScreen(
                     onClick = { fullscreenCompare = null },
                     modifier = Modifier
                         .align(Alignment.TopEnd)
+                        .statusBarsPadding()
                         .padding(16.dp)
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.18f)),
@@ -288,7 +305,6 @@ fun MunicipalityHeritageScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MunicipalityAndMayorsContent(
     profile: MunicipalityProfileEntity?,
@@ -297,6 +313,9 @@ private fun MunicipalityAndMayorsContent(
     s: AppStrings,
 ) {
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    var descExpanded by remember { mutableStateOf(false) }
+    var emailCopied by remember { mutableStateOf(false) }
     val services: List<String> = remember(profile?.servicesJson) {
         try {
             val type = object : TypeToken<List<String>>() {}.type
@@ -333,43 +352,70 @@ private fun MunicipalityAndMayorsContent(
                                     .fillMaxSize()
                                     .background(
                                         Brush.verticalGradient(
-                                            listOf(Color.Transparent, Color(0xFF072229).copy(alpha = 0.88f))
+                                            listOf(
+                                                Color(0xFF072229).copy(alpha = 0.25f),
+                                                Color.Transparent,
+                                                Color(0xFF072229).copy(alpha = 0.88f),
+                                            )
                                         )
                                     )
                             )
-                            Column(
+                            val founded = if (s.isArabic) profile.foundedNoteAr else profile.foundedNoteFr
+                            if (founded.isNotBlank()) {
+                                Surface(
+                                    color = SandGold,
+                                    shape = RoundedCornerShape(999.dp),
+                                    modifier = Modifier
+                                        .align(Alignment.TopStart)
+                                        .padding(14.dp),
+                                ) {
+                                    Text(
+                                        founded,
+                                        color = Color(0xFF10252A),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    )
+                                }
+                            }
+                            Text(
+                                if (s.isArabic) profile.nameAr else profile.nameFr,
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
                                 modifier = Modifier
                                     .align(Alignment.BottomStart)
                                     .padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                val founded = if (s.isArabic) profile.foundedNoteAr else profile.foundedNoteFr
-                                if (founded.isNotBlank()) {
-                                    Surface(color = SandGold, shape = RoundedCornerShape(999.dp)) {
-                                        Text(
-                                            founded,
-                                            color = Color(0xFF10252A),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                                        )
-                                    }
-                                }
-                                Text(
-                                    if (s.isArabic) profile.nameAr else profile.nameFr,
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
+                            )
                         }
 
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(
-                                if (s.isArabic) profile.descriptionAr else profile.descriptionFr,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
+                            val descText = if (s.isArabic) profile.descriptionAr else profile.descriptionFr
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    descText,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = if (descExpanded) Int.MAX_VALUE else 3,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (descText.length > 130) {
+                                    Text(
+                                        text = if (descExpanded) {
+                                            if (s.isArabic) "إخفاء" else "Réduire"
+                                        } else {
+                                            if (s.isArabic) "اقرأ المزيد" else "Lire la suite"
+                                        },
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = TealDeep,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .clickable { descExpanded = !descExpanded }
+                                            .padding(vertical = 2.dp),
+                                    )
+                                }
+                            }
 
                             // Address / Hours / Postal code rows
                             InfoLine(Icons.Default.LocationOn, "${if (s.isArabic) profile.addressAr else profile.addressFr} · ${profile.postalCode}")
@@ -378,7 +424,38 @@ private fun MunicipalityAndMayorsContent(
                                 InfoLine(Icons.Default.Schedule, hours)
                             }
                             if (profile.email.isNotBlank()) {
-                                InfoLine(Icons.Default.Email, profile.email, isLtr = true)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Icon(Icons.Default.Email, contentDescription = null, tint = TealDeep, modifier = Modifier.size(18.dp))
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                            Text(
+                                                profile.email,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            clipboard.setText(AnnotatedString(profile.email))
+                                            emailCopied = true
+                                        },
+                                        modifier = Modifier.size(34.dp),
+                                    ) {
+                                        Icon(
+                                            if (emailCopied) Icons.Default.Check else Icons.Default.ContentCopy,
+                                            contentDescription = if (s.isArabic) "نسخ البريد الإلكتروني" else "Copier l’e-mail",
+                                            tint = if (emailCopied) EdoughPine else TealDeep,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
                             }
 
                             // Action buttons
@@ -429,24 +506,46 @@ private fun MunicipalityAndMayorsContent(
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                 )
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    services.forEach { raw ->
-                                        val label = if (raw.contains("|")) {
-                                            if (s.isArabic) raw.substringBefore("|").trim() else raw.substringAfter("|").trim()
-                                        } else raw
-                                        Surface(
-                                            color = MaterialTheme.colorScheme.primaryContainer,
-                                            shape = RoundedCornerShape(999.dp),
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    services.chunked(2).forEach { pair ->
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier.fillMaxWidth(),
                                         ) {
-                                            Text(
-                                                label,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                            )
+                                            pair.forEach { raw ->
+                                                val label = if (raw.contains("|")) {
+                                                    if (s.isArabic) raw.substringBefore("|").trim() else raw.substringAfter("|").trim()
+                                                } else raw
+                                                Surface(
+                                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    modifier = Modifier.weight(1f),
+                                                ) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                                                    ) {
+                                                        Icon(
+                                                            Icons.Default.VerifiedUser,
+                                                            contentDescription = null,
+                                                            tint = TealDeep,
+                                                            modifier = Modifier.size(15.dp),
+                                                        )
+                                                        Text(
+                                                            label,
+                                                            style = MaterialTheme.typography.labelMedium,
+                                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            maxLines = 2,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            if (pair.size == 1) {
+                                                Spacer(Modifier.weight(1f))
+                                            }
                                         }
                                     }
                                 }
@@ -530,14 +629,12 @@ private fun MunicipalityAndMayorsContent(
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
                             )
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                Text(
-                                    if (s.isArabic) m.periodAr else m.periodFr,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = Color(0xFFBCEEF4),
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            }
+                            Text(
+                                ChetaibiSeason.formatPeriodRange(if (s.isArabic) m.periodAr else m.periodFr, s.isArabic),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color(0xFFBCEEF4),
+                                fontWeight = FontWeight.SemiBold,
+                            )
                             val bio = if (s.isArabic) m.bioAr else m.bioFr
                             if (bio.isNotBlank()) {
                                 Text(
@@ -591,22 +688,20 @@ private fun MunicipalityAndMayorsContent(
                                     shape = RoundedCornerShape(999.dp),
                                 ) {
                                     Text(
-                                        "#${m.sortOrder}",
+                                        if (s.isArabic) "العهدة ${m.sortOrder}" else "Mandat ${m.sortOrder}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                                         fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                     )
                                 }
                             }
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                Text(
-                                    if (s.isArabic) m.periodAr else m.periodFr,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            }
+                            Text(
+                                ChetaibiSeason.formatPeriodRange(if (s.isArabic) m.periodAr else m.periodFr, s.isArabic),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
                             val bio = if (s.isArabic) m.bioAr else m.bioFr
                             if (bio.isNotBlank()) {
                                 Text(bio, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -679,7 +774,7 @@ private fun HistoryTimelineContent(
                 // Vertical timeline rail + glowing node
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.width(34.dp),
+                    modifier = Modifier.width(24.dp),
                 ) {
                     Box(
                         modifier = Modifier
@@ -708,24 +803,42 @@ private fun HistoryTimelineContent(
                         .clickable { expandedId = if (expanded) null else h.id },
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Surface(color = TealDeep, shape = RoundedCornerShape(999.dp)) {
-                                Text(
-                                    h.yearRange,
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-                                )
+                        Row(
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Surface(color = TealDeep, shape = RoundedCornerShape(999.dp)) {
+                                    Text(
+                                        ChetaibiSeason.formatPeriodRange(h.yearRange, s.isArabic),
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                    )
+                                }
+                                Surface(color = SandGold.copy(alpha = 0.24f), shape = RoundedCornerShape(999.dp)) {
+                                    Text(
+                                        if (s.isArabic) h.eraLabelAr else h.eraLabelFr,
+                                        color = Color(0xFF5D3A08),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                    )
+                                }
                             }
-                            Surface(color = SandGold.copy(alpha = 0.24f), shape = RoundedCornerShape(999.dp)) {
-                                Text(
-                                    if (s.isArabic) h.eraLabelAr else h.eraLabelFr,
-                                    color = Color(0xFF5D3A08),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-                                )
-                            }
+                            Icon(
+                                imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
                         }
                         Text(
                             if (s.isArabic) h.titleAr else h.titleFr,
@@ -809,6 +922,7 @@ private fun ThenAndNowListContent(
                         oldLabel = item.oldYearLabel,
                         newLabel = item.newYearLabel,
                         serverApiBase = serverApiBase,
+                        isArabic = s.isArabic,
                         height = 230.dp,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {

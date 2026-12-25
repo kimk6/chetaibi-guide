@@ -306,11 +306,30 @@ data class WeatherDailyDto(
     @SerializedName("wind_speed_max") val windSpeedMax: Double? = null,
 )
 
+data class SeasonInfoDto(
+    val id: String = "off_season",
+    @SerializedName("is_swimming_season") val isSwimmingSeason: Boolean = false,
+    @SerializedName("label_ar") val labelAr: String = "",
+    @SerializedName("label_fr") val labelFr: String = "",
+    @SerializedName("dates_ar") val datesAr: String = "2 جوان – 30 سبتمبر",
+    @SerializedName("dates_fr") val datesFr: String = "2 juin – 30 septembre",
+)
+
+data class BoatingAdviceDto(
+    val level: String = "safe",
+    @SerializedName("label_ar") val labelAr: String = "",
+    @SerializedName("label_fr") val labelFr: String = "",
+)
+
 data class WeatherResponseDto(
     val location: WeatherLocationDto = WeatherLocationDto(),
+    val season: SeasonInfoDto = SeasonInfoDto(),
     val current: WeatherCurrentDto = WeatherCurrentDto(),
     val marine: MarineCurrentDto = MarineCurrentDto(),
     @SerializedName("sea_advice") val seaAdvice: SeaAdviceDto = SeaAdviceDto(),
+    @SerializedName("boating_advice") val boatingAdvice: BoatingAdviceDto? = null,
+    @SerializedName("best_window_ar") val bestWindowAr: String = "",
+    @SerializedName("best_window_fr") val bestWindowFr: String = "",
     val hourly: List<WeatherHourlyDto> = emptyList(),
     val daily: List<WeatherDailyDto> = emptyList(),
     @SerializedName("fetched_at") val fetchedAt: String = "",

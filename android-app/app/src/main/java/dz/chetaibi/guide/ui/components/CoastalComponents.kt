@@ -220,6 +220,11 @@ fun VerificationBadge(status: String, s: AppStrings) {
 
 @Composable
 fun SwimStatusBadge(status: String, s: AppStrings) {
+    if (!dz.chetaibi.guide.ui.util.ChetaibiSeason.isSwimmingSeasonNow()) {
+        val label = if (s.isArabic) "خارج موسم السباحة" else "Hors saison"
+        StatusPill(label, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
     val (label, bg, fg) = when (status) {
         "allowed" -> Triple(s.swimAllowed, EdoughPine.copy(alpha = 0.14f), EdoughPine)
         "caution" -> Triple(s.swimCaution, CautionAmber.copy(alpha = 0.14f), CautionAmber)
@@ -244,6 +249,13 @@ fun PlaceCard(
             GeoUtils.haversineKm(GeoUtils.CHETAIBI_CENTER_LAT, GeoUtils.CHETAIBI_CENTER_LNG, place.latitude, place.longitude)
         } else null
     }
+    val cleanTitle = remember(place.nameAr, place.nameFr, s.isArabic) {
+        (if (s.isArabic) place.nameAr else place.nameFr)
+            .replace("(رحلة مجاورة)", "")
+            .replace("(excursion voisine)", "")
+            .trim()
+    }
+    val isExcursion = place.id == "plc-cap-de-fer" || place.nameAr.contains("رحلة مجاورة")
 
     Card(
         modifier = modifier
@@ -263,7 +275,7 @@ fun PlaceCard(
                     imageUrl = place.imageUrl,
                     fallbackKey = place.imageKey,
                     serverApiBase = serverApiBase,
-                    contentDescription = if (s.isArabic) place.nameAr else place.nameFr,
+                    contentDescription = cleanTitle,
                     modifier = Modifier.fillMaxSize(),
                 )
                 Box(
@@ -321,22 +333,31 @@ fun PlaceCard(
             }
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text(
-                    text = if (s.isArabic) place.nameAr else place.nameFr,
+                    text = cleanTitle,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = if (s.isArabic) place.summaryAr else place.summaryFr,
+                    text = (if (s.isArabic) place.summaryAr else place.summaryFr).replace(" (Muharur)", "").replace("(Muharur)", ""),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (isExcursion) {
+                        StatusPill(
+                            if (s.isArabic) "رحلة مجاورة" else "Excursion voisine",
+                            SandGold.copy(alpha = 0.22f),
+                            Color(0xFF5D3A08),
+                        )
+                    }
                     VerificationBadge(place.verificationStatus, s)
-                    if (place.swimmingStatus != "not_applicable") {
+                    if (place.swimmingStatus != "not_applicable" && dz.chetaibi.guide.ui.util.ChetaibiSeason.isSwimmingSeasonNow()) {
+                        SwimStatusBadge(place.swimmingStatus, s)
+                    } else if (place.swimmingStatus != "not_applicable") {
                         SwimStatusBadge(place.swimmingStatus, s)
                     }
                 }

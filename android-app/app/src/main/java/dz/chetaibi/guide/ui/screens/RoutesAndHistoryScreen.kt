@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -53,6 +54,7 @@ import dz.chetaibi.guide.ui.i18n.AppStrings
 import dz.chetaibi.guide.ui.theme.EdoughPine
 import dz.chetaibi.guide.ui.theme.HarborTerracotta
 import dz.chetaibi.guide.ui.theme.TealDeep
+import dz.chetaibi.guide.ui.util.ChetaibiSeason
 
 private data class LocalStop(
     val placeId: String = "",
@@ -75,7 +77,7 @@ fun RoutesAndHistoryScreen(
     val stopListType = remember { object : TypeToken<List<LocalStop>>() {}.type }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (onBack != null) {
                     IconButton(onClick = onBack) {
@@ -179,7 +181,7 @@ fun RoutesAndHistoryScreen(
                     ) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                StatusPill(h.yearRange, HarborTerracotta.copy(alpha = 0.14f), HarborTerracotta)
+                                StatusPill(ChetaibiSeason.formatPeriodRange(h.yearRange, s.isArabic), HarborTerracotta.copy(alpha = 0.14f), HarborTerracotta)
                                 Text(if (s.isArabic) h.eraLabelAr else h.eraLabelFr, style = MaterialTheme.typography.labelMedium, color = TealDeep)
                             }
                             Text(if (s.isArabic) h.titleAr else h.titleFr, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
