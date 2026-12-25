@@ -84,7 +84,7 @@ interface GuideDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertMunicipalityProfile(profile: MunicipalityProfileEntity)
 
-    @Query("SELECT * FROM mayors ORDER BY sortOrder ASC")
+    @Query("SELECT * FROM mayors ORDER BY isCurrent DESC, sortOrder DESC")
     fun observeMayors(): Flow<List<MayorEntity>>
 
     @Query("SELECT COUNT(*) FROM mayors")

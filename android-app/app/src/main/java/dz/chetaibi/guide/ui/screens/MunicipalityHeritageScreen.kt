@@ -457,80 +457,159 @@ private fun MunicipalityAndMayorsContent(
             }
         }
 
-        // Chronological Mayors Gallery Header
+        // Reverse chronological Mayors Gallery (newest -> oldest, current pinned at top)
+        val sortedMayors = mayors.sortedWith(
+            compareByDescending<MayorEntity> { it.isCurrent }.thenByDescending { it.sortOrder }
+        )
         item {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(top = 6.dp)) {
                 Text(
-                    if (s.isArabic) "رؤساء المجلس الشعبي البلدي (1962 – الآن)" else "Présidents d’APC (1962 – Présent)",
+                    if (s.isArabic) "رؤساء المجلس الشعبي البلدي (من الأحدث إلى الأقدم)" else "Présidents d’APC (du plus récent au plus ancien)",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    if (s.isArabic) "الترتيب الزمني الرسمي لرؤساء بلدية شطايبي منذ الاستقلال" else "Succession chronologique depuis l’indépendance",
+                    if (s.isArabic) "رئيس المجلس الحالي في الصدارة، ثم الرؤساء السابقون حتى عام 1962" else "Président en exercice en tête, puis mandats précédents jusqu’en 1962",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
 
-        items(mayors, key = { it.id }) { m ->
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = if (m.isCurrent) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = if (m.isCurrent) 3.dp else 1.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+        items(sortedMayors, key = { it.id }) { m ->
+            if (m.isCurrent) {
+                // Flagship high-contrast card for current mayor (safe in both Light & Dark themes)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(Color(0xFF08353F), Color(0xFF0E5462), Color(0xFF167281))
+                            )
+                        )
+                        .border(2.dp, SandGold, RoundedCornerShape(22.dp))
+                        .padding(16.dp),
                 ) {
-                    Box(contentAlignment = Alignment.BottomCenter) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(82.dp)
+                                .clip(CircleShape)
+                                .background(SandGold.copy(alpha = 0.2f))
+                                .padding(3.dp),
+                        ) {
+                            PlaceMediaImage(
+                                imageUrl = m.photoUrl,
+                                fallbackKey = "chetaibi_fishing_port",
+                                serverApiBase = serverApiBase,
+                                contentDescription = m.nameAr,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(CircleShape)
+                                    .border(2.5.dp, SandGold, CircleShape),
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Surface(color = SandGold, shape = RoundedCornerShape(999.dp)) {
+                                Text(
+                                    if (s.isArabic) "رئيس المجلس الحالي" else "Président en exercice",
+                                    color = Color(0xFF082429),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                                )
+                            }
+                            Text(
+                                if (s.isArabic) m.nameAr else m.nameFr,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Text(
+                                    if (s.isArabic) m.periodAr else m.periodFr,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Color(0xFFBCEEF4),
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                            val bio = if (s.isArabic) m.bioAr else m.bioFr
+                            if (bio.isNotBlank()) {
+                                Text(
+                                    bio,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color(0xFFE0F1F4),
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
                         PlaceMediaImage(
                             imageUrl = m.photoUrl,
                             fallbackKey = "chetaibi_fishing_port",
                             serverApiBase = serverApiBase,
                             contentDescription = m.nameAr,
                             modifier = Modifier
-                                .size(68.dp)
+                                .size(64.dp)
                                 .clip(CircleShape)
-                                .border(
-                                    width = if (m.isCurrent) 3.dp else 1.5.dp,
-                                    color = if (m.isCurrent) SandGold else TealBright.copy(alpha = 0.45f),
-                                    shape = CircleShape,
-                                ),
+                                .border(1.5.dp, TealBright.copy(alpha = 0.5f), CircleShape),
                         )
-                    }
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(
-                            if (s.isArabic) m.nameAr else m.nameFr,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                            Text(
-                                if (s.isArabic) m.periodAr else m.periodFr,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = TealDeep,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                        val bio = if (s.isArabic) m.bioAr else m.bioFr
-                        if (bio.isNotBlank()) {
-                            Text(bio, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (m.isCurrent) {
-                                Surface(color = EdoughPine, shape = RoundedCornerShape(999.dp)) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    if (s.isArabic) m.nameAr else m.nameFr,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    shape = RoundedCornerShape(999.dp),
+                                ) {
                                     Text(
-                                        if (s.isArabic) "الرئيس الحالي" else "En fonction",
-                                        color = Color.White,
+                                        "#${m.sortOrder}",
                                         style = MaterialTheme.typography.labelSmall,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                                     )
                                 }
+                            }
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Text(
+                                    if (s.isArabic) m.periodAr else m.periodFr,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                            val bio = if (s.isArabic) m.bioAr else m.bioFr
+                            if (bio.isNotBlank()) {
+                                Text(bio, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                             if (m.isDec) {
                                 Surface(color = CautionAmber.copy(alpha = 0.16f), shape = RoundedCornerShape(999.dp)) {
@@ -538,6 +617,7 @@ private fun MunicipalityAndMayorsContent(
                                         if (s.isArabic) "مندوبية تنفيذية بلدية" else "Délégation exécutive",
                                         color = CautionAmber,
                                         style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                     )
                                 }

@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -47,6 +48,7 @@ import dz.chetaibi.guide.ui.screens.PlaceDetailScreen
 import dz.chetaibi.guide.ui.screens.ReportScreen
 import dz.chetaibi.guide.ui.screens.RoutesAndHistoryScreen
 import dz.chetaibi.guide.ui.screens.SettingsScreen
+import dz.chetaibi.guide.ui.screens.WeatherMarineScreen
 import dz.chetaibi.guide.ui.theme.ChetaibiTheme
 
 class MainActivity : ComponentActivity() {
@@ -77,6 +79,8 @@ private fun ChetaibiRoot(vm: MainViewModel) {
     val thenAndNow by vm.thenAndNow.collectAsState()
     val favoriteIds by vm.favoriteIds.collectAsState()
     val liveReviews by vm.liveReviews.collectAsState()
+    val weather by vm.weather.collectAsState()
+    val weatherLoading by vm.weatherLoading.collectAsState()
     val internalMediaBase = vm.internalMediaBase
 
     val s = stringsFor(language)
@@ -104,7 +108,10 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                 Scaffold(
                     bottomBar = {
                         if (currentRoute in topRoutes) {
-                            NavigationBar {
+                            NavigationBar(
+                                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface,
+                                tonalElevation = 6.dp,
+                            ) {
                                 NavigationBarItem(
                                     selected = currentRoute == "home",
                                     onClick = { navController.navigate("home") { popUpTo("home") { inclusive = false }; launchSingleTop = true } },
@@ -154,6 +161,8 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                 events = events,
                                 municipality = municipalityProfile,
                                 thenAndNow = thenAndNow,
+                                weather = weather,
+                                weatherLoading = weatherLoading,
                                 favoriteIds = favoriteIds,
                                 serverApiBase = internalMediaBase,
                                 s = s,
@@ -174,6 +183,16 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                     navController.navigate("heritage") { popUpTo("home") { inclusive = false }; launchSingleTop = true }
                                 },
                                 onOpenRoutes = { navController.navigate("routes") },
+                                onOpenWeather = { navController.navigate("weather") },
+                            )
+                        }
+                        composable("weather") {
+                            WeatherMarineScreen(
+                                weather = weather,
+                                loading = weatherLoading,
+                                s = s,
+                                onBack = { navController.popBackStack() },
+                                onRefresh = vm::refreshWeather,
                             )
                         }
                         composable("explore") {

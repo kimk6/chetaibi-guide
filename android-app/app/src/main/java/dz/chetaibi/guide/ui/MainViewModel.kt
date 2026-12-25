@@ -15,6 +15,7 @@ import dz.chetaibi.guide.data.local.MunicipalityProfileEntity
 import dz.chetaibi.guide.data.local.PlaceEntity
 import dz.chetaibi.guide.data.local.ThenAndNowEntity
 import dz.chetaibi.guide.data.remote.PublicReviewDto
+import dz.chetaibi.guide.data.remote.WeatherResponseDto
 import dz.chetaibi.guide.data.sync.SyncWorker
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -50,11 +51,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _liveReviews = MutableStateFlow<List<PublicReviewDto>>(emptyList())
     val liveReviews: StateFlow<List<PublicReviewDto>> = _liveReviews.asStateFlow()
 
+    private val _weather = MutableStateFlow<WeatherResponseDto?>(null)
+    val weather: StateFlow<WeatherResponseDto?> = _weather.asStateFlow()
+
+    private val _weatherLoading = MutableStateFlow(false)
+    val weatherLoading: StateFlow<Boolean> = _weatherLoading.asStateFlow()
+
     init {
         viewModelScope.launch {
             repo.ensureSeeded()
-            // Silent background refresh for fresh municipal and tourism data
+            // Show last cached Chétaïbi weather immediately, then refresh live in background
+            _weather.value = repo.getCachedWeather()
+            refreshWeather()
+            // Silent background refresh for fresh municipal and tourism data + queued feedback
             repo.syncWithServer()
+        }
+    }
+
+    fun refreshWeather() {
+        viewModelScope.launch {
+            _weatherLoading.value = true
+            try {
+                val res = repo.fetchLiveWeather()
+                if (res != null) _weather.value = res
+            } finally {
+                _weatherLoading.value = false
+            }
         }
     }
 

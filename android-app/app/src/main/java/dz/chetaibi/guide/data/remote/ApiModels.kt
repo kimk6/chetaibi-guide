@@ -240,3 +240,78 @@ data class PlaceDetailResponseDto(
     val item: PlaceDto,
     val reviews: List<PublicReviewDto> = emptyList(),
 )
+
+data class WeatherLocationDto(
+    @SerializedName("name_ar") val nameAr: String = "شطايبي",
+    @SerializedName("name_fr") val nameFr: String = "Chétaïbi",
+    @SerializedName("wilaya_ar") val wilayaAr: String = "عنابة",
+    @SerializedName("wilaya_fr") val wilayaFr: String = "Annaba",
+    val latitude: Double = 37.0681,
+    val longitude: Double = 7.3814,
+)
+
+data class WeatherCurrentDto(
+    val time: String = "",
+    val temperature: Double? = null,
+    @SerializedName("apparent_temperature") val apparentTemperature: Double? = null,
+    val humidity: Int? = null,
+    @SerializedName("is_day") val isDay: Boolean = true,
+    val precipitation: Double = 0.0,
+    @SerializedName("weather_code") val weatherCode: Int = 0,
+    @SerializedName("cloud_cover") val cloudCover: Int = 0,
+    @SerializedName("wind_speed") val windSpeed: Double = 0.0,
+    @SerializedName("wind_direction") val windDirection: Double = 0.0,
+    @SerializedName("wind_gusts") val windGusts: Double = 0.0,
+    val pressure: Double? = null,
+)
+
+data class MarineCurrentDto(
+    @SerializedName("wave_height") val waveHeight: Double? = null,
+    @SerializedName("wave_direction") val waveDirection: Double? = null,
+    @SerializedName("wave_period") val wavePeriod: Double? = null,
+    @SerializedName("sea_surface_temperature") val seaSurfaceTemp: Double? = null,
+    @SerializedName("swell_wave_height") val swellWaveHeight: Double? = null,
+    @SerializedName("swell_wave_period") val swellWavePeriod: Double? = null,
+)
+
+data class SeaAdviceDto(
+    val level: String = "safe",
+    @SerializedName("label_ar") val labelAr: String = "",
+    @SerializedName("label_fr") val labelFr: String = "",
+    @SerializedName("advice_ar") val adviceAr: String = "",
+    @SerializedName("advice_fr") val adviceFr: String = "",
+)
+
+data class WeatherHourlyDto(
+    val time: String = "",
+    val temperature: Double? = null,
+    @SerializedName("weather_code") val weatherCode: Int = 0,
+    @SerializedName("wind_speed") val windSpeed: Double? = null,
+    @SerializedName("wind_direction") val windDirection: Double? = null,
+    @SerializedName("precip_probability") val precipProbability: Int = 0,
+    @SerializedName("wave_height") val waveHeight: Double? = null,
+    @SerializedName("wave_direction") val waveDirection: Double? = null,
+    @SerializedName("sea_temp") val seaTemp: Double? = null,
+)
+
+data class WeatherDailyDto(
+    val date: String = "",
+    @SerializedName("weather_code") val weatherCode: Int = 0,
+    @SerializedName("temp_max") val tempMax: Double? = null,
+    @SerializedName("temp_min") val tempMin: Double? = null,
+    val sunrise: String? = null,
+    val sunset: String? = null,
+    @SerializedName("uv_max") val uvMax: Double? = null,
+    @SerializedName("precip_probability_max") val precipProbabilityMax: Int = 0,
+    @SerializedName("wind_speed_max") val windSpeedMax: Double? = null,
+)
+
+data class WeatherResponseDto(
+    val location: WeatherLocationDto = WeatherLocationDto(),
+    val current: WeatherCurrentDto = WeatherCurrentDto(),
+    val marine: MarineCurrentDto = MarineCurrentDto(),
+    @SerializedName("sea_advice") val seaAdvice: SeaAdviceDto = SeaAdviceDto(),
+    val hourly: List<WeatherHourlyDto> = emptyList(),
+    val daily: List<WeatherDailyDto> = emptyList(),
+    @SerializedName("fetched_at") val fetchedAt: String = "",
+)

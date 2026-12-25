@@ -55,6 +55,7 @@ import dz.chetaibi.guide.data.local.EventEntity
 import dz.chetaibi.guide.data.local.MunicipalityProfileEntity
 import dz.chetaibi.guide.data.local.PlaceEntity
 import dz.chetaibi.guide.data.local.ThenAndNowEntity
+import dz.chetaibi.guide.data.remote.WeatherResponseDto
 import dz.chetaibi.guide.ui.components.PlaceCard
 import dz.chetaibi.guide.ui.components.PlaceMediaImage
 import dz.chetaibi.guide.ui.components.ThenAndNowSlider
@@ -71,6 +72,8 @@ fun HomeScreen(
     events: List<EventEntity>,
     municipality: MunicipalityProfileEntity?,
     thenAndNow: List<ThenAndNowEntity>,
+    weather: WeatherResponseDto?,
+    weatherLoading: Boolean,
     favoriteIds: List<String>,
     serverApiBase: String,
     s: AppStrings,
@@ -82,6 +85,7 @@ fun HomeScreen(
     onOpenEmergency: () -> Unit,
     onOpenMunicipality: (Int) -> Unit,
     onOpenRoutes: () -> Unit,
+    onOpenWeather: () -> Unit,
 ) {
     val featured = places.filter { it.isFeatured }.ifEmpty { places.take(4) }
     val beaches = places.filter { it.categoryId == "cat-beaches" }
@@ -213,13 +217,24 @@ fun HomeScreen(
             }
         }
 
-        // Quick Services Grid (Municipality, Timeline, Then & Now, Routes)
+        // Live Weather & Sea Conditions flagship card (strictly Chétaïbi)
+        item {
+            WeatherSeaCompactCard(
+                weather = weather,
+                loading = weatherLoading,
+                s = s,
+                onClick = onOpenWeather,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
+
+        // Quick Services Grid (Weather, Municipality, Then & Now, Routes, Emergency)
         item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 QuickActionTile(
                     icon = Icons.Default.AccountBalance,

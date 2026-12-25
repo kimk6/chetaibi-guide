@@ -108,6 +108,26 @@ class ChetaibiRepository(
         }
     }
 
+    suspend fun getCachedWeather(): dz.chetaibi.guide.data.remote.WeatherResponseDto? {
+        return try {
+            val raw = prefs.getCachedWeatherJson() ?: return null
+            gson.fromJson(raw, dz.chetaibi.guide.data.remote.WeatherResponseDto::class.java)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    suspend fun fetchLiveWeather(): dz.chetaibi.guide.data.remote.WeatherResponseDto? {
+        return try {
+            val api = buildApi(prefs.getServerUrl())
+            val fresh = api.getWeather()
+            prefs.saveWeatherJson(gson.toJson(fresh))
+            fresh
+        } catch (_: Exception) {
+            getCachedWeather()
+        }
+    }
+
     suspend fun queueOrSendReview(
         placeId: String,
         authorName: String,

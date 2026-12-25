@@ -22,6 +22,7 @@ class AppPreferences(private val context: Context) {
         val KEY_LAST_SYNC_VERSION = intPreferencesKey("last_sync_version")
         val KEY_LAST_SYNC_TIME = stringPreferencesKey("last_sync_time")
         val KEY_SERVER_URL = stringPreferencesKey("server_url")
+        val KEY_WEATHER_CACHE = stringPreferencesKey("weather_cache_json")
     }
 
     val language: Flow<String> = context.dataStore.data.map { it[KEY_LANGUAGE] ?: "ar" }
@@ -35,6 +36,7 @@ class AppPreferences(private val context: Context) {
 
     suspend fun getLastSyncVersion(): Int = lastSyncVersion.first()
     suspend fun getServerUrl(): String = dz.chetaibi.guide.BuildConfig.API_BASE_URL
+    suspend fun getCachedWeatherJson(): String? = context.dataStore.data.map { it[KEY_WEATHER_CACHE] }.first()
 
     suspend fun setLanguage(lang: String) {
         context.dataStore.edit { it[KEY_LANGUAGE] = if (lang == "fr") "fr" else "ar" }
@@ -53,6 +55,10 @@ class AppPreferences(private val context: Context) {
             it[KEY_LAST_SYNC_VERSION] = version
             it[KEY_LAST_SYNC_TIME] = isoTime
         }
+    }
+
+    suspend fun saveWeatherJson(json: String) {
+        context.dataStore.edit { it[KEY_WEATHER_CACHE] = json }
     }
 
     suspend fun resetSyncCursor() {

@@ -13,9 +13,12 @@ interface ChetaibiApi {
     @GET("places/{id}")
     suspend fun getPlaceDetail(@Path("id") id: String): PlaceDetailResponseDto
 
-    @POST("reviews")
+    @POST("community/reviews")
     suspend fun submitReview(@Body body: ReviewSubmitDto): GenericSubmitResponse
 
-    @POST("reports")
+    @POST("community/reports")
     suspend fun submitReport(@Body body: ReportSubmitDto): GenericSubmitResponse
+
+    @GET("weather")
+    suspend fun getWeather(): WeatherResponseDto
 }
