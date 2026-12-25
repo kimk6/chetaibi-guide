@@ -104,6 +104,11 @@ button, input, select, textarea {
   padding: 1.6rem;
 }
 
+.login-body form {
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+}
+
 /* App Shell */
 .app-shell {
   min-block-size: 100svh;
@@ -704,10 +709,12 @@ button, input, select, textarea {
 
 /* Forms */
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; }
-.form-field { display: grid; gap: 0.3rem; }
+.form-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.3rem; min-inline-size: 0; }
 .form-field.full { grid-column: 1 / -1; }
 .form-field label { font-size: 0.84rem; font-weight: 600; color: var(--ink); }
 .form-field input, .form-field select, .form-field textarea {
+  inline-size: 100%;
+  min-inline-size: 0;
   padding: 0.55rem 0.75rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
