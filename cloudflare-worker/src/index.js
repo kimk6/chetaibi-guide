@@ -2,6 +2,7 @@ import { getJwtExpiresLabel, hashPassword, signJwt, verifyJwt, verifyPassword } 
 import {
   validateAnnouncement,
   validateArchivePhoto,
+  validateDirectoryItem,
   validateEmergency,
   validateEvent,
   validateHistoryEntry,
@@ -492,6 +493,18 @@ async function handleApi(request, env, url) {
     );
   }
 
+  // PUBLIC CHETAIBI DIRECTORY ("دليل شطايبي" — Facilities, Institutions & Services)
+  if (method === 'GET' && path === '/api/v1/directory') {
+    const { results } = await db
+      .prepare('SELECT * FROM directory_items WHERE deleted_at IS NULL AND is_published = 1 ORDER BY sort_order ASC, id ASC')
+      .all();
+    return json(
+      { items: (results || []).map((d) => ({ ...d, is_published: Boolean(d.is_published) })) },
+      200,
+      request
+    );
+  }
+
   // LIVE WEATHER & SEA CONDITIONS (Chétaïbi ONLY — Open-Meteo + Marine + Smart Seasonal Engine: June 2 - Sep 30)
   if (method === 'GET' && path === '/api/v1/weather') {
     const cache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
@@ -817,6 +830,7 @@ async function handleApi(request, env, url) {
       { results: archivePhotos },
       { results: thenAndNow },
       { results: announcements },
+      { results: directoryItems },
     ] = await Promise.all([
       getCurrentVersion(db),
       getMediaMap(db),
@@ -844,6 +858,7 @@ async function handleApi(request, env, url) {
       db.prepare('SELECT * FROM archive_photos WHERE version > ? ORDER BY sort_order ASC').bind(sinceVersion).all(),
       db.prepare('SELECT * FROM then_and_now WHERE version > ? ORDER BY sort_order ASC').bind(sinceVersion).all(),
       db.prepare('SELECT * FROM announcements WHERE version > ? ORDER BY sort_order DESC, created_at DESC').bind(sinceVersion).all(),
+      db.prepare('SELECT * FROM directory_items WHERE version > ? ORDER BY sort_order ASC, id ASC').bind(sinceVersion).all(),
     ]);
     const stopMap = new Map();
     for (const s of stops || []) {
@@ -870,6 +885,7 @@ async function handleApi(request, env, url) {
         archive_photos: archivePhotos || [],
         then_and_now: thenAndNow || [],
         announcements: (announcements || []).map((a) => ({ ...a, is_published: Boolean(a.is_published) })),
+        directory_items: (directoryItems || []).map((d) => ({ ...d, is_published: Boolean(d.is_published) })),
       },
       200,
       request
@@ -1376,6 +1392,30 @@ async function handleApi(request, env, url) {
     }
 
     const evtMatch = path.match(/^\/api\/v1\/admin\/events\/([^/]+)$/);
+    if (method === 'PUT' && evtMatch) {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const id = decodeURIComponent(evtMatch[1]);
+      const existing = await db.prepare('SELECT id FROM events WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      if (!existing) return json({ error: 'NOT_FOUND', message: 'Event not found.' }, 404, request);
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
+      const v = validateEvent(parsed.data);
+      if (!v.ok) return validateErrorResponse(v.issues, request);
+      const d = v.data;
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare(`
+          UPDATE events SET title_ar = ?, title_fr = ?, body_ar = ?, body_fr = ?,
+            event_type = ?, starts_at = ?, ends_at = ?, is_published = ?, version = ?, updated_at = ?
+          WHERE id = ?
+        `).bind(d.title_ar, d.title_fr, d.body_ar, d.body_fr, d.event_type, d.starts_at || null, d.ends_at || null, d.is_published ? 1 : 0, version, updatedAt, id),
+        auditStmt(db, user, 'UPDATE_EVENT', 'event', id, { event_type: d.event_type, version }),
+      ]);
+      const saved = await db.prepare('SELECT * FROM events WHERE id = ?').bind(id).first();
+      return json({ item: { ...saved, is_published: Boolean(saved.is_published) } }, 200, request);
+    }
+
     if (method === 'DELETE' && evtMatch) {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
@@ -2043,6 +2083,75 @@ async function handleApi(request, env, url) {
       await db.batch([
         db.prepare('UPDATE announcements SET deleted_at = ?, version = ?, updated_at = ? WHERE id = ?').bind(updatedAt, version, updatedAt, id),
         auditStmt(db, user, 'DELETE_ANNOUNCEMENT', 'announcement', id, { version }),
+      ]);
+      return json({ ok: true, id }, 200, request);
+    }
+
+    // CHETAIBI DIRECTORY ("دليل شطايبي" — Facilities, Institutions & Services)
+    if (method === 'GET' && path === '/api/v1/admin/directory') {
+      const { results } = await db
+        .prepare('SELECT * FROM directory_items WHERE deleted_at IS NULL ORDER BY sort_order ASC, id ASC')
+        .all();
+      return json({ items: (results || []).map((d) => ({ ...d, is_published: Boolean(d.is_published) })) }, 200, request);
+    }
+
+    if (method === 'POST' && path === '/api/v1/admin/directory') {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
+      const v = validateDirectoryItem(parsed.data);
+      if (!v.ok) return validateErrorResponse(v.issues, request);
+      const d = v.data;
+      const id = `dir-${crypto.randomUUID().slice(0, 8)}`;
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare(`
+          INSERT INTO directory_items (id, name_ar, name_fr, category, description_ar, description_fr, address_ar, phone, opening_hours_ar, latitude, longitude, sort_order, is_published, version, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).bind(id, d.name_ar, d.name_fr, d.category, d.description_ar, d.description_fr, d.address_ar, d.phone, d.opening_hours_ar, d.latitude ?? null, d.longitude ?? null, d.sort_order, d.is_published ? 1 : 0, version, updatedAt, updatedAt),
+        auditStmt(db, user, 'CREATE_DIRECTORY_ITEM', 'directory_item', id, { name_ar: d.name_ar, category: d.category, version }),
+      ]);
+      const saved = await db.prepare('SELECT * FROM directory_items WHERE id = ?').bind(id).first();
+      return json({ item: { ...saved, is_published: Boolean(saved.is_published) } }, 201, request);
+    }
+
+    const dirMatch = path.match(/^\/api\/v1\/admin\/directory\/([^/]+)$/);
+    if (dirMatch && method === 'PUT') {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const id = decodeURIComponent(dirMatch[1]);
+      const existing = await db.prepare('SELECT id FROM directory_items WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      if (!existing) return json({ error: 'NOT_FOUND', message: 'Directory item not found.' }, 404, request);
+      const parsed = await readJsonBody(request);
+      if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
+      const v = validateDirectoryItem(parsed.data);
+      if (!v.ok) return validateErrorResponse(v.issues, request);
+      const d = v.data;
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare(`
+          UPDATE directory_items SET name_ar = ?, name_fr = ?, category = ?, description_ar = ?, description_fr = ?,
+            address_ar = ?, phone = ?, opening_hours_ar = ?, latitude = ?, longitude = ?,
+            sort_order = ?, is_published = ?, version = ?, updated_at = ?
+          WHERE id = ?
+        `).bind(d.name_ar, d.name_fr, d.category, d.description_ar, d.description_fr, d.address_ar, d.phone, d.opening_hours_ar, d.latitude ?? null, d.longitude ?? null, d.sort_order, d.is_published ? 1 : 0, version, updatedAt, id),
+        auditStmt(db, user, 'UPDATE_DIRECTORY_ITEM', 'directory_item', id, { category: d.category, version }),
+      ]);
+      const saved = await db.prepare('SELECT * FROM directory_items WHERE id = ?').bind(id).first();
+      return json({ item: { ...saved, is_published: Boolean(saved.is_published) } }, 200, request);
+    }
+
+    if (dirMatch && method === 'DELETE') {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const id = decodeURIComponent(dirMatch[1]);
+      const existing = await db.prepare('SELECT id FROM directory_items WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      if (!existing) return json({ error: 'NOT_FOUND', message: 'Directory item not found.' }, 404, request);
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare('UPDATE directory_items SET deleted_at = ?, version = ?, updated_at = ? WHERE id = ?').bind(updatedAt, version, updatedAt, id),
+        auditStmt(db, user, 'DELETE_DIRECTORY_ITEM', 'directory_item', id, { version }),
       ]);
       return json({ ok: true, id }, 200, request);
     }

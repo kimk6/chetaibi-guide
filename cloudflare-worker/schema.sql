@@ -107,7 +107,7 @@ CREATE TABLE IF NOT EXISTS events (
   title_fr TEXT NOT NULL,
   body_ar TEXT NOT NULL,
   body_fr TEXT NOT NULL,
-  event_type TEXT NOT NULL CHECK (event_type IN ('season', 'heritage', 'alert', 'festival')),
+  event_type TEXT NOT NULL CHECK (event_type IN ('season', 'heritage', 'alert', 'festival', 'info')),
   starts_at TEXT,
   ends_at TEXT,
   is_published INTEGER NOT NULL DEFAULT 1,
@@ -304,3 +304,26 @@ CREATE INDEX IF NOT EXISTS idx_archive_version ON archive_photos(version);
 CREATE INDEX IF NOT EXISTS idx_then_now_version ON then_and_now(version);
 CREATE INDEX IF NOT EXISTS idx_announcements_version ON announcements(version);
 CREATE INDEX IF NOT EXISTS idx_announcements_sort ON announcements(sort_order DESC, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS directory_items (
+  id TEXT PRIMARY KEY,
+  name_ar TEXT NOT NULL,
+  name_fr TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT 'admin' CHECK (category IN ('admin', 'health', 'education', 'religion', 'transport', 'commerce', 'tourism', 'other')),
+  description_ar TEXT NOT NULL DEFAULT '',
+  description_fr TEXT NOT NULL DEFAULT '',
+  address_ar TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  opening_hours_ar TEXT NOT NULL DEFAULT '',
+  latitude REAL,
+  longitude REAL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  is_published INTEGER NOT NULL DEFAULT 1,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_directory_version ON directory_items(version);
+CREATE INDEX IF NOT EXISTS idx_directory_sort ON directory_items(sort_order ASC, id ASC);

@@ -9,7 +9,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 const DIFFICULTIES = new Set(['easy', 'moderate', 'rugged']);
 const SWIM_STATUSES = new Set(['allowed', 'caution', 'prohibited', 'not_applicable']);
 const VERIFY_STATUSES = new Set(['verified', 'pending_field_check', 'seasonal_update']);
-const EVENT_TYPES = new Set(['season', 'heritage', 'alert', 'festival']);
+const EVENT_TYPES = new Set(['season', 'heritage', 'alert', 'festival', 'info']);
+const DIRECTORY_CATEGORIES = new Set(['admin', 'health', 'education', 'religion', 'transport', 'commerce', 'tourism', 'other']);
 const EMERGENCY_CATS = new Set([
   'civil_protection',
   'police',
@@ -441,6 +442,29 @@ export function validateAnnouncement(body) {
     starts_at: startsRaw,
     ends_at: endsRaw,
     sort_order: checkNum(issues, body, 'sort_order', { min: 0, max: 500, int: true, required: false, defaultVal: 0 }),
+    is_published: checkBool(issues, body, 'is_published', true),
+  });
+}
+
+export function validateDirectoryItem(body) {
+  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  const issues = [];
+  const nameAr = checkStr(issues, body, 'name_ar', { min: 2, max: 140, trim: true });
+  const nameFr = checkStr(issues, body, 'name_fr', { max: 140, trim: true, required: false, defaultVal: '' });
+  const descAr = checkStr(issues, body, 'description_ar', { max: 800, trim: true, required: false, defaultVal: '' });
+  const descFr = checkStr(issues, body, 'description_fr', { max: 800, trim: true, required: false, defaultVal: '' });
+  return result(issues, {
+    name_ar: nameAr,
+    name_fr: nameFr || nameAr,
+    category: checkEnum(issues, body, 'category', DIRECTORY_CATEGORIES),
+    description_ar: descAr,
+    description_fr: descFr || descAr,
+    address_ar: checkStr(issues, body, 'address_ar', { max: 200, trim: true, required: false, defaultVal: '' }),
+    phone: body.phone == null || String(body.phone).trim() === '' ? '' : checkStr(issues, body, 'phone', { max: 30, trim: true, regex: PHONE_RE }),
+    opening_hours_ar: checkStr(issues, body, 'opening_hours_ar', { max: 140, trim: true, required: false, defaultVal: '' }),
+    latitude: checkNum(issues, body, 'latitude', { min: 36.0, max: 38.0, nullable: true, required: false }),
+    longitude: checkNum(issues, body, 'longitude', { min: 6.0, max: 9.0, nullable: true, required: false }),
+    sort_order: checkNum(issues, body, 'sort_order', { min: 0, max: 500, int: true, required: false, defaultVal: 10 }),
     is_published: checkBool(issues, body, 'is_published', true),
   });
 }

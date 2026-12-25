@@ -269,6 +269,25 @@ export interface AnnouncementItem {
   updated_at?: string;
 }
 
+export type DirectoryCategory = 'admin' | 'health' | 'education' | 'religion' | 'transport' | 'commerce' | 'tourism' | 'other';
+
+export interface DirectoryItem {
+  id: string;
+  name_ar: string;
+  name_fr: string;
+  category: DirectoryCategory;
+  description_ar: string;
+  description_fr: string;
+  address_ar: string;
+  phone: string;
+  opening_hours_ar: string;
+  latitude: number | null;
+  longitude: number | null;
+  sort_order: number;
+  is_published: boolean;
+  version: number;
+}
+
 export async function uploadSingleFile(endpoint: string, file: File): Promise<{ url: string }> {
   const fd = new FormData();
   fd.append('image', file);

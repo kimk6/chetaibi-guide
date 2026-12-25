@@ -13,6 +13,7 @@ import {
   type AnnouncementItem,
   type ArchivePhoto,
   type Category,
+  type DirectoryItem,
   type HistoryEntry,
   type Mayor,
   type MunicipalityProfile,
@@ -26,8 +27,9 @@ import { BarChart } from './components/BarChart';
 import { AdminMapManager, PlaceLocationPicker } from './components/AdminLeafletMap';
 import { HistoryArchiveTab, MayorsTab, MunicipalityTab, ThenAndNowTab } from './components/MunicipalityHeritageTabs';
 import { AnnouncementsTab } from './components/AnnouncementsTab';
+import { DirectoryTab } from './components/DirectoryTab';
 
-type Tab = 'dashboard' | 'announcements' | 'map' | 'places' | 'municipality' | 'mayors' | 'history' | 'then_now' | 'itineraries' | 'events' | 'emergency' | 'reviews' | 'reports' | 'users' | 'audit';
+type Tab = 'dashboard' | 'announcements' | 'directory' | 'map' | 'places' | 'municipality' | 'mayors' | 'history' | 'then_now' | 'itineraries' | 'events' | 'emergency' | 'reviews' | 'reports' | 'users' | 'audit';
 
 interface Stats {
   sync: { global_version: number; last_changed_at: string };
@@ -181,6 +183,7 @@ export default function App() {
   const [archivePhotos, setArchivePhotos] = useState<ArchivePhoto[]>([]);
   const [thenAndNow, setThenAndNow] = useState<ThenAndNowItem[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
+  const [directoryItems, setDirectoryItems] = useState<DirectoryItem[]>([]);
 
   // Modals
   const [placeModalOpen, setPlaceModalOpen] = useState(false);
@@ -193,7 +196,8 @@ export default function App() {
   const [quickUploadId, setQuickUploadId] = useState<string | null>(null);
 
   const [eventModalOpen, setEventModalOpen] = useState(false);
-  const [eventForm, setEventForm] = useState({ title_ar: '', title_fr: '', body_ar: '', body_fr: '', event_type: 'alert', starts_at: '', ends_at: '' });
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
+  const [eventForm, setEventForm] = useState({ title_ar: '', title_fr: '', body_ar: '', body_fr: '', event_type: 'heritage', starts_at: '', ends_at: '' });
 
   const [emgModalOpen, setEmgModalOpen] = useState(false);
   const [emgForm, setEmgForm] = useState({ label_ar: '', label_fr: '', number: '', category: 'municipality', priority: '10' });
@@ -212,7 +216,7 @@ export default function App() {
   }, []);
 
   const loadAllData = useCallback(async (currentUser: AdminUser) => {
-    const [statsRes, catsRes, placesRes, itnRes, evtRes, emgRes, revRes, repRes, muniRes, mayRes, histRes, arcRes, tnRes, annRes] = await Promise.all([
+    const [statsRes, catsRes, placesRes, itnRes, evtRes, emgRes, revRes, repRes, muniRes, mayRes, histRes, arcRes, tnRes, annRes, dirRes] = await Promise.all([
       apiRequest<Stats>('/admin/stats'),
       apiRequest<{ items: Category[] }>('/categories'),
       apiRequest<{ items: Place[] }>('/admin/places'),
@@ -227,6 +231,7 @@ export default function App() {
       apiRequest<{ items: ArchivePhoto[] }>('/admin/archive-photos').catch(() => ({ items: [] })),
       apiRequest<{ items: ThenAndNowItem[] }>('/admin/then-and-now').catch(() => ({ items: [] })),
       apiRequest<{ items: AnnouncementItem[] }>('/admin/announcements').catch(() => ({ items: [] })),
+      apiRequest<{ items: DirectoryItem[] }>('/admin/directory').catch(() => ({ items: [] })),
     ]);
     setStats(statsRes);
     setCategories(catsRes.items);
@@ -242,6 +247,7 @@ export default function App() {
     setArchivePhotos(arcRes.items);
     setThenAndNow(tnRes.items);
     setAnnouncements(annRes.items);
+    setDirectoryItems(dirRes.items);
 
     if (currentUser.role === 'super_admin') {
       const [uRes, aRes] = await Promise.all([
@@ -481,23 +487,26 @@ export default function App() {
     }
   }
 
-  async function handleCreateEvent(e: FormEvent) {
+  async function handleSaveEvent(e: FormEvent) {
     e.preventDefault();
     if (!user) return;
     try {
-      await apiRequest('/admin/events', {
-        method: 'POST',
-        body: JSON.stringify({
-          ...eventForm,
-          title_fr: eventForm.title_fr.trim().length >= 3 ? eventForm.title_fr.trim() : eventForm.title_ar.trim(),
-          body_fr: eventForm.body_fr.trim().length >= 5 ? eventForm.body_fr.trim() : eventForm.body_ar.trim(),
-          starts_at: eventForm.starts_at || null,
-          ends_at: eventForm.ends_at || null,
-          is_published: true,
-        }),
-      });
+      const payload = {
+        ...eventForm,
+        title_fr: eventForm.title_fr.trim().length >= 3 ? eventForm.title_fr.trim() : eventForm.title_ar.trim(),
+        body_fr: eventForm.body_fr.trim().length >= 5 ? eventForm.body_fr.trim() : eventForm.body_ar.trim(),
+        starts_at: eventForm.starts_at || null,
+        ends_at: eventForm.ends_at || null,
+        is_published: true,
+      };
+      if (editingEventId) {
+        await apiRequest(`/admin/events/${editingEventId}`, { method: 'PUT', body: JSON.stringify(payload) });
+      } else {
+        await apiRequest('/admin/events', { method: 'POST', body: JSON.stringify(payload) });
+      }
       setEventModalOpen(false);
-      setEventForm({ title_ar: '', title_fr: '', body_ar: '', body_fr: '', event_type: 'alert', starts_at: '', ends_at: '' });
+      setEditingEventId(null);
+      setEventForm({ title_ar: '', title_fr: '', body_ar: '', body_fr: '', event_type: 'heritage', starts_at: '', ends_at: '' });
       await loadAllData(user);
       showToast('ok', t.savedOk);
     } catch (err) {
@@ -587,6 +596,7 @@ export default function App() {
   const navItems: { key: Tab; label: string; badge?: number; superOnly?: boolean }[] = [
     { key: 'dashboard', label: t.navDashboard },
     { key: 'announcements', label: 'إعلانات البلدية', badge: announcements.length },
+    { key: 'directory', label: 'دليل شطايبي', badge: directoryItems.length },
     { key: 'map', label: t.navMap },
     { key: 'places', label: t.navPlaces, badge: stats?.counts.pendingCheckPlaces || 0 },
     { key: 'municipality', label: 'مقر البلدية' },
@@ -850,35 +860,82 @@ export default function App() {
             <>
               <div className="toolbar">
                 <span />
-                {canEdit && <button type="button" className="btn btn-primary" onClick={() => setEventModalOpen(true)}>+ {t.addEvent}</button>}
+                {canEdit && (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => {
+                      setEditingEventId(null);
+                      setEventForm({ title_ar: '', title_fr: '', body_ar: '', body_fr: '', event_type: 'heritage', starts_at: '', ends_at: '' });
+                      setEventModalOpen(true);
+                    }}
+                  >
+                    + {t.addEvent}
+                  </button>
+                )}
               </div>
               <div tabIndex={0} role="region" aria-labelledby="evt-caption" className="table-wrapper">
                 <table className="data-table">
                   <caption id="evt-caption">{t.navEvents}</caption>
                   <thead><tr><th>{t.colTitle}</th><th>{t.colType}</th><th>{t.fieldStart}</th><th>{t.colActions}</th></tr></thead>
                   <tbody>
-                    {events.map((ev) => (
-                      <tr key={ev.id}>
-                        <th>{lang === 'ar' ? ev.title_ar : ev.title_fr}</th>
-                        <td data-label={t.colType}><span className="badge badge-terra">{t[`evt_${ev.event_type}`] || ev.event_type}</span></td>
-                        <td data-label={t.fieldStart}><span className="ltr">{ev.starts_at || '—'}</span></td>
-                        <td data-label={t.colActions}>
-                          {canEdit && (
-                            <button
-                              type="button"
-                              className="btn btn-danger btn-sm"
-                              onClick={async () => {
-                                await apiRequest(`/admin/events/${ev.id}`, { method: 'DELETE' });
-                                await loadAllData(user);
-                                showToast('ok', t.savedOk);
-                              }}
-                            >
-                              {t.delete}
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                    {events.map((ev) => {
+                      const styleMap: Record<string, { bg: string; color: string }> = {
+                        heritage: { bg: '#fbf5e8', color: '#9c6615' },
+                        season: { bg: '#e6f7f9', color: '#007a8c' },
+                        festival: { bg: '#efedfe', color: '#4f46e5' },
+                        info: { bg: '#eaf3ff', color: '#1d4ed8' },
+                        alert: { bg: '#fee2e2', color: '#b91c1c' },
+                      };
+                      const st = styleMap[ev.event_type] || styleMap.info;
+                      return (
+                        <tr key={ev.id}>
+                          <th>{lang === 'ar' ? ev.title_ar : ev.title_fr}</th>
+                          <td data-label={t.colType}>
+                            <span style={{ background: st.bg, color: st.color, padding: '3px 10px', borderRadius: 999, fontSize: 12, fontWeight: 700, display: 'inline-block' }}>
+                              {t[`evt_${ev.event_type}`] || ev.event_type}
+                            </span>
+                          </td>
+                          <td data-label={t.fieldStart}><span className="ltr">{ev.starts_at || '—'}</span></td>
+                          <td data-label={t.colActions}>
+                            {canEdit && (
+                              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                <button
+                                  type="button"
+                                  className="btn btn-sm"
+                                  onClick={() => {
+                                    setEditingEventId(ev.id);
+                                    setEventForm({
+                                      title_ar: ev.title_ar,
+                                      title_fr: ev.title_fr || '',
+                                      body_ar: ev.body_ar,
+                                      body_fr: ev.body_fr || '',
+                                      event_type: ev.event_type,
+                                      starts_at: ev.starts_at || '',
+                                      ends_at: ev.ends_at || '',
+                                    });
+                                    setEventModalOpen(true);
+                                  }}
+                                >
+                                  تعديل
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-danger btn-sm"
+                                  onClick={async () => {
+                                    await apiRequest(`/admin/events/${ev.id}`, { method: 'DELETE' });
+                                    await loadAllData(user);
+                                    showToast('ok', t.savedOk);
+                                  }}
+                                >
+                                  {t.delete}
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -1060,6 +1117,15 @@ export default function App() {
             />
           )}
 
+          {tab === 'directory' && (
+            <DirectoryTab
+              canEdit={canEdit}
+              items={directoryItems}
+              onReload={() => loadAllData(user)}
+              onNotify={(msg, isErr) => showToast(isErr ? 'err' : 'ok', msg)}
+            />
+          )}
+
           {tab === 'then_now' && (
             <ThenAndNowTab
               lang={lang}
@@ -1235,20 +1301,45 @@ export default function App() {
       </Modal>
 
       {/* Event Modal */}
-      <Modal open={eventModalOpen} titleId="evt-modal-title" title={t.addEvent} onClose={() => setEventModalOpen(false)}>
-        <form onSubmit={handleCreateEvent} className="form-grid">
+      <Modal open={eventModalOpen} titleId="evt-modal-title" title={editingEventId ? 'تعديل البطاقة / الفعالية' : t.addEvent} onClose={() => setEventModalOpen(false)}>
+        <form onSubmit={handleSaveEvent} className="form-grid">
           <div className="form-field full"><label>{t.fieldNameAr}</label><input required minLength={3} value={eventForm.title_ar} onChange={(e) => setEventForm({ ...eventForm, title_ar: e.target.value })} /></div>
           <div className="form-field full"><label>{t.fieldDescAr}</label><textarea required minLength={5} value={eventForm.body_ar} onChange={(e) => setEventForm({ ...eventForm, body_ar: e.target.value })} /></div>
-          <div className="form-field">
-            <label>{t.colType}</label>
-            <select value={eventForm.event_type} onChange={(e) => setEventForm({ ...eventForm, event_type: e.target.value })}>
-              <option value="alert">{t.evt_alert}</option>
-              <option value="season">{t.evt_season}</option>
-              <option value="heritage">{t.evt_heritage}</option>
-              <option value="festival">{t.evt_festival}</option>
-            </select>
+          <div className="form-field full">
+            <label>نمط وتصميم البطاقة في التطبيق</label>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(125px, 1fr))', gap: 8 }}>
+              {[
+                { key: 'heritage', label: 'تراث وثقافة', bg: '#fbf5e8', border: '#c48a2c', color: '#8a5a10' },
+                { key: 'season', label: 'موسم وفصول', bg: '#e6f7f9', border: '#0096a6', color: '#006d78' },
+                { key: 'festival', label: 'فعالية / مهرجان', bg: '#efedfe', border: '#5b4ce0', color: '#4338ca' },
+                { key: 'info', label: 'معلومة / بلاغ', bg: '#eaf3ff', border: '#2563eb', color: '#1d4ed8' },
+                { key: 'alert', label: 'تنبيه عاجل', bg: '#fef2f2', border: '#dc2626', color: '#b91c1c' },
+              ].map((opt) => {
+                const active = eventForm.event_type === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setEventForm({ ...eventForm, event_type: opt.key })}
+                    style={{
+                      padding: '9px 8px',
+                      borderRadius: 12,
+                      background: opt.bg,
+                      color: opt.color,
+                      border: active ? `2.5px solid ${opt.border}` : '1.5px solid rgba(0,0,0,0.08)',
+                      fontWeight: active ? 800 : 600,
+                      fontSize: 12.5,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
           <div className="form-field"><label>{t.fieldStart}</label><input className="ltr" type="date" value={eventForm.starts_at} onChange={(e) => setEventForm({ ...eventForm, starts_at: e.target.value })} /></div>
+          <div className="form-field"><label>تاريخ الانتهاء (اختياري)</label><input className="ltr" type="date" value={eventForm.ends_at} onChange={(e) => setEventForm({ ...eventForm, ends_at: e.target.value })} /></div>
           <div className="form-footer full">
             <button type="button" className="btn btn-outline" onClick={() => setEventModalOpen(false)}>{t.cancel}</button>
             <button type="submit" className="btn btn-primary">{t.save}</button>
