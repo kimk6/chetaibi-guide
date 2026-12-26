@@ -310,6 +310,7 @@ fun VerificationBadge(status: String, s: AppStrings) {
 
 @Composable
 fun SwimStatusBadge(status: String, s: AppStrings) {
+    if (status == "not_applicable") return
     if (!dz.chetaibi.guide.ui.util.ChetaibiSeason.isSwimmingSeasonNow()) {
         val label = if (s.isArabic) "خارج موسم السباحة" else "Hors saison"
         StatusPill(label, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)

@@ -378,7 +378,8 @@ export default function App() {
         name_fr: placeForm.name_fr.trim().length >= 2 ? placeForm.name_fr.trim() : placeForm.name_ar.trim(),
         summary_fr: placeForm.summary_fr.trim().length >= 4 ? placeForm.summary_fr.trim() : placeForm.summary_ar.trim(),
         description_fr: placeForm.description_fr.trim().length >= 10 ? placeForm.description_fr.trim() : placeForm.description_ar.trim(),
-        tips_fr: placeForm.tips_fr || placeForm.tips_ar,
+        tips_ar: placeForm.tips_ar.trim(),
+        tips_fr: placeForm.tips_ar.trim() ? (placeForm.tips_fr.trim() || placeForm.tips_ar.trim()) : '',
         slug: cleanedSlug || `place-${Date.now()}`,
         latitude: placeForm.latitude.trim() ? Number(placeForm.latitude) : null,
         longitude: placeForm.longitude.trim() ? Number(placeForm.longitude) : null,
@@ -1238,7 +1239,7 @@ export default function App() {
         {modalError && <div className="toast err" style={{ marginBlockEnd: '0.9rem' }}>{modalError}</div>}
         <form onSubmit={handleSavePlace} className="form-grid">
           <div className="form-field full">
-            <label>{t.uploadImage} (JPEG / PNG / WebP / GIF ≤ 10MB)</label>
+            <label>صورة الغلاف</label>
             <div className="cover-upload-box">
               <img
                 src={resolveMediaUrl(placeForm.image_url, placeForm.image_key)}
@@ -1247,7 +1248,7 @@ export default function App() {
               />
               <div style={{ display: 'grid', gap: '0.5rem' }}>
                 <label className="btn btn-primary btn-sm upload-inline-label" style={{ width: 'fit-content' }}>
-                  {uploading ? t.uploading : (lang === 'ar' ? 'اختيار ونشر صورة الغلاف' : 'Choisir & publier la photo')}
+                  {uploading ? t.uploading : 'تغيير الصورة'}
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp,image/gif"
@@ -1272,9 +1273,9 @@ export default function App() {
 
           <div className="form-field full">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-              <label>ألبوم الصور الإضافية للمعلم/الشاطئ ({placeGallery.length})</label>
+              <label>ألبوم الصور ({placeGallery.length})</label>
               <label className="btn btn-outline btn-sm upload-inline-label">
-                {galleryUploading ? t.uploading : '+ إضافة صور للألبوم (متعدد)'}
+                {galleryUploading ? t.uploading : '+ إضافة صور'}
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp,image/gif"
@@ -1317,10 +1318,11 @@ export default function App() {
           </div>
           <div className="form-field"><label>{t.fieldSummaryAr}</label><input required value={placeForm.summary_ar} onChange={(e) => setPlaceForm({ ...placeForm, summary_ar: e.target.value })} /></div>
           <div className="form-field full"><label>{t.fieldDescAr}</label><textarea required minLength={10} value={placeForm.description_ar} onChange={(e) => setPlaceForm({ ...placeForm, description_ar: e.target.value })} /></div>
+          <div className="form-field full"><label>نصائح الزيارة والأمان (اختياري)</label><textarea value={placeForm.tips_ar} placeholder="أدخل النصائح أو اتركه فارغاً لإخفاء بطاقة النصائح" onChange={(e) => setPlaceForm({ ...placeForm, tips_ar: e.target.value })} /></div>
 
           {placeModalOpen && (
             <div className="form-field full">
-              <label>تحديد الموقع على الخريطة الواقعية</label>
+              <label>الموقع على الخريطة</label>
               <PlaceLocationPicker
                 latitude={placeForm.latitude ? Number(placeForm.latitude) : 37.06504}
                 longitude={placeForm.longitude ? Number(placeForm.longitude) : 7.37998}

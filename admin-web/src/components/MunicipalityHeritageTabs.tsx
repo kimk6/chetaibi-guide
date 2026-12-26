@@ -169,7 +169,7 @@ export function MunicipalityTab({
 
   return (
     <div className="card">
-      <div style={{ display: 'grid', gap: '1rem', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', alignItems: 'center', marginBlockEnd: '1.25rem' }}>
+      <div style={{ display: 'grid', gap: '1rem', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', alignItems: 'center', marginBlockEnd: '1.25rem' }}>
         <div style={{ borderRadius: 14, overflow: 'hidden', background: '#0d2227', aspectRatio: '16 / 9' }}>
           <img
             src={resolveMediaUrl(form.hero_image_url, 'chetaibi_fishing_port')}
@@ -398,7 +398,7 @@ export function MayorsTab({
         )}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1rem' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))', gap: '1rem' }}>
         {sortedMayors.map((m) => (
           <div
             key={m.id}
@@ -633,10 +633,10 @@ export function HistoryArchiveTab({
           ))}
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: '1rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 220px), 1fr))', gap: '1rem' }}>
           {archivePhotos.map((a) => (
             <div key={a.id} className="card" style={{ padding: '0.85rem', display: 'grid', gap: '0.6rem' }}>
-              <img src={resolveMediaUrl(a.image_url)} alt={a.title_ar} style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: 10, filter: 'sepia(0.16)' }} />
+              <img src={resolveMediaUrl(a.image_url)} alt={a.title_ar} style={{ width: '100%', height: 140, objectFit: 'cover', borderRadius: 10, filter: 'sepia(0.16)' }} />
               <div>
                 <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginBlockEnd: '0.2rem' }}>
                   {a.year_label && <span className="badge badge-teal">{a.year_label}</span>}
@@ -811,7 +811,7 @@ export function ThenAndNowTab({
         )}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1.1rem' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '1.1rem' }}>
         {items.map((item) => (
           <div key={item.id} className="card" style={{ padding: '1rem', display: 'grid', gap: '0.75rem' }}>
             <BeforeAfterSlider

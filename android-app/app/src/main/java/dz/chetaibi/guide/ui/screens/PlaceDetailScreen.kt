@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
@@ -35,6 +36,8 @@ import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarOutline
+import androidx.compose.material.icons.filled.TipsAndUpdates
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -122,6 +125,8 @@ fun PlaceDetailScreen(
     }
 
     val pagerState = rememberPagerState(pageCount = { galleryUrls.size })
+    val scrollState = rememberScrollState()
+    val statusBarAlpha = ((scrollState.value - 220f) / 140f).coerceIn(0f, 1f)
 
     val diffText = when (place.accessDifficulty) {
         "easy" -> s.diffEasy
@@ -132,10 +137,11 @@ fun PlaceDetailScreen(
         GeoUtils.haversineKm(GeoUtils.CHETAIBI_CENTER_LAT, GeoUtils.CHETAIBI_CENTER_LNG, place.latitude, place.longitude)
     } else null
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(scrollState),
     ) {
         Box(modifier = Modifier.fillMaxWidth().height(300.dp)) {
             HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
@@ -254,30 +260,13 @@ fun PlaceDetailScreen(
                                 scope.launch { pagerState.animateScrollToPage(idx) }
                             },
                     ) {
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            PlaceMediaImage(
-                                imageUrl = url,
-                                fallbackKey = place.imageKey,
-                                serverApiBase = serverApiBase,
-                                contentDescription = null,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                            if (idx == 0) {
-                                Surface(
-                                    color = palette.primary.copy(alpha = 0.88f),
-                                    shape = RoundedCornerShape(bottomEnd = 8.dp),
-                                    modifier = Modifier.align(Alignment.TopStart),
-                                ) {
-                                    Text(
-                                        text = if (s.isArabic) "رئيسية" else "Une",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color.White,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
-                                    )
-                                }
-                            }
-                        }
+                        PlaceMediaImage(
+                            imageUrl = url,
+                            fallbackKey = place.imageKey,
+                            serverApiBase = serverApiBase,
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     }
                 }
             }
@@ -310,29 +299,32 @@ fun PlaceDetailScreen(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     }
-                } else {
+                } else if (place.swimmingStatus != "not_applicable") {
                     SwimStatusBadge(place.swimmingStatus, s)
                 }
             }
 
-            // 3-stat summary strip
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                shape = RoundedCornerShape(16.dp),
+            // Clean stat summary strip (omit rating when no reviews exist)
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp, horizontal = 10.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     StatCell(if (s.isArabic) "الوصول" else "Accès", diffText)
                     if (distKm != null) {
                         StatCell(if (s.isArabic) "المسافة" else "Distance", String.format(java.util.Locale.US, "%.1f %s", distKm, s.kmUnit))
                     }
-                    StatCell(
-                        if (s.isArabic) "التقييم" else "Note",
-                        if (place.avgRating > 0) String.format(java.util.Locale.US, "%.1f ★", place.avgRating) else "—",
-                    )
+                    if (place.avgRating > 0) {
+                        StatCell(
+                            if (s.isArabic) "التقييم" else "Note",
+                            String.format(java.util.Locale.US, "%.1f ★", place.avgRating),
+                        )
+                    }
                 }
             }
 
@@ -374,57 +366,152 @@ fun PlaceDetailScreen(
 
             val tips = if (s.isArabic) place.tipsAr else place.tipsFr
             if (tips.isNotBlank()) {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                    shape = RoundedCornerShape(16.dp),
+                Surface(
+                    color = palette.primary.copy(alpha = 0.08f),
+                    border = BorderStroke(1.dp, palette.primary.copy(alpha = 0.22f)),
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(s.visitTips, style = MaterialTheme.typography.titleMedium)
-                        Text(tips, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-            }
-
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = RoundedCornerShape(16.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(s.coordinatesLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        Text(GeoUtils.formatCoordsLtr(place.latitude, place.longitude), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(s.reviewsTitle, style = MaterialTheme.typography.titleMedium)
-                OutlinedButton(shape = RoundedCornerShape(12.dp), onClick = { showReviewDialog = true }) { Text(s.addReview) }
-            }
-
-            if (reviews.isEmpty()) {
-                Text("—", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                reviews.forEach { rev ->
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                                Text(rev.authorName, fontWeight = FontWeight.Bold)
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Star, contentDescription = null, tint = SandGold, modifier = Modifier.size(16.dp))
-                                    Text("${rev.rating}/5", style = MaterialTheme.typography.labelMedium)
-                                }
-                            }
-                            Text(rev.comment, style = MaterialTheme.typography.bodyMedium)
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(palette.primary.copy(alpha = 0.14f)),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.TipsAndUpdates,
+                                contentDescription = null,
+                                tint = palette.primary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(s.visitTips, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                            Text(tips, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp))
+
+            Spacer(Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(s.reviewsTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                OutlinedButton(
+                    shape = RoundedCornerShape(12.dp),
+                    onClick = { showReviewDialog = true },
+                ) {
+                    Text(s.addReview, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            if (reviews.isEmpty()) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(SandGold.copy(alpha = 0.16f)),
+                        ) {
+                            Icon(Icons.Default.StarOutline, contentDescription = null, tint = Color(0xFFB7791F), modifier = Modifier.size(22.dp))
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = if (s.isArabic) "لا توجد تقييمات بعد" else "Aucun avis pour le moment",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = if (s.isArabic) "كن أول من يشارك تجربته حول هذا المكان" else "Soyez le premier à partager votre avis",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            } else {
+                reviews.forEach { rev ->
+                    val initial = rev.authorName.trim().take(1).uppercase()
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface,
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(CircleShape)
+                                            .background(palette.primary.copy(alpha = 0.14f)),
+                                    ) {
+                                        Text(initial, color = palette.primary, fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelLarge)
+                                    }
+                                    Text(rev.authorName, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                                }
+                                Surface(
+                                    color = SandGold.copy(alpha = 0.18f),
+                                    shape = RoundedCornerShape(999.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        Icon(Icons.Default.Star, contentDescription = null, tint = Color(0xFFB7791F), modifier = Modifier.size(14.dp))
+                                        Text("${rev.rating}/5", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = Color(0xFF7A4E0B))
+                                    }
+                                }
+                            }
+                            Text(rev.comment, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.navigationBarsPadding().height(24.dp))
         }
+    }
+
+    if (statusBarAlpha > 0.01f) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background.copy(alpha = statusBarAlpha))
+                .statusBarsPadding()
+                .height(2.dp)
+                .align(Alignment.TopCenter),
+        )
+    }
     }
 
     openAlbumIndex?.let { startIdx ->
@@ -464,7 +551,7 @@ fun PlaceDetailScreen(
                     },
                 ) { Text(s.send) }
             },
-            dismissButton = { TextButton(onClick = { showReviewDialog = false }) { Text("×") } },
+            dismissButton = { TextButton(onClick = { showReviewDialog = false }) { Text(if (s.isArabic) "إلغاء" else "Annuler") } },
         )
     }
 }

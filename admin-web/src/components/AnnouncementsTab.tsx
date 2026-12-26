@@ -289,159 +289,105 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <div className="panel" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-        <div>
-          <h2 style={{ margin: 0 }}>إعلانات البلدية (Stories مصوّرة)</h2>
-          <p className="muted" style={{ margin: '4px 0 0' }}>
-            تظهر آخر إعلانات <strong>الأسبوع الأخير</strong> كنافذة منبثقة (Stories) عند الضغط على زر «الإعلانات»، وتُحفظ جميع الإعلانات في صفحة الأرشيف. كتابة العنوان اختيارية.
-          </p>
-        </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0, maxWidth: '100%' }}>
+      <div className="panel" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+        <h2 style={{ margin: 0, fontSize: 18 }}>إعلانات البلدية ({items.length})</h2>
         {canEdit && (
-          <button type="button" className="btn btn-primary" onClick={openCreate}>
-            + إضافة إعلان مصوّر
+          <button type="button" className="btn btn-primary btn-sm" onClick={openCreate}>
+            + إعلان جديد
           </button>
         )}
       </div>
 
-      {/* Live Story Ring Preview Strip */}
-      {items.length > 0 && (
-        <div className="panel">
-          <div style={{ fontWeight: 700, marginBottom: 10, fontSize: 14 }}>معاينة شكل الحلقات في التطبيق (اضغط لمعاينة الملصق فقط):</div>
-          <div style={{ display: 'flex', gap: 16, overflowX: 'auto', paddingBottom: 6 }}>
-            {items.map((item) => {
-              const meta = KIND_META[item.kind] || KIND_META.announcement;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => { const imgs = getAnnouncementImages(item); if (imgs.length > 0) setPosterPreview({ images: imgs, index: 0 }); }}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    padding: 0,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: 6,
-                    width: 82,
-                    flexShrink: 0,
-                    opacity: item.is_published ? 1 : 0.45,
-                  }}
-                >
-                  <span
-                    style={{
-                      width: 60,
-                      height: 60,
-                      borderRadius: 18,
-                      background: 'var(--bg-soft, #f3f7fa)',
-                      border: `1.5px solid ${meta.badgeBg}33`,
-                      display: 'grid',
-                      placeItems: 'center',
-                    }}
-                  >
-                    <KindIcon kind={item.kind || 'announcement'} size={34} />
-                  </span>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink)', textAlign: 'center', lineHeight: 1.25 }}>
-                    {displayAnnouncementTitle(item)}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
       {items.length === 0 ? (
-        <div className="panel" style={{ textAlign: 'center', padding: '42px 20px' }}>
-          <p className="muted" style={{ margin: '0 0 12px', fontSize: 15 }}>لا توجد إعلانات بلدية منشورة حالياً.</p>
+        <div className="panel" style={{ textAlign: 'center', padding: '32px 16px' }}>
+          <p className="muted" style={{ margin: '0 0 12px', fontSize: 14 }}>لا توجد إعلانات حالياً.</p>
           {canEdit && (
-            <button type="button" className="btn btn-primary" onClick={openCreate}>
-              + نشر أول إعلان بلدي
+            <button type="button" className="btn btn-primary btn-sm" onClick={openCreate}>
+              + إضافة إعلان
             </button>
           )}
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16 }}>
+        <div className="ann-list-grid">
           {items.map((item) => {
             const meta = KIND_META[item.kind] || KIND_META.announcement;
             const itemImages = getAnnouncementImages(item);
             return (
-              <div key={item.id} className="panel" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <div style={{ position: 'relative', borderRadius: 14, overflow: 'hidden', background: '#0b1f2a', aspectRatio: '4 / 3' }}>
+              <div key={item.id} className="panel ann-card">
+                <button
+                  type="button"
+                  className="ann-thumb-btn"
+                  onClick={() => itemImages.length > 0 && setPosterPreview({ images: itemImages, index: 0 })}
+                  aria-label={displayAnnouncementTitle(item)}
+                >
                   {itemImages.length > 0 ? (
-                    <img
-                      src={resolveMediaUrl(itemImages[0])}
-                      alt={item.title_ar}
-                      onClick={() => setPosterPreview({ images: itemImages, index: 0 })}
-                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', cursor: 'zoom-in' }}
-                    />
+                    <img src={resolveMediaUrl(itemImages[0])} alt={item.title_ar} />
                   ) : (
-                    <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', color: '#fff', fontSize: 13 }}>
-                      بدون صورة
-                    </div>
+                    <span style={{ color: '#fff', fontSize: 11 }}>بدون صورة</span>
                   )}
                   {itemImages.length > 1 && (
                     <span
                       style={{
                         position: 'absolute',
-                        bottom: 10,
-                        left: 10,
-                        background: 'rgba(6, 30, 41, 0.8)',
+                        bottom: 4,
+                        left: 4,
+                        background: 'rgba(6, 30, 41, 0.85)',
                         color: '#fff',
-                        padding: '3px 9px',
+                        padding: '1px 6px',
                         borderRadius: 999,
-                        fontSize: 11.5,
+                        fontSize: 10,
                         fontWeight: 700,
                       }}
                     >
-                      {itemImages.length} صور
+                      {itemImages.length}
                     </span>
                   )}
-                  <span
-                    style={{
-                      position: 'absolute',
-                      top: 10,
-                      right: 10,
-                      background: meta.badgeBg,
-                      color: '#fff',
-                      padding: '4px 10px',
-                      borderRadius: 999,
-                      fontSize: 12,
-                      fontWeight: 700,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 5,
-                    }}
-                  >
-                    <KindIcon kind={item.kind || 'announcement'} size={15} onDark />
-                    {meta.label}
-                  </span>
-                </div>
+                </button>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <strong style={{ fontSize: 15 }}>{displayAnnouncementTitle(item)}</strong>
-                  <span className={`badge ${item.is_published ? 'badge-ok' : 'badge-warn'}`}>
-                    {item.is_published ? 'ظاهر' : 'مخفي'}
-                  </span>
-                </div>
-
-                {(item.starts_at || item.ends_at) && (
-                  <div className="muted" style={{ fontSize: 12 }}>
-                    الفترة: <span className="ltr">{item.starts_at || 'الآن'}</span> ← <span className="ltr">{item.ends_at || 'مفتوح'}</span>
+                <div className="ann-card-body">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6, flexWrap: 'wrap' }}>
+                    <span
+                      style={{
+                        background: meta.badgeBg,
+                        color: '#fff',
+                        padding: '2px 8px',
+                        borderRadius: 999,
+                        fontSize: 11,
+                        fontWeight: 700,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                      }}
+                    >
+                      <KindIcon kind={item.kind || 'announcement'} size={13} onDark />
+                      {SHORT_KIND_AR[item.kind] || 'إعلان'}
+                    </span>
+                    <span className={`badge ${item.is_published ? 'badge-ok' : 'badge-warn'}`} style={{ fontSize: 11 }}>
+                      {item.is_published ? 'ظاهر' : 'مخفي'}
+                    </span>
                   </div>
-                )}
 
-                {canEdit && (
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 'auto' }}>
-                    <button type="button" className="btn btn-sm" onClick={() => openEdit(item)}>تعديل</button>
-                    <button type="button" className="btn btn-sm" onClick={() => handleTogglePublish(item)}>
-                      {item.is_published ? 'إخفاء' : 'نشر'}
-                    </button>
-                    <button type="button" className="btn btn-sm btn-danger" onClick={() => handleDelete(item)}>حذف</button>
-                  </div>
-                )}
+                  <strong style={{ fontSize: 14, lineHeight: 1.35, overflowWrap: 'anywhere' }}>
+                    {displayAnnouncementTitle(item)}
+                  </strong>
+
+                  {(item.starts_at || item.ends_at) && (
+                    <div className="muted" style={{ fontSize: 11.5 }}>
+                      <span className="ltr">{item.starts_at || '—'}</span> ← <span className="ltr">{item.ends_at || '—'}</span>
+                    </div>
+                  )}
+
+                  {canEdit && (
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 'auto' }}>
+                      <button type="button" className="btn btn-sm" onClick={() => openEdit(item)}>تعديل</button>
+                      <button type="button" className="btn btn-sm" onClick={() => handleTogglePublish(item)}>
+                        {item.is_published ? 'إخفاء' : 'نشر'}
+                      </button>
+                      <button type="button" className="btn btn-sm btn-danger" onClick={() => handleDelete(item)}>حذف</button>
+                    </div>
+                  )}
+                </div>
               </div>
             );
           })}
@@ -450,22 +396,22 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
 
       {/* Create / Edit Modal */}
       {modalOpen && (
-        <Modal open={modalOpen} title={editingId ? 'تعديل الإعلان البلدي' : 'إضافة إعلان بلدي جديد'} onClose={() => setModalOpen(false)}>
-          <form onSubmit={handleSave} className="form-grid" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <Modal open={modalOpen} title={editingId ? 'تعديل الإعلان' : 'إعلان جديد'} onClose={() => setModalOpen(false)}>
+          <form onSubmit={handleSave} className="form-grid" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <label className="field">
-              <span>عنوان الإعلان (اختياري — إن تُرك فارغاً يظهر نوع الإعلان فقط)</span>
+              <span>العنوان (اختياري)</span>
               <input
                 type="text"
                 maxLength={80}
-                placeholder="اتركه فارغاً ليظهر (إعلان / مزايدة / استشارة / دعوة) تلقائياً"
+                placeholder="تلقائي حسب النوع"
                 value={form.title_ar}
                 onChange={(e) => setForm((f) => ({ ...f, title_ar: e.target.value }))}
               />
             </label>
 
             <div className="field">
-              <span>اختر نوع الإعلان والأيقونة الذكية</span>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
+              <span>النوع</span>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 8 }}>
                 {(Object.keys(KIND_META) as AnnouncementKind[]).map((k) => {
                   const m = KIND_META[k];
                   const active = form.kind === k;
@@ -475,29 +421,20 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
                       type="button"
                       onClick={() => setForm((f) => ({ ...f, kind: k }))}
                       style={{
-                        border: active ? `2.5px solid ${m.badgeBg}` : '1.5px solid var(--border)',
+                        border: active ? `2px solid ${m.badgeBg}` : '1.5px solid var(--border)',
                         background: active ? '#f0fdfa' : '#fff',
-                        borderRadius: 14,
-                        padding: '10px 8px',
+                        borderRadius: 12,
+                        padding: '8px 6px',
                         cursor: 'pointer',
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
-                        gap: 6,
+                        gap: 4,
                         textAlign: 'center',
                       }}
                     >
-                      <span
-                        style={{
-                          width: 44,
-                          height: 44,
-                          display: 'grid',
-                          placeItems: 'center',
-                        }}
-                      >
-                        <KindIcon kind={k} size={34} />
-                      </span>
-                      <strong style={{ fontSize: 13, color: m.color }}>{m.label}</strong>
+                      <KindIcon kind={k} size={26} />
+                      <strong style={{ fontSize: 12, color: m.color }}>{SHORT_KIND_AR[k]}</strong>
                     </button>
                   );
                 })}
@@ -505,7 +442,7 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
             </div>
 
             <div className="field">
-              <span>صور الإعلان (يمكن اختيار أكثر من صورة — حتى 15 صورة، الأولى هي الرئيسية) ({form.images.length}/15)</span>
+              <span>الصور ({form.images.length}/15)</span>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/gif"
@@ -516,7 +453,7 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
                   e.currentTarget.value = '';
                 }}
               />
-              {uploading && <small className="muted">جاري رفع الصور إلى الخادم...</small>}
+              {uploading && <small className="muted">جاري الرفع...</small>}
               {form.images.length > 0 && (
                 <div className="gallery-grid" style={{ marginTop: 8 }}>
                   {form.images.map((url, idx) => (
@@ -528,24 +465,24 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
                         background: '#0b1f2a',
                       }}
                     >
-                      <img src={resolveMediaUrl(url)} alt="" style={{ objectFit: 'cover', height: 96 }} />
+                      <img src={resolveMediaUrl(url)} alt="" />
                       <button
                         type="button"
                         className="gallery-del-btn"
-                        aria-label="حذف الصورة"
+                        aria-label="حذف"
                         onClick={() => removeAnnouncementImage(idx)}
                       >
                         ×
                       </button>
                       {idx === 0 ? (
-                        <span className="gallery-primary-badge">رئيسية</span>
+                        <span className="gallery-primary-badge">الأولى</span>
                       ) : (
                         <button
                           type="button"
                           className="gallery-primary-btn"
                           onClick={() => setPrimaryAnnouncementImage(idx)}
                         >
-                          ★ رئيسية
+                          ★ الأولى
                         </button>
                       )}
                     </div>
@@ -554,9 +491,9 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
               )}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10 }}>
               <label className="field">
-                <span>تاريخ البدء (اختياري)</span>
+                <span>تاريخ البدء</span>
                 <input
                   type="date"
                   value={form.starts_at}
@@ -564,7 +501,7 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
                 />
               </label>
               <label className="field">
-                <span>تاريخ الانتهاء (اختياري)</span>
+                <span>تاريخ الانتهاء</span>
                 <input
                   type="date"
                   value={form.ends_at}
@@ -573,9 +510,9 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
               </label>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'center' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10, alignItems: 'center' }}>
               <label className="field">
-                <span>أولوية الظهور (الأكبر أولاً)</span>
+                <span>الترتيب</span>
                 <input
                   type="number"
                   min={0}
@@ -584,39 +521,43 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
                   onChange={(e) => setForm((f) => ({ ...f, sort_order: e.target.value }))}
                 />
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, cursor: 'pointer', marginTop: 18 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, cursor: 'pointer' }}>
                 <input
                   type="checkbox"
                   checked={form.is_published}
                   onChange={(e) => setForm((f) => ({ ...f, is_published: e.target.checked }))}
                 />
-                نشر مباشر في التطبيق
+                نشر مباشر
               </label>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
-              <button type="button" className="btn" onClick={() => setModalOpen(false)}>إلغاء</button>
-              <button type="submit" className="btn btn-primary" disabled={saving || uploading}>
-                {saving ? 'جاري الحفظ...' : editingId ? 'حفظ التعديلات' : 'نشر الإعلان'}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
+              <button type="button" className="btn btn-sm" onClick={() => setModalOpen(false)}>إلغاء</button>
+              <button type="submit" className="btn btn-primary btn-sm" disabled={saving || uploading}>
+                {saving ? 'جاري الحفظ...' : editingId ? 'حفظ' : 'نشر'}
               </button>
             </div>
           </form>
         </Modal>
       )}
 
-      {/* Image-Only Fullscreen Lightbox Preview (zero text!) */}
+      {/* Fullscreen Lightbox Preview */}
       {posterPreview && (
         <div
           onClick={() => setPosterPreview(null)}
           style={{
             position: 'fixed',
             inset: 0,
+            width: '100vw',
+            height: '100svh',
+            boxSizing: 'border-box',
+            overflow: 'hidden',
             background: 'rgba(0,0,0,0.92)',
             zIndex: 9999,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: 16,
+            padding: 12,
           }}
         >
           <button
@@ -624,16 +565,16 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
             onClick={() => setPosterPreview(null)}
             aria-label="إغلاق"
             style={{
-              position: 'absolute',
-              top: 18,
-              left: 18,
-              width: 40,
-              height: 40,
+              position: 'fixed',
+              top: 14,
+              left: 14,
+              width: 38,
+              height: 38,
               borderRadius: '50%',
               border: 'none',
-              background: 'rgba(255,255,255,0.2)',
+              background: 'rgba(255,255,255,0.22)',
               color: '#fff',
-              fontSize: 20,
+              fontSize: 18,
               cursor: 'pointer',
             }}
           >
@@ -642,21 +583,21 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
           {posterPreview.images.length > 1 && (
             <button
               type="button"
-              aria-label="الصورة السابقة"
+              aria-label="السابقة"
               onClick={(e) => {
                 e.stopPropagation();
                 setPosterPreview((p) => (p ? { ...p, index: (p.index - 1 + p.images.length) % p.images.length } : p));
               }}
               style={{
-                position: 'absolute',
-                right: 18,
+                position: 'fixed',
+                right: 10,
                 top: '50%',
                 transform: 'translateY(-50%)',
-                width: 42,
-                height: 42,
+                width: 38,
+                height: 38,
                 borderRadius: '50%',
                 border: 'none',
-                background: 'rgba(255,255,255,0.22)',
+                background: 'rgba(255,255,255,0.24)',
                 color: '#fff',
                 fontSize: 22,
                 cursor: 'pointer',
@@ -669,27 +610,27 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
             src={resolveMediaUrl(posterPreview.images[posterPreview.index])}
             alt=""
             onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: '94vw', maxHeight: '88vh', objectFit: 'contain', borderRadius: 12 }}
+            style={{ maxWidth: 'calc(100vw - 24px)', maxHeight: 'calc(100svh - 96px)', objectFit: 'contain', borderRadius: 10 }}
           />
           {posterPreview.images.length > 1 && (
             <>
               <button
                 type="button"
-                aria-label="الصورة التالية"
+                aria-label="التالية"
                 onClick={(e) => {
                   e.stopPropagation();
                   setPosterPreview((p) => (p ? { ...p, index: (p.index + 1) % p.images.length } : p));
                 }}
                 style={{
-                  position: 'absolute',
-                  left: 18,
+                  position: 'fixed',
+                  left: 10,
                   top: '50%',
                   transform: 'translateY(-50%)',
-                  width: 42,
-                  height: 42,
+                  width: 38,
+                  height: 38,
                   borderRadius: '50%',
                   border: 'none',
-                  background: 'rgba(255,255,255,0.22)',
+                  background: 'rgba(255,255,255,0.24)',
                   color: '#fff',
                   fontSize: 22,
                   cursor: 'pointer',
@@ -700,15 +641,15 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
               <div
                 onClick={(e) => e.stopPropagation()}
                 style={{
-                  position: 'absolute',
-                  bottom: 18,
+                  position: 'fixed',
+                  bottom: 16,
                   left: '50%',
                   transform: 'translateX(-50%)',
-                  background: 'rgba(0,0,0,0.6)',
+                  background: 'rgba(0,0,0,0.65)',
                   color: '#fff',
-                  padding: '4px 12px',
+                  padding: '3px 12px',
                   borderRadius: 999,
-                  fontSize: 13,
+                  fontSize: 12,
                   fontWeight: 700,
                 }}
               >

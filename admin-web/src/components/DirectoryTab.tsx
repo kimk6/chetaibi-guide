@@ -117,9 +117,7 @@ export function DirectoryTab({ canEdit, items, onReload, onNotify }: Props) {
       <div className="panel" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
         <div>
           <h2 style={{ margin: 0 }}>دليل شطايبي (المرافق والمؤسسات)</h2>
-          <p className="muted" style={{ margin: '4px 0 0' }}>
-            أضف المرافق الحقيقية لبلدية شطايبي (عيادات، صيدليات، مدارس، مساجد، حافلات، إدارات) لتظهر في تبويب «دليل شطايبي» داخل التطبيق.
-          </p>
+
         </div>
         {canEdit && (
           <button type="button" className="btn btn-primary" onClick={openCreate}>
@@ -151,7 +149,7 @@ export function DirectoryTab({ canEdit, items, onReload, onNotify }: Props) {
         })}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 14 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: 14 }}>
         {visible.map((item) => {
           const meta = CAT_META[item.category] || CAT_META.other;
           return (

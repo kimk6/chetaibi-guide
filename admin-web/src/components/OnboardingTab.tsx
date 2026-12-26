@@ -145,9 +145,7 @@ export function OnboardingTab({ canEdit, items, onReload, onNotify }: Props) {
       <div className="panel" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
         <div>
           <h2 style={{ margin: 0 }}>تخصيص شاشة البداية (عند أول فتح للتطبيق)</h2>
-          <p className="muted" style={{ margin: '4px 0 0' }}>
-            تحكّم في الشرائح، الصور، العناوين، الشارات، الألوان، وترتيب الظهور. تظهر تلقائياً في التطبيق ويمكن معاينتها من الإعدادات.
-          </p>
+
         </div>
         {canEdit && (
           <button type="button" className="btn btn-primary" onClick={openCreate}>
@@ -156,14 +154,14 @@ export function OnboardingTab({ canEdit, items, onReload, onNotify }: Props) {
         )}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 18, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 18, alignItems: 'start' }}>
         {/* Live Mobile Mockup Preview */}
         <div className="panel" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
           <strong style={{ fontSize: 14 }}>معاينة حيّة لشاشة الهاتف</strong>
           <div
             style={{
-              width: 260,
-              height: 500,
+              width: 220,
+              height: 410,
               borderRadius: 32,
               overflow: 'hidden',
               position: 'relative',

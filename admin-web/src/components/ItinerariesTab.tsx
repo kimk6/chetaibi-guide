@@ -180,9 +180,7 @@ export function ItinerariesTab({ canEdit, items, places, onReload, onNotify }: P
       <div className="panel" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
         <div>
           <h2 style={{ margin: 0 }}>إدارة المسارات السياحية ({items.length})</h2>
-          <p className="muted" style={{ margin: '4px 0 0' }}>
-            أضف مسارات سياحية حقيقية، عدّل تفاصيلها، واربط محطاتها بالأماكن والشواطئ بالترتيب الذي تريده.
-          </p>
+
         </div>
         {canEdit && (
           <button type="button" className="btn btn-primary" onClick={openCreate}>
@@ -191,13 +189,13 @@ export function ItinerariesTab({ canEdit, items, places, onReload, onNotify }: P
         )}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: 16 }}>
         {items.map((itn) => {
           const dm = DIFF_META[itn.difficulty] || DIFF_META.easy;
           const orderedStops = [...(itn.stops || [])].sort((a, b) => a.stop_order - b.stop_order);
           return (
             <div key={itn.id} className="panel" style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-              <div style={{ position: 'relative', height: 148 }}>
+              <div style={{ position: 'relative', height: 118 }}>
                 <img
                   src={resolveMediaUrl(itn.image_url, itn.image_key)}
                   alt={itn.title_ar}
