@@ -42,6 +42,6 @@ module.exports = {
   bootstrapAdmin: {
     email: process.env.BOOTSTRAP_ADMIN_EMAIL || 'admin@chetaibi-guide.dz',
     password: bootstrapAdminPassword,
-    fullName: process.env.BOOTSTRAP_ADMIN_NAME || 'مدير دليل شطايبي',
+    fullName: process.env.BOOTSTRAP_ADMIN_NAME || 'مدير اكتشف شطايبي',
   },
 };
