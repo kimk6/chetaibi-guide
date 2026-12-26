@@ -16,10 +16,17 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -42,15 +50,17 @@ import dz.chetaibi.guide.data.local.AnnouncementEntity
 
 /**
  * Pure Image-Only Fullscreen Municipal Announcement Poster Viewer.
- * Displays zero text captions, titles, or overlays — only the uploaded poster image
- * with pinch-to-zoom, double-tap zoom, pan, Story progress indicators, and close button.
+ * Displays zero text captions or overlays over the poster — only pinch-to-zoom,
+ * pan, Story progress segments, close button, and an optional subtle Archive shortcut.
  */
 @Composable
 fun AnnouncementPosterDialog(
     announcements: List<AnnouncementEntity>,
     initialIndex: Int,
     serverApiBase: String,
+    isArabic: Boolean = true,
     onSeen: (String) -> Unit,
+    onOpenArchive: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     if (announcements.isEmpty()) return
@@ -130,7 +140,7 @@ fun AnnouncementPosterDialog(
                 }
             }
 
-            // Minimal translucent Story segments (no text!)
+            // Minimal translucent Story segments
             if (announcements.size > 1) {
                 Row(
                     modifier = Modifier
@@ -155,7 +165,37 @@ fun AnnouncementPosterDialog(
                 }
             }
 
-            // Minimal translucent close button only
+            // Optional subtle Archive pill (top start)
+            if (onOpenArchive != null) {
+                Surface(
+                    color = Color.White.copy(alpha = 0.16f),
+                    shape = RoundedCornerShape(999.dp),
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .statusBarsPadding()
+                        .padding(top = 24.dp, start = 14.dp)
+                        .springClickable(scaleDown = 0.94f) {
+                            onDismiss()
+                            onOpenArchive()
+                        },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Default.Inventory2, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = if (isArabic) "أرشيف الإعلانات" else "Archives",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+
+            // Minimal translucent close button (top end)
             IconButton(
                 onClick = onDismiss,
                 modifier = Modifier

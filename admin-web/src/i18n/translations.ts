@@ -2,7 +2,7 @@ export type Lang = 'ar';
 
 export const TRANSLATIONS: Record<Lang, Record<string, string>> = {
   ar: {
-    brandTitle: 'اكتشف شطايبي',
+    brandTitle: 'دليل شطايبي',
     brandSubtitle: 'لوحة الإدارة المستقلة',
     loginTitle: 'تسجيل الدخول للإدارة',
     loginSubtitle: 'أدخل بيانات حساب المشرف لإدارة محتوى البلدية والتطبيق.',

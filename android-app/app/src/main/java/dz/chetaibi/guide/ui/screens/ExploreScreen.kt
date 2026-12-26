@@ -125,6 +125,8 @@ fun ExploreScreen(
     directoryItems: List<DirectoryItemEntity>,
     favoriteIds: List<String>,
     initialCategoryId: String?,
+    initialTab: Int = 0,
+    tabRequestKey: Int = 0,
     serverApiBase: String,
     s: AppStrings,
     onOpenPlace: (String) -> Unit,
@@ -134,7 +136,7 @@ fun ExploreScreen(
     val context = LocalContext.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
-    var activeTab by remember { mutableIntStateOf(0) } // 0 Places & Landmarks, 1 Directory
+    var activeTab by remember(tabRequestKey, initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 1)) } // 0 Places & Landmarks, 1 Directory
     var query by remember { mutableStateOf("") }
     var selectedCatId by remember(initialCategoryId) { mutableStateOf(initialCategoryId ?: "all") }
     var sortMode by remember { mutableIntStateOf(0) } // 0 featured, 1 nearest, 2 top rated

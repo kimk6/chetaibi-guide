@@ -53,41 +53,55 @@ const KIND_META: Record<
   },
 };
 
-function KindIcon({ kind, size = 26 }: { kind: AnnouncementKind; size?: number }) {
+function KindIcon({ kind, size = 30, onDark = false }: { kind: AnnouncementKind; size?: number; onDark?: boolean }) {
   if (kind === 'auction') {
+    const head = onDark ? '#FDE68A' : '#D97706';
+    const handle = onDark ? '#FFFFFF' : '#92400E';
     return (
       <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <rect x="6" y="4" width="12" height="5" rx="1.5" transform="rotate(-35 12 6.5)" fill="#FFF8DC" />
-        <path d="M11 10.5l6.5 6.5" stroke="#FFFFFF" strokeWidth="2.5" strokeLinecap="round" />
-        <rect x="4" y="18.5" width="11" height="2.6" rx="1.3" fill="#FFF8DC" />
+        <rect x="5" y="4.5" width="11" height="5" rx="1.6" transform="rotate(-32 10.5 7)" fill={head} />
+        <path d="M10.8 10.2l7 6.8" stroke={handle} strokeWidth="2.6" strokeLinecap="round" />
+        <rect x="3.5" y="18.5" width="11.5" height="2.8" rx="1.4" fill={head} />
       </svg>
     );
   }
   if (kind === 'tender') {
+    const body = onDark ? '#E0E7FF' : '#4F46E5';
+    const lines = onDark ? '#4338CA' : '#FFFFFF';
     return (
       <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <rect x="5" y="3.5" width="14" height="17" rx="2.5" fill="#E0E7FF" />
-        <path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4" stroke="#4338CA" strokeWidth="2" strokeLinecap="round" />
-        <circle cx="17" cy="17.5" r="4" fill="#FFD166" />
-        <path d="M15.6 17.5l1 1 2-2.2" stroke="#1E1B4B" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="4.5" y="3" width="13.5" height="17.5" rx="2.8" fill={body} />
+        <path d="M8 8.2h6.5M8 11.8h6.5M8 15.4h3.5" stroke={lines} strokeWidth="1.9" strokeLinecap="round" />
+        <circle cx="17.5" cy="17.5" r="4.2" fill="#FBBF24" />
+        <path d="M15.8 17.5l1.2 1.2 2.2-2.4" stroke="#1E1B4B" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     );
   }
   if (kind === 'invitation') {
+    const card = onDark ? '#FFE4E6' : '#E11D48';
+    const stroke = onDark ? '#BE123C' : '#FFFFFF';
     return (
       <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <rect x="3" y="6" width="18" height="13" rx="2.5" fill="#FFE4E6" />
-        <path d="M4 7.5l8 6 8-6" stroke="#BE123C" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx="18.5" cy="6" r="3" fill="#FFD166" />
+        <rect x="2.5" y="5.5" width="19" height="13.5" rx="3" fill={card} />
+        <path d="M4 7.5l8 5.8 8-5.8" stroke={stroke} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="19" cy="6" r="3" fill="#FBBF24" />
       </svg>
     );
   }
+  const horn = onDark ? '#FEF08A' : '#008A9B';
+  const wave = onDark ? '#FFFFFF' : '#FF6B4A';
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <path d="M4 10.5v3a1.5 1.5 0 0 0 1.5 1.5H8l7.5 4.2V4.8L8 9H5.5A1.5 1.5 0 0 0 4 10.5Z" fill="#FFF3B0" />
-      <path d="M18.2 8.5c1.5 1.8 1.5 5.2 0 7" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M3 10a2 2 0 0 1 2-2h3l7.2-4v15L8 15H5a2 2 0 0 1-2-2v-3Z" fill={horn} />
+      <rect x="5.5" y="15" width="2.8" height="5" rx="1.2" fill={wave} />
+      <path d="M17.8 8.3c1.6 1.9 1.6 5.5 0 7.4M20.4 6.5c2.4 3 2.4 8 0 11" stroke={wave} strokeWidth="2.1" strokeLinecap="round" />
     </svg>
   );
+}
+
+function displayAnnouncementTitle(item: AnnouncementItem): string {
+  const meta = KIND_META[item.kind] || KIND_META.announcement;
+  return item.title_ar && item.title_ar.trim() ? item.title_ar.trim() : meta.label;
 }
 
 const emptyForm = () => ({
@@ -214,7 +228,7 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
   }
 
   async function handleDelete(item: AnnouncementItem) {
-    if (!window.confirm(`هل تريد حذف الإعلان «${item.title_ar}»؟`)) return;
+    if (!window.confirm(`هل تريد حذف الإعلان «${displayAnnouncementTitle(item)}»؟`)) return;
     try {
       await apiRequest(`/admin/announcements/${item.id}`, { method: 'DELETE' });
       await onReload();
@@ -230,7 +244,7 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
         <div>
           <h2 style={{ margin: 0 }}>إعلانات البلدية (Stories مصوّرة)</h2>
           <p className="muted" style={{ margin: '4px 0 0' }}>
-            تظهر في أعلى الصفحة الرئيسية للتطبيق كحلقات بأيقونة ذكية. عند ضغط المواطن عليها تُعرض <strong>صورة الإعلان فقط بدون نص</strong>.
+            تظهر آخر إعلانات <strong>الأسبوع الأخير</strong> كنافذة منبثقة (Stories) عند الضغط على زر «الإعلانات»، وتُحفظ جميع الإعلانات في صفحة الأرشيف. كتابة العنوان اختيارية.
           </p>
         </div>
         {canEdit && (
@@ -266,23 +280,21 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
                     opacity: item.is_published ? 1 : 0.45,
                   }}
                 >
-                  <span style={{ padding: 3, borderRadius: '50%', background: meta.ring, display: 'inline-flex' }}>
-                    <span
-                      style={{
-                        width: 60,
-                        height: 60,
-                        borderRadius: '50%',
-                        border: '3px solid #fff',
-                        background: meta.bg,
-                        display: 'grid',
-                        placeItems: 'center',
-                      }}
-                    >
-                      <KindIcon kind={item.kind || 'announcement'} size={28} />
-                    </span>
+                  <span
+                    style={{
+                      width: 60,
+                      height: 60,
+                      borderRadius: 18,
+                      background: 'var(--bg-soft, #f3f7fa)',
+                      border: `1.5px solid ${meta.badgeBg}33`,
+                      display: 'grid',
+                      placeItems: 'center',
+                    }}
+                  >
+                    <KindIcon kind={item.kind || 'announcement'} size={34} />
                   </span>
                   <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink)', textAlign: 'center', lineHeight: 1.25 }}>
-                    {item.title_ar}
+                    {displayAnnouncementTitle(item)}
                   </span>
                 </button>
               );
@@ -335,13 +347,13 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
                       gap: 5,
                     }}
                   >
-                    <KindIcon kind={item.kind || 'announcement'} size={15} />
+                    <KindIcon kind={item.kind || 'announcement'} size={15} onDark />
                     {meta.label}
                   </span>
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <strong style={{ fontSize: 15 }}>{item.title_ar}</strong>
+                  <strong style={{ fontSize: 15 }}>{displayAnnouncementTitle(item)}</strong>
                   <span className={`badge ${item.is_published ? 'badge-ok' : 'badge-warn'}`}>
                     {item.is_published ? 'ظاهر' : 'مخفي'}
                   </span>
@@ -373,13 +385,11 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
         <Modal open={modalOpen} title={editingId ? 'تعديل الإعلان البلدي' : 'إضافة إعلان بلدي جديد'} onClose={() => setModalOpen(false)}>
           <form onSubmit={handleSave} className="form-grid" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <label className="field">
-              <span>عنوان مختصر يظهر أسفل الحلقة فقط (2–60 حرفاً)</span>
+              <span>عنوان الإعلان (اختياري — إن تُرك فارغاً يظهر نوع الإعلان فقط)</span>
               <input
                 type="text"
-                required
-                minLength={2}
-                maxLength={60}
-                placeholder="مثال: مزايدة كراء الشاطئ / إعلان هام"
+                maxLength={80}
+                placeholder="اتركه فارغاً ليظهر (إعلان / مزايدة / استشارة / دعوة) تلقائياً"
                 value={form.title_ar}
                 onChange={(e) => setForm((f) => ({ ...f, title_ar: e.target.value }))}
               />
@@ -413,13 +423,11 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
                         style={{
                           width: 44,
                           height: 44,
-                          borderRadius: '50%',
-                          background: m.bg,
                           display: 'grid',
                           placeItems: 'center',
                         }}
                       >
-                        <KindIcon kind={k} size={24} />
+                        <KindIcon kind={k} size={34} />
                       </span>
                       <strong style={{ fontSize: 13, color: m.color }}>{m.label}</strong>
                     </button>

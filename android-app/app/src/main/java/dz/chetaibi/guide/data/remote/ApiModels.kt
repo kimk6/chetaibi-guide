@@ -221,6 +221,7 @@ data class AnnouncementDto(
     @SerializedName("sort_order") val sortOrder: Int = 0,
     @SerializedName("is_published") val isPublished: Boolean = true,
     val version: Int = 1,
+    @SerializedName("created_at") val createdAt: String = "",
     @SerializedName("deleted_at") val deletedAt: String? = null,
 )
 

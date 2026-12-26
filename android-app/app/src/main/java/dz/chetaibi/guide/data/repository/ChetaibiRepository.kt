@@ -450,6 +450,7 @@ class ChetaibiRepository(
                             sortOrder = ann.sortOrder,
                             isPublished = ann.isPublished,
                             version = ann.version,
+                            createdAt = ann.createdAt,
                         )
                     )
                 }

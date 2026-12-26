@@ -49,6 +49,7 @@ import dz.chetaibi.guide.ui.MainViewModel
 import dz.chetaibi.guide.ui.components.DockNavItem
 import dz.chetaibi.guide.ui.components.FloatingPillDock
 import dz.chetaibi.guide.ui.i18n.stringsFor
+import dz.chetaibi.guide.ui.screens.AnnouncementsArchiveScreen
 import dz.chetaibi.guide.ui.screens.EmergencyScreen
 import dz.chetaibi.guide.ui.screens.ExploreScreen
 import dz.chetaibi.guide.ui.screens.FavoritesScreen
@@ -107,6 +108,8 @@ private fun ChetaibiRoot(vm: MainViewModel) {
     val layoutDir = if (language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr
 
     var selectedCategoryForExplore by remember { mutableStateOf<String?>(null) }
+    var initialExploreTab by remember { mutableIntStateOf(0) }
+    var exploreTabTrigger by remember { mutableIntStateOf(0) }
     var initialHeritageTab by remember { mutableIntStateOf(0) }
     var previewOnboarding by remember { mutableStateOf(false) }
     var homeHeroVisible by remember { mutableStateOf(true) }
@@ -190,10 +193,14 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                 s = s,
                                 onSelectCategory = { catId ->
                                     selectedCategoryForExplore = catId
+                                    initialExploreTab = 0
+                                    exploreTabTrigger++
                                     navController.navigate("explore") { popUpTo("home") { inclusive = false }; launchSingleTop = true }
                                 },
                                 onOpenExploreSearch = {
                                     selectedCategoryForExplore = "all"
+                                    initialExploreTab = 0
+                                    exploreTabTrigger++
                                     navController.navigate("explore") { popUpTo("home") { inclusive = false }; launchSingleTop = true }
                                 },
                                 onOpenPlace = { id -> navController.navigate("place/${Uri.encode(id)}") },
@@ -206,7 +213,24 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                 },
                                 onOpenRoutes = { navController.navigate("routes") },
                                 onOpenWeather = { navController.navigate("weather") },
+                                onOpenDirectory = {
+                                    initialExploreTab = 1
+                                    exploreTabTrigger++
+                                    navController.navigate("explore") { popUpTo("home") { inclusive = false }; launchSingleTop = true }
+                                },
+                                onOpenReport = { navController.navigate("report") },
+                                onOpenAnnouncementsArchive = { navController.navigate("announcements_archive") },
                                 onAnnouncementSeen = vm::markAnnouncementSeen,
+                            )
+                        }
+                        composable("announcements_archive") {
+                            AnnouncementsArchiveScreen(
+                                announcements = announcements,
+                                seenAnnouncementIds = seenAnnouncementIds,
+                                serverApiBase = internalMediaBase,
+                                s = s,
+                                onAnnouncementSeen = vm::markAnnouncementSeen,
+                                onBack = { navController.popBackStack() },
                             )
                         }
                         composable("weather") {
@@ -225,6 +249,8 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                 directoryItems = directoryItems,
                                 favoriteIds = favoriteIds,
                                 initialCategoryId = selectedCategoryForExplore,
+                                initialTab = initialExploreTab,
+                                tabRequestKey = exploreTabTrigger,
                                 serverApiBase = internalMediaBase,
                                 s = s,
                                 onOpenPlace = { id -> navController.navigate("place/${Uri.encode(id)}") },
@@ -357,7 +383,11 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                             currentRoute = currentRoute,
                             onSelect = { route ->
                                 if (route == "heritage") initialHeritageTab = 0
-                                if (route == "explore") selectedCategoryForExplore = null
+                                if (route == "explore") {
+                                    selectedCategoryForExplore = null
+                                    initialExploreTab = 0
+                                    exploreTabTrigger++
+                                }
                                 navController.navigate(route) {
                                     popUpTo("home") { inclusive = false }
                                     launchSingleTop = true

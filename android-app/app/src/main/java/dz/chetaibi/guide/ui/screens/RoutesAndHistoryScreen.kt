@@ -88,7 +88,7 @@ fun RoutesAndHistoryScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
                     }
                 }
-                Text(s.itinerariesTab, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+                Text(s.itinerariesTab, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 FilterChip(selected = mode == 0, onClick = { mode = 0 }, label = { Text(s.itinerariesTab) })

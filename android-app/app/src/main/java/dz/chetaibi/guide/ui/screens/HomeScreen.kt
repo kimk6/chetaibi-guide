@@ -37,7 +37,9 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.Search
@@ -90,10 +92,9 @@ import dz.chetaibi.guide.data.remote.WeatherResponseDto
 import dz.chetaibi.guide.ui.components.AnimatedWeatherGraphic
 import dz.chetaibi.guide.ui.components.AnnouncementKindIcon
 import dz.chetaibi.guide.ui.components.AnnouncementPosterDialog
-import dz.chetaibi.guide.ui.components.DuotoneBeachIcon
-import dz.chetaibi.guide.ui.components.DuotoneCompareIcon
-import dz.chetaibi.guide.ui.components.DuotoneEmergencyIcon
-import dz.chetaibi.guide.ui.components.DuotoneRouteIcon
+import dz.chetaibi.guide.ui.components.DuotoneAnnouncementsIcon
+import dz.chetaibi.guide.ui.components.DuotoneCitizenVoiceIcon
+import dz.chetaibi.guide.ui.components.DuotoneDirectoryIcon
 import dz.chetaibi.guide.ui.components.EventCustomIcon
 import dz.chetaibi.guide.ui.components.PlaceMediaImage
 import dz.chetaibi.guide.ui.components.ThenAndNowSlider
@@ -103,6 +104,10 @@ import dz.chetaibi.guide.ui.components.styleForEventType
 import dz.chetaibi.guide.ui.i18n.AppStrings
 import dz.chetaibi.guide.ui.theme.LocalChetaibiPalette
 import dz.chetaibi.guide.ui.util.ChetaibiSeason
+import dz.chetaibi.guide.ui.util.formatAnnouncementDate
+import dz.chetaibi.guide.ui.util.isAnnouncementWithinWeek
+import dz.chetaibi.guide.ui.util.resolveAnnouncementHeading
+import dz.chetaibi.guide.ui.util.sortedPublishedAnnouncements
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -138,6 +143,9 @@ fun HomeScreen(
     onOpenMunicipality: (Int) -> Unit,
     onOpenRoutes: () -> Unit,
     onOpenWeather: () -> Unit,
+    onOpenDirectory: () -> Unit = {},
+    onOpenReport: () -> Unit = {},
+    onOpenAnnouncementsArchive: () -> Unit = {},
     onAnnouncementSeen: (String) -> Unit,
 ) {
     val palette = LocalChetaibiPalette.current
@@ -187,9 +195,10 @@ fun HomeScreen(
     }
 
     val activeAnnouncements = remember(announcements) {
-        announcements.filter {
-            it.isPublished && it.imageUrl.isNotBlank() && ChetaibiSeason.isEventCurrentlyActive(it.startsAt, it.endsAt)
-        }
+        sortedPublishedAnnouncements(announcements)
+    }
+    val weeklyAnnouncements = remember(activeAnnouncements) {
+        activeAnnouncements.filter { isAnnouncementWithinWeek(it) }
     }
     val activeEvents = remember(events) {
         events.filter { ChetaibiSeason.isEventCurrentlyActive(it.startsAt, it.endsAt) }
@@ -217,12 +226,13 @@ fun HomeScreen(
         else cur.weatherCode >= 95 || cur.windGusts >= 55.0 || (mar?.waveHeight ?: 0.0) >= 2.5
     }
     val bmsAlertActive = adminAlertEvent != null || severeWeatherWarning
-    val unseenAnnCount = remember(activeAnnouncements, seenAnnouncementIds) {
-        activeAnnouncements.count { !seenAnnouncementIds.contains(it.id) }
+    val unseenAnnCount = remember(weeklyAnnouncements, seenAnnouncementIds) {
+        weeklyAnnouncements.count { !seenAnnouncementIds.contains(it.id) }
     }
     val unreadBadgeCount = unseenAnnCount + (if (bmsAlertActive) 1 else 0)
 
     var posterIndex by remember { mutableStateOf<Int?>(null) }
+    var posterDialogList by remember { mutableStateOf<List<AnnouncementEntity>>(emptyList()) }
     var showNotificationsSheet by remember { mutableStateOf(false) }
     var notifFilter by remember { mutableIntStateOf(0) } // 0 All, 1 Announcements, 2 Alerts/Events
 
@@ -421,39 +431,68 @@ fun HomeScreen(
                     Spacer(Modifier.height(16.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        VibrantShortcutTile(
-                            label = if (s.isArabic) "شواطئ" else "Plages",
+                        ModernPrimaryShortcutTile(
+                            label = if (s.isArabic) "الإعلانات" else "Annonces",
+                            subtitle = if (unseenAnnCount > 0) {
+                                if (s.isArabic) "$unseenAnnCount جديد" else "$unseenAnnCount nouv."
+                            } else if (weeklyAnnouncements.isNotEmpty()) {
+                                if (s.isArabic) "آخر 7 أيام" else "7 derniers j."
+                            } else {
+                                if (s.isArabic) "الأرشيف" else "Archives"
+                            },
+                            accent = palette.accent,
+                            badgeCount = unseenAnnCount,
+                            isDark = isDark,
+                            onClick = {
+                                if (weeklyAnnouncements.isNotEmpty()) {
+                                    posterDialogList = weeklyAnnouncements
+                                    posterIndex = 0
+                                } else {
+                                    onOpenAnnouncementsArchive()
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            DuotoneAnnouncementsIcon(
+                                primary = palette.primary,
+                                accent = palette.accent,
+                                modifier = Modifier.size(30.dp),
+                            )
+                        }
+
+                        ModernPrimaryShortcutTile(
+                            label = if (s.isArabic) "الدليل" else "Annuaire",
+                            subtitle = if (s.isArabic) "مرافق وخدمات" else "Services locaux",
                             accent = palette.primary,
+                            badgeCount = 0,
                             isDark = isDark,
-                            onClick = { onSelectCategory("cat-beaches") },
+                            onClick = onOpenDirectory,
                             modifier = Modifier.weight(1f),
-                        ) { DuotoneBeachIcon(palette.primary, palette.accent, Modifier.size(27.dp)) }
+                        ) {
+                            DuotoneDirectoryIcon(
+                                primary = palette.primary,
+                                accent = palette.secondary,
+                                modifier = Modifier.size(30.dp),
+                            )
+                        }
 
-                        VibrantShortcutTile(
-                            label = if (s.isArabic) "طوارئ" else "Urgences",
-                            accent = Color(0xFFDC2626),
-                            isDark = isDark,
-                            onClick = onOpenEmergency,
-                            modifier = Modifier.weight(1f),
-                        ) { DuotoneEmergencyIcon(Modifier.size(27.dp)) }
-
-                        VibrantShortcutTile(
-                            label = if (s.isArabic) "مقارنة" else "Hier/Auj.",
-                            accent = Color(0xFFD97706),
-                            isDark = isDark,
-                            onClick = { onOpenMunicipality(3) },
-                            modifier = Modifier.weight(1f),
-                        ) { DuotoneCompareIcon(palette.primary, palette.secondary, Modifier.size(27.dp)) }
-
-                        VibrantShortcutTile(
-                            label = if (s.isArabic) "مسارات" else "Circuits",
+                        ModernPrimaryShortcutTile(
+                            label = if (s.isArabic) "صوت المواطن" else "Voix citoyenne",
+                            subtitle = if (s.isArabic) "بلاغ واقتراح" else "Avis & signaler",
                             accent = palette.emerald,
+                            badgeCount = 0,
                             isDark = isDark,
-                            onClick = onOpenRoutes,
+                            onClick = onOpenReport,
                             modifier = Modifier.weight(1f),
-                        ) { DuotoneRouteIcon(palette.emerald, palette.accent, Modifier.size(27.dp)) }
+                        ) {
+                            DuotoneCitizenVoiceIcon(
+                                primary = palette.emerald,
+                                accent = palette.accent,
+                                modifier = Modifier.size(30.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -871,13 +910,16 @@ fun HomeScreen(
         }
     }
 
-    // Pure Image-Only Municipal Announcement Poster Fullscreen Modal
+    // Pure Image-Only Municipal Announcement Poster Fullscreen Modal (with subtle Archive link)
     posterIndex?.let { startIdx ->
+        val listToShow = posterDialogList.ifEmpty { activeAnnouncements }
         AnnouncementPosterDialog(
-            announcements = activeAnnouncements,
+            announcements = listToShow,
             initialIndex = startIdx,
             serverApiBase = serverApiBase,
+            isArabic = s.isArabic,
             onSeen = onAnnouncementSeen,
+            onOpenArchive = onOpenAnnouncementsArchive,
             onDismiss = { posterIndex = null },
         )
     }
@@ -919,7 +961,7 @@ fun HomeScreen(
                         Column {
                             Text(
                                 text = if (s.isArabic) "الإشعارات والإعلانات" else "Avis & Alertes",
-                                style = MaterialTheme.typography.titleLarge,
+                                style = MaterialTheme.typography.headlineMedium,
                                 fontWeight = FontWeight.Black,
                             )
                             Text(
@@ -936,7 +978,7 @@ fun HomeScreen(
 
                     if (unseenAnnCount > 0) {
                         TextButton(
-                            onClick = { activeAnnouncements.forEach { onAnnouncementSeen(it.id) } },
+                            onClick = { weeklyAnnouncements.forEach { onAnnouncementSeen(it.id) } },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                         ) {
                             Icon(Icons.Default.DoneAll, contentDescription = null, tint = palette.primary, modifier = Modifier.size(16.dp))
@@ -1082,9 +1124,9 @@ fun HomeScreen(
 
                     activeAnnouncements.forEachIndexed { idx, ann ->
                         val st = styleForAnnouncementKind(ann.kind)
+                        val heading = resolveAnnouncementHeading(ann, s.isArabic)
+                        val dateText = formatAnnouncementDate(ann, s.isArabic)
                         val seen = seenAnnouncementIds.contains(ann.id)
-                        val title = (if (s.isArabic) ann.titleAr else ann.titleFr)
-                            .let { if (it.trim() == "اعلان") "إعلان" else it }
                         Surface(
                             shape = RoundedCornerShape(20.dp),
                             color = MaterialTheme.colorScheme.surface,
@@ -1097,6 +1139,7 @@ fun HomeScreen(
                                 .fillMaxWidth()
                                 .springClickable(scaleDown = 0.98f) {
                                     showNotificationsSheet = false
+                                    posterDialogList = activeAnnouncements
                                     posterIndex = idx
                                 },
                         ) {
@@ -1105,7 +1148,7 @@ fun HomeScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                // Real poster thumbnail preview so users immediately see the announcement!
+                                // Real poster thumbnail preview
                                 Box(
                                     modifier = Modifier
                                         .width(68.dp)
@@ -1117,10 +1160,10 @@ fun HomeScreen(
                                         imageUrl = ann.imageUrl,
                                         fallbackKey = "chetaibi_hero_baie",
                                         serverApiBase = serverApiBase,
-                                        contentDescription = title,
+                                        contentDescription = heading.mainTitle,
                                         modifier = Modifier.fillMaxSize(),
                                     )
-                                    if (!seen) {
+                                    if (!seen && isAnnouncementWithinWeek(ann)) {
                                         Box(
                                             modifier = Modifier
                                                 .align(Alignment.TopStart)
@@ -1145,53 +1188,111 @@ fun HomeScreen(
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     ) {
-                                        Box(
-                                            contentAlignment = Alignment.Center,
-                                            modifier = Modifier
-                                                .size(22.dp)
-                                                .clip(CircleShape)
-                                                .background(Brush.linearGradient(st.gradient)),
-                                        ) {
-                                            AnnouncementKindIcon(kind = ann.kind, modifier = Modifier.size(13.dp))
-                                        }
-                                        Text(
-                                            text = if (s.isArabic) st.labelAr else st.labelFr,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = st.badgeColor,
-                                            fontWeight = FontWeight.ExtraBold,
+                                        // Custom expressive standalone icon — NO circle!
+                                        AnnouncementKindIcon(
+                                            kind = ann.kind,
+                                            onDark = isDark,
+                                            modifier = Modifier.size(30.dp),
                                         )
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                            if (heading.showKindBadge) {
+                                                Text(
+                                                    text = heading.kindLabel,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = st.badgeColor,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                )
+                                                Text(
+                                                    text = heading.mainTitle,
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            } else {
+                                                Text(
+                                                    text = heading.mainTitle,
+                                                    style = MaterialTheme.typography.headlineSmall,
+                                                    fontWeight = FontWeight.Black,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                        }
                                     }
 
-                                    Text(
-                                        text = title,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-
                                     Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
                                     ) {
-                                        Text(
-                                            text = if (s.isArabic) "اضغط لعرض الملصق الكامل" else "Voir l’affiche",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = palette.primary,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                            contentDescription = null,
-                                            tint = palette.primary,
-                                            modifier = Modifier.size(16.dp),
-                                        )
+                                        if (dateText.isNotBlank()) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.CalendarToday,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(11.dp),
+                                                )
+                                                Text(
+                                                    text = dateText,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                        }
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                        ) {
+                                            Text(
+                                                text = if (s.isArabic) "عرض الملصق" else "Voir l’affiche",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = palette.primary,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                                contentDescription = null,
+                                                tint = palette.primary,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        }
                                     }
                                 }
                             }
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = palette.primary.copy(alpha = if (isDark) 0.16f else 0.08f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .springClickable(scaleDown = 0.98f) {
+                                showNotificationsSheet = false
+                                onOpenAnnouncementsArchive()
+                            },
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Default.Inventory2, contentDescription = null, tint = palette.primary, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = if (s.isArabic) "عرض أرشيف الإعلانات الكامل" else "Voir toutes les archives",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = palette.primary,
+                                fontWeight = FontWeight.Bold,
+                            )
                         }
                     }
                 }
@@ -1286,58 +1387,90 @@ fun HomeScreen(
 }
 
 @Composable
-private fun VibrantShortcutTile(
+private fun ModernPrimaryShortcutTile(
     label: String,
+    subtitle: String,
     accent: Color,
+    badgeCount: Int,
     isDark: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     iconContent: @Composable () -> Unit,
 ) {
-    val bgBrush = if (isDark) {
-        Brush.verticalGradient(listOf(accent.copy(alpha = 0.22f), accent.copy(alpha = 0.12f)))
-    } else {
-        Brush.verticalGradient(listOf(accent.copy(alpha = 0.12f), accent.copy(alpha = 0.05f)))
-    }
+    val bgColor = if (isDark) MaterialTheme.colorScheme.surface else Color.White
+    val borderColor = if (badgeCount > 0) accent.copy(alpha = 0.55f)
+        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.48f else 0.65f)
     Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = Color.Transparent,
-        border = BorderStroke(1.dp, accent.copy(alpha = if (isDark) 0.34f else 0.22f)),
+        shape = RoundedCornerShape(24.dp),
+        color = bgColor,
+        shadowElevation = if (isDark) 0.dp else 3.dp,
+        border = BorderStroke(1.dp, borderColor),
         modifier = modifier
-            .clip(RoundedCornerShape(22.dp))
-            .background(bgBrush)
-            .springClickable(scaleDown = 0.93f, onClick = onClick),
+            .springClickable(scaleDown = 0.94f, onClick = onClick),
     ) {
-        Column(
-            modifier = Modifier.padding(vertical = 13.dp, horizontal = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            // Soft coastal top accent glow
             Box(
-                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(48.dp)
-                    .shadow(
-                        elevation = if (isDark) 0.dp else 4.dp,
-                        shape = RoundedCornerShape(16.dp),
-                        ambientColor = accent.copy(alpha = 0.18f),
-                        spotColor = accent.copy(alpha = 0.20f),
+                    .fillMaxWidth()
+                    .height(42.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                accent.copy(alpha = if (isDark) 0.18f else 0.09f),
+                                Color.Transparent,
+                            )
+                        )
+                    ),
+            )
+            if (badgeCount > 0) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 8.dp, end = 8.dp)
+                        .size(if (badgeCount > 9) 22.dp else 20.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFEF4444)),
+                ) {
+                    Text(
+                        text = if (badgeCount > 9) "9+" else "$badgeCount",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 10.sp),
+                        color = Color.White,
+                        fontWeight = FontWeight.Black,
+                        maxLines = 1,
                     )
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(if (isDark) Color(0xFF0E2530) else Color.White),
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 14.dp, horizontal = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 iconContent()
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Black,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (badgeCount > 0) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = if (badgeCount > 0) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
             }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-            )
         }
     }
 }

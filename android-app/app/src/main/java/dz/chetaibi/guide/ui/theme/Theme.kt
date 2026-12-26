@@ -176,10 +176,13 @@ val PlusJakartaSans = FontFamily(
 )
 
 private fun buildTypography(displayFamily: FontFamily, bodyFamily: FontFamily) = Typography(
+    displayLarge = TextStyle(fontFamily = displayFamily, fontSize = 42.sp, lineHeight = 50.sp, fontWeight = FontWeight.Black),
+    displayMedium = TextStyle(fontFamily = displayFamily, fontSize = 36.sp, lineHeight = 44.sp, fontWeight = FontWeight.Black),
     displaySmall = TextStyle(fontFamily = displayFamily, fontSize = 32.sp, lineHeight = 40.sp, fontWeight = FontWeight.Black),
     headlineLarge = TextStyle(fontFamily = displayFamily, fontSize = 27.sp, lineHeight = 35.sp, fontWeight = FontWeight.ExtraBold),
-    headlineMedium = TextStyle(fontFamily = displayFamily, fontSize = 22.sp, lineHeight = 30.sp, fontWeight = FontWeight.ExtraBold),
-    titleLarge = TextStyle(fontFamily = displayFamily, fontSize = 18.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold),
+    headlineMedium = TextStyle(fontFamily = displayFamily, fontSize = 22.sp, lineHeight = 30.sp, fontWeight = FontWeight.Black),
+    headlineSmall = TextStyle(fontFamily = displayFamily, fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.Black),
+    titleLarge = TextStyle(fontFamily = displayFamily, fontSize = 18.sp, lineHeight = 25.sp, fontWeight = FontWeight.ExtraBold),
     titleMedium = TextStyle(fontFamily = displayFamily, fontSize = 16.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold),
     titleSmall = TextStyle(fontFamily = displayFamily, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold),
     bodyLarge = TextStyle(fontFamily = bodyFamily, fontSize = 15.sp, lineHeight = 24.sp, fontWeight = FontWeight.Normal),

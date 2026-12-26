@@ -205,6 +205,7 @@ data class AnnouncementEntity(
     val sortOrder: Int,
     val isPublished: Boolean,
     val version: Int,
+    val createdAt: String = "",
 )
 
 @Entity(tableName = "directory_items")

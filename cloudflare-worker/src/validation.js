@@ -468,8 +468,8 @@ export function validateThenAndNow(body) {
 export function validateAnnouncement(body) {
   if (!isPlainObject(body)) return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
   const issues = [];
-  const titleAr = checkStr(issues, body, 'title_ar', { min: 2, max: 60, trim: true });
-  const titleFr = checkStr(issues, body, 'title_fr', { max: 60, trim: true, required: false, defaultVal: '' });
+  const titleAr = checkStr(issues, body, 'title_ar', { max: 80, trim: true, required: false, defaultVal: '' }) ?? '';
+  const titleFr = checkStr(issues, body, 'title_fr', { max: 80, trim: true, required: false, defaultVal: '' }) ?? '';
   const startsRaw = checkOptionalDate(issues, body, 'starts_at');
   const endsRaw = checkOptionalDate(issues, body, 'ends_at');
   if (startsRaw && endsRaw && endsRaw.slice(0, 10) < startsRaw.slice(0, 10)) {

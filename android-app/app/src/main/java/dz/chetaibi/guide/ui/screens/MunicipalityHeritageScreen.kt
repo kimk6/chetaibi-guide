@@ -168,9 +168,9 @@ fun MunicipalityHeritageScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = if (s.isArabic) "بلدية شطايبي" else "Commune de Chétaïbi",
-                            style = MaterialTheme.typography.headlineSmall,
+                            style = MaterialTheme.typography.headlineMedium,
                             color = Color.White,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.Black,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )

@@ -685,7 +685,7 @@ fun SettingsScreen(
                     }
                     Text(s.privacyBody, style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        if (s.isArabic) "اكتشف شطايبي — بوابة البلدية والسياحة لولاية عنابة." else "Découvrir Chétaïbi — Portail communal et touristique, wilaya d’Annaba.",
+                        if (s.isArabic) "دليل شطايبي — بوابة البلدية والسياحة لولاية عنابة." else "Chétaïbi — Portail communal et touristique, wilaya d’Annaba.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -707,6 +707,6 @@ private fun SubHeader(title: String, onBack: () -> Unit) {
         IconButton(onClick = onBack) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
         }
-        Text(title, style = MaterialTheme.typography.titleLarge)
+        Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
     }
 }

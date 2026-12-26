@@ -94,99 +94,232 @@ fun styleForAnnouncementKind(kind: String): AnnouncementKindStyle = when (kind) 
 
 /**
  * Smart custom duotone icon drawn per municipal announcement kind.
+ * Renders standalone cleanly without needing a circle container.
  */
 @Composable
-fun AnnouncementKindIcon(kind: String, modifier: Modifier = Modifier) {
+fun AnnouncementKindIcon(
+    kind: String,
+    modifier: Modifier = Modifier,
+    onDark: Boolean = true,
+) {
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         when (kind) {
             "auction" -> {
+                val head = if (onDark) Color(0xFFFDE68A) else Color(0xFFD97706)
+                val handle = if (onDark) Color.White else Color(0xFF92400E)
+                val base = if (onDark) Color(0xFFFFF3B0) else Color(0xFFF59E0B)
                 rotate(-32f, pivot = Offset(w * 0.45f, h * 0.36f)) {
                     drawRoundRect(
-                        color = Color(0xFFFFF8DC),
-                        topLeft = Offset(w * 0.22f, h * 0.22f),
-                        size = Size(w * 0.48f, h * 0.22f),
-                        cornerRadius = CornerRadius(w * 0.06f, w * 0.06f),
+                        color = head,
+                        topLeft = Offset(w * 0.20f, h * 0.20f),
+                        size = Size(w * 0.50f, h * 0.23f),
+                        cornerRadius = CornerRadius(w * 0.07f, w * 0.07f),
                     )
                 }
                 drawLine(
-                    color = Color.White,
-                    start = Offset(w * 0.46f, h * 0.44f),
-                    end = Offset(w * 0.78f, h * 0.76f),
+                    color = handle,
+                    start = Offset(w * 0.45f, h * 0.43f),
+                    end = Offset(w * 0.80f, h * 0.77f),
                     strokeWidth = w * 0.11f,
                     cap = StrokeCap.Round,
                 )
                 drawRoundRect(
-                    color = Color(0xFFFFF3B0),
-                    topLeft = Offset(w * 0.16f, h * 0.75f),
-                    size = Size(w * 0.46f, h * 0.12f),
+                    color = base,
+                    topLeft = Offset(w * 0.14f, h * 0.76f),
+                    size = Size(w * 0.49f, h * 0.12f),
                     cornerRadius = CornerRadius(w * 0.06f, w * 0.06f),
                 )
             }
             "tender" -> {
+                val page = if (onDark) Color(0xFFE0E7FF) else Color(0xFF4F46E5)
+                val lines = if (onDark) Color(0xFF4338CA) else Color.White
                 drawRoundRect(
-                    color = Color(0xFFE0E7FF),
-                    topLeft = Offset(w * 0.18f, h * 0.12f),
-                    size = Size(w * 0.58f, h * 0.74f),
-                    cornerRadius = CornerRadius(w * 0.10f, w * 0.10f),
+                    color = page,
+                    topLeft = Offset(w * 0.16f, h * 0.10f),
+                    size = Size(w * 0.59f, h * 0.76f),
+                    cornerRadius = CornerRadius(w * 0.11f, w * 0.11f),
                 )
-                for (ly in listOf(0.32f, 0.48f, 0.64f)) {
+                for (ly in listOf(0.31f, 0.47f, 0.63f)) {
                     drawLine(
-                        color = Color(0xFF4338CA),
-                        start = Offset(w * 0.31f, h * ly),
-                        end = Offset(w * (if (ly > 0.6f) 0.52f else 0.64f), h * ly),
-                        strokeWidth = w * 0.07f,
+                        color = lines,
+                        start = Offset(w * 0.29f, h * ly),
+                        end = Offset(w * (if (ly > 0.6f) 0.50f else 0.62f), h * ly),
+                        strokeWidth = w * 0.075f,
                         cap = StrokeCap.Round,
                     )
                 }
-                drawCircle(color = Color(0xFFFFD166), radius = w * 0.18f, center = Offset(w * 0.72f, h * 0.73f))
+                drawCircle(color = Color(0xFFFBBF24), radius = w * 0.19f, center = Offset(w * 0.73f, h * 0.73f))
                 val check = Path().apply {
-                    moveTo(w * 0.64f, h * 0.73f)
-                    lineTo(w * 0.70f, h * 0.79f)
-                    lineTo(w * 0.80f, h * 0.67f)
+                    moveTo(w * 0.65f, h * 0.73f)
+                    lineTo(w * 0.71f, h * 0.79f)
+                    lineTo(w * 0.81f, h * 0.67f)
                 }
-                drawPath(check, color = Color(0xFF1E1B4B), style = Stroke(width = w * 0.06f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPath(check, color = Color(0xFF1E1B4B), style = Stroke(width = w * 0.065f, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
             "invitation" -> {
+                val card = if (onDark) Color(0xFFFFE4E6) else Color(0xFFE11D48)
+                val flapColor = if (onDark) Color(0xFFBE123C) else Color.White
                 drawRoundRect(
-                    color = Color(0xFFFFE4E6),
-                    topLeft = Offset(w * 0.12f, h * 0.25f),
-                    size = Size(w * 0.76f, h * 0.54f),
-                    cornerRadius = CornerRadius(w * 0.10f, w * 0.10f),
+                    color = card,
+                    topLeft = Offset(w * 0.10f, h * 0.23f),
+                    size = Size(w * 0.80f, h * 0.56f),
+                    cornerRadius = CornerRadius(w * 0.12f, w * 0.12f),
                 )
                 val flap = Path().apply {
-                    moveTo(w * 0.17f, h * 0.31f)
+                    moveTo(w * 0.16f, h * 0.30f)
                     lineTo(w * 0.50f, h * 0.56f)
-                    lineTo(w * 0.83f, h * 0.31f)
+                    lineTo(w * 0.84f, h * 0.30f)
                 }
-                drawPath(flap, color = Color(0xFFBE123C), style = Stroke(width = w * 0.08f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-                drawCircle(color = Color(0xFFFFD166), radius = w * 0.13f, center = Offset(w * 0.78f, h * 0.26f))
+                drawPath(flap, color = flapColor, style = Stroke(width = w * 0.085f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawCircle(color = Color(0xFFFBBF24), radius = w * 0.135f, center = Offset(w * 0.80f, h * 0.24f))
             }
             else -> {
+                val hornColor = if (onDark) Color(0xFFFEF08A) else Color(0xFF008A9B)
+                val accentColor = if (onDark) Color.White else Color(0xFFFF6B4A)
                 val horn = Path().apply {
-                    moveTo(w * 0.16f, h * 0.42f)
-                    lineTo(w * 0.34f, h * 0.42f)
-                    lineTo(w * 0.64f, h * 0.22f)
-                    lineTo(w * 0.64f, h * 0.76f)
-                    lineTo(w * 0.34f, h * 0.58f)
-                    lineTo(w * 0.16f, h * 0.58f)
+                    moveTo(w * 0.12f, h * 0.40f)
+                    lineTo(w * 0.31f, h * 0.40f)
+                    lineTo(w * 0.65f, h * 0.18f)
+                    lineTo(w * 0.65f, h * 0.78f)
+                    lineTo(w * 0.31f, h * 0.58f)
+                    lineTo(w * 0.12f, h * 0.58f)
                     close()
                 }
-                drawPath(horn, color = Color(0xFFFFF3B0))
+                drawPath(horn, color = hornColor)
                 drawRoundRect(
-                    color = Color.White,
-                    topLeft = Offset(w * 0.26f, h * 0.56f),
-                    size = Size(w * 0.11f, h * 0.22f),
-                    cornerRadius = CornerRadius(w * 0.04f, w * 0.04f),
+                    color = accentColor,
+                    topLeft = Offset(w * 0.23f, h * 0.56f),
+                    size = Size(w * 0.12f, h * 0.23f),
+                    cornerRadius = CornerRadius(w * 0.05f, w * 0.05f),
                 )
-                val arcPath = Path().apply {
-                    moveTo(w * 0.75f, h * 0.34f)
-                    quadraticTo(w * 0.90f, h * 0.50f, w * 0.75f, h * 0.66f)
+                val arc1 = Path().apply {
+                    moveTo(w * 0.75f, h * 0.33f)
+                    quadraticTo(w * 0.89f, h * 0.48f, w * 0.75f, h * 0.63f)
                 }
-                drawPath(arcPath, color = Color.White, style = Stroke(width = w * 0.08f, cap = StrokeCap.Round))
+                val arc2 = Path().apply {
+                    moveTo(w * 0.86f, h * 0.23f)
+                    quadraticTo(w * 1.01f, h * 0.48f, w * 0.86f, h * 0.73f)
+                }
+                drawPath(arc1, color = accentColor, style = Stroke(width = w * 0.08f, cap = StrokeCap.Round))
+                drawPath(arc2, color = accentColor.copy(alpha = 0.65f), style = Stroke(width = w * 0.065f, cap = StrokeCap.Round))
             }
         }
+    }
+}
+
+@Composable
+fun DuotoneAnnouncementsIcon(primary: Color, accent: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val horn = Path().apply {
+            moveTo(w * 0.10f, h * 0.41f)
+            lineTo(w * 0.31f, h * 0.41f)
+            lineTo(w * 0.65f, h * 0.18f)
+            lineTo(w * 0.65f, h * 0.76f)
+            lineTo(w * 0.31f, h * 0.57f)
+            lineTo(w * 0.10f, h * 0.57f)
+            close()
+        }
+        drawPath(horn, color = primary)
+        drawRoundRect(
+            color = accent,
+            topLeft = Offset(w * 0.22f, h * 0.55f),
+            size = Size(w * 0.12f, h * 0.25f),
+            cornerRadius = CornerRadius(w * 0.05f, w * 0.05f),
+        )
+        val w1 = Path().apply {
+            moveTo(w * 0.74f, h * 0.32f)
+            quadraticTo(w * 0.88f, h * 0.47f, w * 0.74f, h * 0.62f)
+        }
+        val w2 = Path().apply {
+            moveTo(w * 0.84f, h * 0.22f)
+            quadraticTo(w * 0.99f, h * 0.47f, w * 0.84f, h * 0.72f)
+        }
+        drawPath(w1, color = accent, style = Stroke(width = w * 0.085f, cap = StrokeCap.Round))
+        drawPath(w2, color = accent.copy(alpha = 0.55f), style = Stroke(width = w * 0.065f, cap = StrokeCap.Round))
+    }
+}
+
+@Composable
+fun DuotoneDirectoryIcon(primary: Color, accent: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        // Sleek open guide/directory folio with bookmark ribbon
+        drawRoundRect(
+            color = primary.copy(alpha = 0.20f),
+            topLeft = Offset(w * 0.12f, h * 0.14f),
+            size = Size(w * 0.76f, h * 0.72f),
+            cornerRadius = CornerRadius(w * 0.12f, w * 0.12f),
+        )
+        drawRoundRect(
+            color = primary,
+            topLeft = Offset(w * 0.12f, h * 0.14f),
+            size = Size(w * 0.22f, h * 0.72f),
+            cornerRadius = CornerRadius(w * 0.09f, w * 0.09f),
+        )
+        for (ly in listOf(0.35f, 0.52f, 0.69f)) {
+            drawLine(
+                color = primary,
+                start = Offset(w * 0.45f, h * ly),
+                end = Offset(w * (if (ly > 0.6f) 0.68f else 0.77f), h * ly),
+                strokeWidth = w * 0.08f,
+                cap = StrokeCap.Round,
+            )
+        }
+        // Bright accent bookmark tab
+        drawRoundRect(
+            color = accent,
+            topLeft = Offset(w * 0.64f, h * 0.08f),
+            size = Size(w * 0.16f, h * 0.20f),
+            cornerRadius = CornerRadius(w * 0.05f, w * 0.05f),
+        )
+    }
+}
+
+@Composable
+fun DuotoneCitizenVoiceIcon(primary: Color, accent: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val bubble = Path().apply {
+            moveTo(w * 0.24f, h * 0.16f)
+            lineTo(w * 0.76f, h * 0.16f)
+            quadraticTo(w * 0.89f, h * 0.16f, w * 0.89f, h * 0.30f)
+            lineTo(w * 0.89f, h * 0.60f)
+            quadraticTo(w * 0.89f, h * 0.74f, w * 0.76f, h * 0.74f)
+            lineTo(w * 0.44f, h * 0.74f)
+            lineTo(w * 0.24f, h * 0.88f)
+            lineTo(w * 0.27f, h * 0.74f)
+            lineTo(w * 0.24f, h * 0.74f)
+            quadraticTo(w * 0.11f, h * 0.74f, w * 0.11f, h * 0.60f)
+            lineTo(w * 0.11f, h * 0.30f)
+            quadraticTo(w * 0.11f, h * 0.16f, w * 0.24f, h * 0.16f)
+            close()
+        }
+        drawPath(bubble, color = primary)
+        drawLine(
+            color = Color.White,
+            start = Offset(w * 0.29f, h * 0.38f),
+            end = Offset(w * 0.71f, h * 0.38f),
+            strokeWidth = w * 0.08f,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = Color.White.copy(alpha = 0.85f),
+            start = Offset(w * 0.29f, h * 0.54f),
+            end = Offset(w * 0.56f, h * 0.54f),
+            strokeWidth = w * 0.08f,
+            cap = StrokeCap.Round,
+        )
+        drawCircle(
+            color = accent,
+            radius = w * 0.135f,
+            center = Offset(w * 0.82f, h * 0.20f),
+        )
     }
 }
 
