@@ -315,6 +315,56 @@ function detectImageType(bytes) {
   return null;
 }
 
+function extractUploadKey(url) {
+  if (typeof url !== 'string') return null;
+  const trimmed = url.trim();
+  if (!trimmed.startsWith('/uploads/')) return null;
+  const key = safeDecodeParam(trimmed.slice('/uploads/'.length));
+  if (!key || key.includes('/') || key.includes('\\') || key.includes('..') || !/^[a-zA-Z0-9._-]+$/.test(key)) {
+    return null;
+  }
+  return key;
+}
+
+/**
+ * Safely deletes uploaded objects from R2 ONLY when no active (non-deleted) D1 row references them.
+ */
+async function deleteR2IfUnused(db, env, candidateUrls) {
+  if (!env?.MEDIA || !Array.isArray(candidateUrls) || candidateUrls.length === 0) return [];
+  const keys = [...new Set(candidateUrls.map(extractUploadKey).filter(Boolean))];
+  const deleted = [];
+  for (const key of keys) {
+    const url = `/uploads/${key}`;
+    const likePattern = `%"${url}"%`;
+    const refCheck = await db
+      .prepare(`
+        SELECT (
+          (SELECT COUNT(*) FROM places WHERE deleted_at IS NULL AND image_url = ?) +
+          (SELECT COUNT(*) FROM place_media pm JOIN places p ON p.id = pm.place_id WHERE p.deleted_at IS NULL AND pm.url = ?) +
+          (SELECT COUNT(*) FROM itineraries WHERE deleted_at IS NULL AND image_url = ?) +
+          (SELECT COUNT(*) FROM municipality_profile WHERE hero_image_url = ?) +
+          (SELECT COUNT(*) FROM mayors WHERE deleted_at IS NULL AND photo_url = ?) +
+          (SELECT COUNT(*) FROM history_entries WHERE deleted_at IS NULL AND image_url = ?) +
+          (SELECT COUNT(*) FROM archive_photos WHERE deleted_at IS NULL AND image_url = ?) +
+          (SELECT COUNT(*) FROM then_and_now WHERE deleted_at IS NULL AND (old_image_url = ? OR new_image_url = ?)) +
+          (SELECT COUNT(*) FROM announcements WHERE deleted_at IS NULL AND (image_url = ? OR images_json LIKE ?)) +
+          (SELECT COUNT(*) FROM onboarding_slides WHERE deleted_at IS NULL AND image_url = ?)
+        ) AS refs
+      `)
+      .bind(url, url, url, url, url, url, url, url, url, url, likePattern, url)
+      .first();
+    if ((refCheck?.refs || 0) === 0) {
+      try {
+        await env.MEDIA.delete(key);
+        deleted.push(key);
+      } catch (err) {
+        console.log(JSON.stringify({ level: 'warn', msg: 'r2_delete_failed', key, error: String(err) }));
+      }
+    }
+  }
+  return deleted;
+}
+
 async function handleImageUpload(request, env) {
   const lenHeader = Number.parseInt(request.headers.get('Content-Length') || '0', 10);
   if (Number.isFinite(lenHeader) && lenHeader > MAX_MULTIPART_BYTES) {
@@ -1276,7 +1326,7 @@ async function handleApi(request, env, url) {
       if (denied) return denied;
       const placeId = safeDecodeParam(coverMatch[1]);
       if (!placeId) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
-      const existing = await db.prepare('SELECT id, slug FROM places WHERE id = ? AND deleted_at IS NULL').bind(placeId).first();
+      const existing = await db.prepare('SELECT id, slug, image_url FROM places WHERE id = ? AND deleted_at IS NULL').bind(placeId).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Place not found.' }, 404, request);
       const up = await handleImageUpload(request, env);
       if (!up.ok) return json(up.body, up.status, request);
@@ -1285,6 +1335,9 @@ async function handleApi(request, env, url) {
         db.prepare('UPDATE places SET image_url = ?, version = ?, updated_at = ? WHERE id = ?').bind(up.url, version, updatedAt, placeId),
         auditStmt(db, user, 'UPLOAD_PLACE_COVER', 'place', placeId, { url: up.url, size: up.size, version }),
       ]);
+      if (existing.image_url && existing.image_url !== up.url) {
+        await deleteR2IfUnused(db, env, [existing.image_url]);
+      }
       const item = await getPlaceWithMedia(db, placeId);
       return json({ url: up.url, item }, 201, request);
     }
@@ -1333,12 +1386,7 @@ async function handleApi(request, env, url) {
         db.prepare('UPDATE places SET version = ?, updated_at = ? WHERE id = ?').bind(version, updatedAt, row.place_id),
         auditStmt(db, user, 'DELETE_PLACE_MEDIA', 'place_media', mediaId, { place_id: row.place_id, url: row.url, version }),
       ]);
-      if (typeof row.url === 'string' && row.url.startsWith('/uploads/')) {
-        const key = row.url.slice('/uploads/'.length);
-        if (key && !key.includes('/') && !key.includes('..')) {
-          await env.MEDIA.delete(key);
-        }
-      }
+      await deleteR2IfUnused(db, env, [row.url]);
       return json({ ok: true, id: mediaId }, 200, request);
     }
 
@@ -1476,7 +1524,7 @@ async function handleApi(request, env, url) {
       if (denied) return denied;
       const placeId = safeDecodeParam(adminPlaceMatch[1]);
       if (!placeId) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
-      const existing = await db.prepare('SELECT id FROM places WHERE id = ? AND deleted_at IS NULL').bind(placeId).first();
+      const existing = await db.prepare('SELECT id, image_url FROM places WHERE id = ? AND deleted_at IS NULL').bind(placeId).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Place not found.' }, 404, request);
       const parsed = await readJsonBody(request);
       if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
@@ -1508,6 +1556,9 @@ async function handleApi(request, env, url) {
           ),
         auditStmt(db, user, 'UPDATE_PLACE', 'place', placeId, { slug: d.slug, version }),
       ]);
+      if (existing.image_url && existing.image_url !== d.image_url) {
+        await deleteR2IfUnused(db, env, [existing.image_url]);
+      }
       const item = await getPlaceWithMedia(db, placeId);
       return json({ item }, 200, request);
     }
@@ -1517,13 +1568,16 @@ async function handleApi(request, env, url) {
       if (denied) return denied;
       const placeId = safeDecodeParam(adminPlaceMatch[1]);
       if (!placeId) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
-      const existing = await db.prepare('SELECT id, slug FROM places WHERE id = ? AND deleted_at IS NULL').bind(placeId).first();
+      const existing = await db.prepare('SELECT id, slug, image_url FROM places WHERE id = ? AND deleted_at IS NULL').bind(placeId).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Place not found.' }, 404, request);
+      const { results: mediaRows } = await db.prepare('SELECT url FROM place_media WHERE place_id = ?').bind(placeId).all();
       const { version, updatedAt } = await bumpSyncVersion(db);
       await db.batch([
+        db.prepare('DELETE FROM place_media WHERE place_id = ?').bind(placeId),
         db.prepare('UPDATE places SET deleted_at = ?, is_published = 0, version = ?, updated_at = ? WHERE id = ?').bind(updatedAt, version, updatedAt, placeId),
         auditStmt(db, user, 'DELETE_PLACE', 'place', placeId, { slug: existing.slug, version }),
       ]);
+      await deleteR2IfUnused(db, env, [existing.image_url, ...(mediaRows || []).map((m) => m.url)]);
       return json({ ok: true, id: placeId }, 200, request);
     }
 
@@ -1590,7 +1644,7 @@ async function handleApi(request, env, url) {
       if (denied) return denied;
       const id = safeDecodeParam(itnMatch[1]);
       if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
-      const existing = await db.prepare('SELECT id FROM itineraries WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      const existing = await db.prepare('SELECT id, image_url FROM itineraries WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Itinerary not found.' }, 404, request);
       const parsed = await readJsonBody(request);
       if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
@@ -1628,6 +1682,9 @@ async function handleApi(request, env, url) {
         auditStmt(db, user, 'UPDATE_ITINERARY', 'itinerary', id, { version }),
       ];
       await db.batch(stmts);
+      if (existing.image_url && existing.image_url !== (d.image_url || '')) {
+        await deleteR2IfUnused(db, env, [existing.image_url]);
+      }
       const saved = await db.prepare('SELECT * FROM itineraries WHERE id = ?').bind(id).first();
       const { results: savedStops } = await db.prepare('SELECT * FROM itinerary_stops WHERE itinerary_id = ? ORDER BY stop_order ASC').bind(id).all();
       return json({ item: { ...saved, is_published: Boolean(saved.is_published), stops: savedStops || [] } }, 200, request);
@@ -1638,13 +1695,14 @@ async function handleApi(request, env, url) {
       if (denied) return denied;
       const id = safeDecodeParam(itnMatch[1]);
       if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
-      const existing = await db.prepare('SELECT id FROM itineraries WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      const existing = await db.prepare('SELECT id, image_url FROM itineraries WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Itinerary not found.' }, 404, request);
       const { version, updatedAt } = await bumpSyncVersion(db);
       await db.batch([
         db.prepare('UPDATE itineraries SET deleted_at = ?, is_published = 0, version = ?, updated_at = ? WHERE id = ?').bind(updatedAt, version, updatedAt, id),
         auditStmt(db, user, 'DELETE_ITINERARY', 'itinerary', id, { version }),
       ]);
+      await deleteR2IfUnused(db, env, [existing.image_url]);
       return json({ ok: true }, 200, request);
     }
 
@@ -1903,6 +1961,7 @@ async function handleApi(request, env, url) {
       const v = validateMunicipality(parsed.data);
       if (!v.ok) return validateErrorResponse(v.issues, request);
       const d = v.data;
+      const prevMuni = await db.prepare('SELECT hero_image_url FROM municipality_profile WHERE id = ?').bind('apc-chetaibi').first();
       const { version, updatedAt } = await bumpSyncVersion(db);
       await db.batch([
         db.prepare(`
@@ -1934,6 +1993,9 @@ async function handleApi(request, env, url) {
         ),
         auditStmt(db, user, 'UPDATE_MUNICIPALITY', 'municipality_profile', 'apc-chetaibi', { version }),
       ]);
+      if (prevMuni?.hero_image_url && prevMuni.hero_image_url !== d.hero_image_url) {
+        await deleteR2IfUnused(db, env, [prevMuni.hero_image_url]);
+      }
       const updated = await db.prepare('SELECT * FROM municipality_profile WHERE id = ?').bind('apc-chetaibi').first();
       return json({ item: mapMunicipality(updated) }, 200, request);
     }
@@ -1941,6 +2003,7 @@ async function handleApi(request, env, url) {
     if (method === 'POST' && path === '/api/v1/admin/municipality/hero') {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
+      const prevMuni = await db.prepare('SELECT hero_image_url FROM municipality_profile WHERE id = ?').bind('apc-chetaibi').first();
       const up = await handleImageUpload(request, env);
       if (!up.ok) return json(up.body, up.status, request);
       const { version, updatedAt } = await bumpSyncVersion(db);
@@ -1948,6 +2011,9 @@ async function handleApi(request, env, url) {
         db.prepare('UPDATE municipality_profile SET hero_image_url = ?, version = ?, updated_at = ? WHERE id = ?').bind(up.url, version, updatedAt, 'apc-chetaibi'),
         auditStmt(db, user, 'UPLOAD_MUNICIPALITY_HERO', 'municipality_profile', 'apc-chetaibi', { url: up.url, version }),
       ]);
+      if (prevMuni?.hero_image_url && prevMuni.hero_image_url !== up.url) {
+        await deleteR2IfUnused(db, env, [prevMuni.hero_image_url]);
+      }
       const updated = await db.prepare('SELECT * FROM municipality_profile WHERE id = ?').bind('apc-chetaibi').first();
       return json({ url: up.url, item: mapMunicipality(updated) }, 201, request);
     }
@@ -1990,7 +2056,7 @@ async function handleApi(request, env, url) {
       if (denied) return denied;
       const id = safeDecodeParam(mayorPhotoMatch[1]);
       if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
-      const existing = await db.prepare('SELECT id FROM mayors WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      const existing = await db.prepare('SELECT id, photo_url FROM mayors WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Mayor not found.' }, 404, request);
       const up = await handleImageUpload(request, env);
       if (!up.ok) return json(up.body, up.status, request);
@@ -1999,6 +2065,9 @@ async function handleApi(request, env, url) {
         db.prepare('UPDATE mayors SET photo_url = ?, version = ?, updated_at = ? WHERE id = ?').bind(up.url, version, updatedAt, id),
         auditStmt(db, user, 'UPLOAD_MAYOR_PHOTO', 'mayor', id, { url: up.url, version }),
       ]);
+      if (existing.photo_url && existing.photo_url !== up.url) {
+        await deleteR2IfUnused(db, env, [existing.photo_url]);
+      }
       const saved = await db.prepare('SELECT * FROM mayors WHERE id = ?').bind(id).first();
       return json({ url: up.url, item: { ...saved, is_dec: Boolean(saved.is_dec), is_current: Boolean(saved.is_current) } }, 201, request);
     }
@@ -2009,7 +2078,7 @@ async function handleApi(request, env, url) {
       if (denied) return denied;
       const id = safeDecodeParam(mayorMatch[1]);
       if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
-      const existing = await db.prepare('SELECT id FROM mayors WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      const existing = await db.prepare('SELECT id, photo_url FROM mayors WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Mayor not found.' }, 404, request);
       const parsed = await readJsonBody(request);
       if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
@@ -2030,6 +2099,9 @@ async function handleApi(request, env, url) {
         auditStmt(db, user, 'UPDATE_MAYOR', 'mayor', id, { name_ar: d.name_ar, version })
       );
       await db.batch(stmts);
+      if (existing.photo_url && existing.photo_url !== d.photo_url) {
+        await deleteR2IfUnused(db, env, [existing.photo_url]);
+      }
       const saved = await db.prepare('SELECT * FROM mayors WHERE id = ?').bind(id).first();
       return json({ item: { ...saved, is_dec: Boolean(saved.is_dec), is_current: Boolean(saved.is_current) } }, 200, request);
     }
@@ -2039,13 +2111,14 @@ async function handleApi(request, env, url) {
       if (denied) return denied;
       const id = safeDecodeParam(mayorMatch[1]);
       if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
-      const existing = await db.prepare('SELECT id FROM mayors WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      const existing = await db.prepare('SELECT id, photo_url FROM mayors WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Mayor not found.' }, 404, request);
       const { version, updatedAt } = await bumpSyncVersion(db);
       await db.batch([
         db.prepare('UPDATE mayors SET deleted_at = ?, version = ?, updated_at = ? WHERE id = ?').bind(updatedAt, version, updatedAt, id),
         auditStmt(db, user, 'DELETE_MAYOR', 'mayor', id, { version }),
       ]);
+      await deleteR2IfUnused(db, env, [existing.photo_url]);
       return json({ ok: true, id }, 200, request);
     }
 
@@ -2082,7 +2155,7 @@ async function handleApi(request, env, url) {
       if (denied) return denied;
       const id = safeDecodeParam(histImgMatch[1]);
       if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
-      const existing = await db.prepare('SELECT id FROM history_entries WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      const existing = await db.prepare('SELECT id, image_url FROM history_entries WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'History entry not found.' }, 404, request);
       const up = await handleImageUpload(request, env);
       if (!up.ok) return json(up.body, up.status, request);
@@ -2091,6 +2164,9 @@ async function handleApi(request, env, url) {
         db.prepare('UPDATE history_entries SET image_url = ?, version = ?, updated_at = ? WHERE id = ?').bind(up.url, version, updatedAt, id),
         auditStmt(db, user, 'UPLOAD_HISTORY_IMAGE', 'history_entry', id, { url: up.url, version }),
       ]);
+      if (existing.image_url && existing.image_url !== up.url) {
+        await deleteR2IfUnused(db, env, [existing.image_url]);
+      }
       const saved = await db.prepare('SELECT * FROM history_entries WHERE id = ?').bind(id).first();
       return json({ url: up.url, item: saved }, 201, request);
     }
@@ -2101,7 +2177,7 @@ async function handleApi(request, env, url) {
       if (denied) return denied;
       const id = safeDecodeParam(histMatch[1]);
       if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
-      const existing = await db.prepare('SELECT id FROM history_entries WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      const existing = await db.prepare('SELECT id, image_url FROM history_entries WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'History entry not found.' }, 404, request);
       const parsed = await readJsonBody(request);
       if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
@@ -2117,6 +2193,9 @@ async function handleApi(request, env, url) {
         `).bind(d.era_label_ar, d.era_label_fr, d.year_range, d.title_ar, d.title_fr, d.body_ar, d.body_fr, d.sort_order, d.source_note, d.image_url, version, updatedAt, id),
         auditStmt(db, user, 'UPDATE_HISTORY', 'history_entry', id, { version }),
       ]);
+      if (existing.image_url && existing.image_url !== d.image_url) {
+        await deleteR2IfUnused(db, env, [existing.image_url]);
+      }
       const saved = await db.prepare('SELECT * FROM history_entries WHERE id = ?').bind(id).first();
       return json({ item: saved }, 200, request);
     }
@@ -2126,13 +2205,14 @@ async function handleApi(request, env, url) {
       if (denied) return denied;
       const id = safeDecodeParam(histMatch[1]);
       if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
-      const existing = await db.prepare('SELECT id FROM history_entries WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      const existing = await db.prepare('SELECT id, image_url FROM history_entries WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'History entry not found.' }, 404, request);
       const { version, updatedAt } = await bumpSyncVersion(db);
       await db.batch([
         db.prepare('UPDATE history_entries SET deleted_at = ?, version = ?, updated_at = ? WHERE id = ?').bind(updatedAt, version, updatedAt, id),
         auditStmt(db, user, 'DELETE_HISTORY', 'history_entry', id, { version }),
       ]);
+      await deleteR2IfUnused(db, env, [existing.image_url]);
       return json({ ok: true, id }, 200, request);
     }
 
@@ -2169,7 +2249,7 @@ async function handleApi(request, env, url) {
       if (denied) return denied;
       const id = safeDecodeParam(arcImgMatch[1]);
       if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
-      const existing = await db.prepare('SELECT id FROM archive_photos WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      const existing = await db.prepare('SELECT id, image_url FROM archive_photos WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Archive photo not found.' }, 404, request);
       const up = await handleImageUpload(request, env);
       if (!up.ok) return json(up.body, up.status, request);
@@ -2178,6 +2258,9 @@ async function handleApi(request, env, url) {
         db.prepare('UPDATE archive_photos SET image_url = ?, version = ?, updated_at = ? WHERE id = ?').bind(up.url, version, updatedAt, id),
         auditStmt(db, user, 'UPLOAD_ARCHIVE_IMAGE', 'archive_photo', id, { url: up.url, version }),
       ]);
+      if (existing.image_url && existing.image_url !== up.url) {
+        await deleteR2IfUnused(db, env, [existing.image_url]);
+      }
       const saved = await db.prepare('SELECT * FROM archive_photos WHERE id = ?').bind(id).first();
       return json({ url: up.url, item: saved }, 201, request);
     }
@@ -2188,7 +2271,7 @@ async function handleApi(request, env, url) {
       if (denied) return denied;
       const id = safeDecodeParam(arcMatch[1]);
       if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
-      const existing = await db.prepare('SELECT id FROM archive_photos WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      const existing = await db.prepare('SELECT id, image_url FROM archive_photos WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Archive photo not found.' }, 404, request);
       const parsed = await readJsonBody(request);
       if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
@@ -2204,6 +2287,9 @@ async function handleApi(request, env, url) {
         `).bind(d.title_ar, d.title_fr, d.era_label, d.year_label, d.caption_ar, d.caption_fr, d.image_url, d.credit_note, d.sort_order, version, updatedAt, id),
         auditStmt(db, user, 'UPDATE_ARCHIVE_PHOTO', 'archive_photo', id, { version }),
       ]);
+      if (existing.image_url && existing.image_url !== d.image_url) {
+        await deleteR2IfUnused(db, env, [existing.image_url]);
+      }
       const saved = await db.prepare('SELECT * FROM archive_photos WHERE id = ?').bind(id).first();
       return json({ item: saved }, 200, request);
     }
@@ -2213,13 +2299,14 @@ async function handleApi(request, env, url) {
       if (denied) return denied;
       const id = safeDecodeParam(arcMatch[1]);
       if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
-      const existing = await db.prepare('SELECT id FROM archive_photos WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      const existing = await db.prepare('SELECT id, image_url FROM archive_photos WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Archive photo not found.' }, 404, request);
       const { version, updatedAt } = await bumpSyncVersion(db);
       await db.batch([
         db.prepare('UPDATE archive_photos SET deleted_at = ?, version = ?, updated_at = ? WHERE id = ?').bind(updatedAt, version, updatedAt, id),
         auditStmt(db, user, 'DELETE_ARCHIVE_PHOTO', 'archive_photo', id, { version }),
       ]);
+      await deleteR2IfUnused(db, env, [existing.image_url]);
       return json({ ok: true, id }, 200, request);
     }
 
@@ -2257,16 +2344,20 @@ async function handleApi(request, env, url) {
       const id = safeDecodeParam(tnImgMatch[1]);
       if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const side = tnImgMatch[2];
-      const existing = await db.prepare('SELECT id FROM then_and_now WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      const existing = await db.prepare('SELECT id, old_image_url, new_image_url FROM then_and_now WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Comparison not found.' }, 404, request);
       const up = await handleImageUpload(request, env);
       if (!up.ok) return json(up.body, up.status, request);
       const { version, updatedAt } = await bumpSyncVersion(db);
       const col = side === 'old' ? 'old_image_url' : 'new_image_url';
+      const prevUrl = side === 'old' ? existing.old_image_url : existing.new_image_url;
       await db.batch([
         db.prepare(`UPDATE then_and_now SET ${col} = ?, version = ?, updated_at = ? WHERE id = ?`).bind(up.url, version, updatedAt, id),
         auditStmt(db, user, 'UPLOAD_THEN_NOW_IMAGE', 'then_and_now', id, { side, url: up.url, version }),
       ]);
+      if (prevUrl && prevUrl !== up.url) {
+        await deleteR2IfUnused(db, env, [prevUrl]);
+      }
       const saved = await db.prepare('SELECT * FROM then_and_now WHERE id = ?').bind(id).first();
       return json({ url: up.url, item: saved }, 201, request);
     }
@@ -2277,7 +2368,7 @@ async function handleApi(request, env, url) {
       if (denied) return denied;
       const id = safeDecodeParam(tnMatch[1]);
       if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
-      const existing = await db.prepare('SELECT id FROM then_and_now WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      const existing = await db.prepare('SELECT id, old_image_url, new_image_url FROM then_and_now WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Comparison not found.' }, 404, request);
       const parsed = await readJsonBody(request);
       if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
@@ -2294,6 +2385,10 @@ async function handleApi(request, env, url) {
         `).bind(d.title_ar, d.title_fr, d.description_ar, d.description_fr, d.old_year_label, d.new_year_label, d.old_image_url, d.new_image_url, d.place_id, d.sort_order, version, updatedAt, id),
         auditStmt(db, user, 'UPDATE_THEN_NOW', 'then_and_now', id, { version }),
       ]);
+      const dropped = [];
+      if (existing.old_image_url && existing.old_image_url !== d.old_image_url && existing.old_image_url !== d.new_image_url) dropped.push(existing.old_image_url);
+      if (existing.new_image_url && existing.new_image_url !== d.new_image_url && existing.new_image_url !== d.old_image_url) dropped.push(existing.new_image_url);
+      if (dropped.length) await deleteR2IfUnused(db, env, dropped);
       const saved = await db.prepare('SELECT * FROM then_and_now WHERE id = ?').bind(id).first();
       return json({ item: saved }, 200, request);
     }
@@ -2303,13 +2398,14 @@ async function handleApi(request, env, url) {
       if (denied) return denied;
       const id = safeDecodeParam(tnMatch[1]);
       if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
-      const existing = await db.prepare('SELECT id FROM then_and_now WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      const existing = await db.prepare('SELECT id, old_image_url, new_image_url FROM then_and_now WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Comparison not found.' }, 404, request);
       const { version, updatedAt } = await bumpSyncVersion(db);
       await db.batch([
         db.prepare('UPDATE then_and_now SET deleted_at = ?, version = ?, updated_at = ? WHERE id = ?').bind(updatedAt, version, updatedAt, id),
         auditStmt(db, user, 'DELETE_THEN_NOW', 'then_and_now', id, { version }),
       ]);
+      await deleteR2IfUnused(db, env, [existing.old_image_url, existing.new_image_url]);
       return json({ ok: true, id }, 200, request);
     }
 
@@ -2369,7 +2465,7 @@ async function handleApi(request, env, url) {
       if (denied) return denied;
       const id = safeDecodeParam(annMatch[1]);
       if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
-      const existing = await db.prepare('SELECT id FROM announcements WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      const existing = await db.prepare('SELECT id, image_url, images_json FROM announcements WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Announcement not found.' }, 404, request);
       const parsed = await readJsonBody(request);
       if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
@@ -2385,6 +2481,10 @@ async function handleApi(request, env, url) {
         `).bind(d.title_ar, d.title_fr, d.kind, d.image_url, JSON.stringify(d.images || []), d.starts_at, d.ends_at, d.sort_order, d.is_published ? 1 : 0, version, updatedAt, id),
         auditStmt(db, user, 'UPDATE_ANNOUNCEMENT', 'announcement', id, { kind: d.kind, images_count: (d.images || []).length, is_published: d.is_published, version }),
       ]);
+      const prevImgs = mapAnnouncement(existing).images;
+      const nextSet = new Set(d.images || []);
+      const droppedImgs = prevImgs.filter((u) => !nextSet.has(u));
+      if (droppedImgs.length) await deleteR2IfUnused(db, env, droppedImgs);
       const saved = await db.prepare('SELECT * FROM announcements WHERE id = ?').bind(id).first();
       return json({ item: mapAnnouncement(saved) }, 200, request);
     }
@@ -2394,13 +2494,15 @@ async function handleApi(request, env, url) {
       if (denied) return denied;
       const id = safeDecodeParam(annMatch[1]);
       if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
-      const existing = await db.prepare('SELECT id FROM announcements WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      const existing = await db.prepare('SELECT id, image_url, images_json FROM announcements WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Announcement not found.' }, 404, request);
+      const oldImgs = mapAnnouncement(existing).images;
       const { version, updatedAt } = await bumpSyncVersion(db);
       await db.batch([
         db.prepare('UPDATE announcements SET deleted_at = ?, version = ?, updated_at = ? WHERE id = ?').bind(updatedAt, version, updatedAt, id),
         auditStmt(db, user, 'DELETE_ANNOUNCEMENT', 'announcement', id, { version }),
       ]);
+      if (oldImgs.length) await deleteR2IfUnused(db, env, oldImgs);
       return json({ ok: true, id }, 200, request);
     }
 
@@ -2514,7 +2616,7 @@ async function handleApi(request, env, url) {
       if (denied) return denied;
       const id = safeDecodeParam(onbMatch[1]);
       if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
-      const existing = await db.prepare('SELECT id FROM onboarding_slides WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      const existing = await db.prepare('SELECT id, image_url FROM onboarding_slides WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Onboarding slide not found.' }, 404, request);
       const parsed = await readJsonBody(request);
       if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
@@ -2534,6 +2636,9 @@ async function handleApi(request, env, url) {
           .bind(d.badge_ar, d.badge_fr, d.title_ar, d.title_fr, d.body_ar, d.body_fr, d.image_url, d.image_key, d.accent_color, d.sort_order, d.is_published ? 1 : 0, version, updatedAt, id),
         auditStmt(db, user, 'UPDATE_ONBOARDING_SLIDE', 'onboarding_slide', id, { version }),
       ]);
+      if (existing.image_url && existing.image_url !== d.image_url) {
+        await deleteR2IfUnused(db, env, [existing.image_url]);
+      }
       const saved = await db.prepare('SELECT * FROM onboarding_slides WHERE id = ?').bind(id).first();
       return json({ item: { ...saved, is_published: Boolean(saved.is_published) } }, 200, request);
     }
@@ -2543,13 +2648,14 @@ async function handleApi(request, env, url) {
       if (denied) return denied;
       const id = safeDecodeParam(onbMatch[1]);
       if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
-      const existing = await db.prepare('SELECT id FROM onboarding_slides WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      const existing = await db.prepare('SELECT id, image_url FROM onboarding_slides WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Onboarding slide not found.' }, 404, request);
       const { version, updatedAt } = await bumpSyncVersion(db);
       await db.batch([
         db.prepare('UPDATE onboarding_slides SET deleted_at = ?, is_published = 0, version = ?, updated_at = ? WHERE id = ?').bind(updatedAt, version, updatedAt, id),
         auditStmt(db, user, 'DELETE_ONBOARDING_SLIDE', 'onboarding_slide', id, { version }),
       ]);
+      await deleteR2IfUnused(db, env, [existing.image_url]);
       return json({ ok: true, id }, 200, request);
     }
 

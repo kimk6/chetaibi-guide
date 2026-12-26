@@ -96,7 +96,7 @@ fun AnnouncementPosterDialog(
     ZoomableMediaDialog(
         slideKeys = slides.map { it.key },
         imageUrls = slides.map { it.imageUrl },
-        fallbackKey = "chetaibi_hero_baie",
+        fallbackKey = "",
         initialIndex = initialSlideIdx,
         serverApiBase = serverApiBase,
         showStoryBars = true,

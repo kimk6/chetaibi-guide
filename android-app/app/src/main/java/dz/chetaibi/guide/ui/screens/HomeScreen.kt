@@ -121,7 +121,6 @@ import dz.chetaibi.guide.ui.util.sortedPublishedAnnouncements
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
-private val BEACH_ONLY_DRAWABLE_KEYS = setOf("chetaibi_hero_baie", "chetaibi_sables_dor")
 private val HERO_HEIGHT_DP = 356.dp
 private val SHEET_START_OFFSET_DP = 312.dp
 
@@ -186,22 +185,19 @@ fun HomeScreen(
         if (list.isNotEmpty()) list else places.take(6)
     }
 
-    // Strictly beaches ONLY for random Hero background
+    // Strictly real uploaded beaches ONLY for random Hero background
     val heroBeachCandidates = remember(places) {
-        val list = mutableListOf<Pair<String, String>>()
         places
             .filter { it.categoryId == "cat-beaches" && it.imageUrl.isNotBlank() }
-            .forEach { p ->
-                val safeFallback = if (p.imageKey in BEACH_ONLY_DRAWABLE_KEYS) p.imageKey else "chetaibi_hero_baie"
-                list.add(p.imageUrl.trim() to safeFallback)
-            }
-        list.add("" to "chetaibi_hero_baie")
-        list.add("" to "chetaibi_sables_dor")
-        list.distinct()
+            .map { it.imageUrl.trim() to "" }
+            .distinct()
     }
     val chosenHeroBeach = remember(heroBeachCandidates, heroBeachSeed) {
-        val idx = ((heroBeachSeed % heroBeachCandidates.size) + heroBeachCandidates.size) % heroBeachCandidates.size
-        heroBeachCandidates[idx]
+        if (heroBeachCandidates.isEmpty()) "" to ""
+        else {
+            val idx = ((heroBeachSeed % heroBeachCandidates.size) + heroBeachCandidates.size) % heroBeachCandidates.size
+            heroBeachCandidates[idx]
+        }
     }
 
     val activeAnnouncements = remember(announcements) {
@@ -1219,7 +1215,7 @@ fun HomeScreen(
                                                         ) {
                                                             PlaceMediaImage(
                                                                 imageUrl = ann.imageUrl,
-                                                                fallbackKey = "chetaibi_hero_baie",
+                                                                fallbackKey = "",
                                                                 serverApiBase = serverApiBase,
                                                                 contentDescription = heading.mainTitle,
                                                                 modifier = Modifier.fillMaxSize(),

@@ -24,7 +24,7 @@ const DIFF_META: Record<string, { label: string; bg: string; color: string }> = 
 };
 
 const BUNDLED_IMAGES = [
-  { key: 'chetaibi_sables_dor', label: 'شاطئ الرمال الذهبية' },
+  { key: '', label: 'شاطئ الرمال الذهبية' },
   { key: 'chetaibi_hero_baie', label: 'خليج شطايبي' },
   { key: 'chetaibi_cap_de_fer', label: 'رأس الحديد' },
   { key: 'chetaibi_sainte_piastre', label: 'جزيرة سانت بييتر' },
@@ -43,7 +43,7 @@ const emptyForm = (defaultPlaceId: string) => ({
   distance_km: '4.5',
   duration_minutes: '120',
   difficulty: 'easy' as 'easy' | 'moderate' | 'rugged',
-  image_key: 'chetaibi_sables_dor',
+  image_key: '',
   image_url: '',
   is_published: true,
   stops: defaultPlaceId ? [{ place_id: defaultPlaceId, note_ar: '' }] : ([] as DraftStop[]),
@@ -75,7 +75,7 @@ export function ItinerariesTab({ canEdit, items, places, onReload, onNotify }: P
       distance_km: String(itn.distance_km ?? 1),
       duration_minutes: String(itn.duration_minutes ?? 60),
       difficulty: itn.difficulty || 'easy',
-      image_key: itn.image_key || 'chetaibi_sables_dor',
+      image_key: itn.image_key || '',
       image_url: itn.image_url || '',
       is_published: itn.is_published !== false,
       stops: orderedStops.length > 0 ? orderedStops : places[0] ? [{ place_id: places[0].id, note_ar: '' }] : [],
@@ -143,7 +143,7 @@ export function ItinerariesTab({ canEdit, items, places, onReload, onNotify }: P
         distance_km: Math.max(0.1, Number(form.distance_km) || 1),
         duration_minutes: Math.max(10, Math.round(Number(form.duration_minutes) || 60)),
         difficulty: form.difficulty,
-        image_key: form.image_key || 'chetaibi_sables_dor',
+        image_key: form.image_key || '',
         image_url: form.image_url.trim(),
         is_published: form.is_published,
         stops: stopsPayload,

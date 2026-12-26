@@ -313,7 +313,7 @@ fun MunicipalityHeritageScreen(
                 ) {
                     PlaceMediaImage(
                         imageUrl = photo.imageUrl,
-                        fallbackKey = "chetaibi_tacatua_heritage",
+                        fallbackKey = "",
                         serverApiBase = serverApiBase,
                         contentDescription = photo.titleAr,
                         contentScale = ContentScale.Fit,
@@ -458,7 +458,7 @@ private fun MunicipalityOverviewContent(
                         ) {
                             PlaceMediaImage(
                                 imageUrl = profile.heroImageUrl,
-                                fallbackKey = "chetaibi_fishing_port",
+                                fallbackKey = "",
                                 serverApiBase = serverApiBase,
                                 contentDescription = profile.nameAr,
                                 modifier = Modifier.fillMaxSize(),
@@ -764,7 +764,7 @@ private fun MunicipalityOverviewContent(
                                 ) {
                                     PlaceMediaImage(
                                         imageUrl = currentMayor.photoUrl,
-                                        fallbackKey = "chetaibi_fishing_port",
+                                        fallbackKey = "",
                                         serverApiBase = serverApiBase,
                                         contentDescription = currentMayor.nameAr,
                                         modifier = Modifier
@@ -1073,7 +1073,7 @@ private fun MayorsListContent(
                         ) {
                             PlaceMediaImage(
                                 imageUrl = m.photoUrl,
-                                fallbackKey = "chetaibi_fishing_port",
+                                fallbackKey = "",
                                 serverApiBase = serverApiBase,
                                 contentDescription = m.nameAr,
                                 modifier = Modifier
@@ -1183,7 +1183,7 @@ private fun MayorsListContent(
                     ) {
                         PlaceMediaImage(
                             imageUrl = m.photoUrl,
-                            fallbackKey = "chetaibi_fishing_port",
+                            fallbackKey = "",
                             serverApiBase = serverApiBase,
                             contentDescription = m.nameAr,
                             modifier = Modifier
@@ -1510,7 +1510,7 @@ private fun HistoryTimelineContent(
                                 if (h.imageUrl.isNotBlank()) {
                                     PlaceMediaImage(
                                         imageUrl = h.imageUrl,
-                                        fallbackKey = "chetaibi_tacatua_heritage",
+                                        fallbackKey = "",
                                         serverApiBase = serverApiBase,
                                         contentDescription = h.titleAr,
                                         modifier = Modifier
@@ -1720,7 +1720,7 @@ private fun ArchiveGalleryContent(
                             ) {
                                 PlaceMediaImage(
                                     imageUrl = photo.imageUrl,
-                                    fallbackKey = "chetaibi_tacatua_heritage",
+                                    fallbackKey = "",
                                     serverApiBase = serverApiBase,
                                     contentDescription = photo.titleAr,
                                     modifier = Modifier.fillMaxSize(),

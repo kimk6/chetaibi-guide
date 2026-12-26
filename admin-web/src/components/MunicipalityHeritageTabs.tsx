@@ -171,11 +171,15 @@ export function MunicipalityTab({
     <div className="card">
       <div style={{ display: 'grid', gap: '1rem', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', alignItems: 'center', marginBlockEnd: '1.25rem' }}>
         <div style={{ borderRadius: 14, overflow: 'hidden', background: '#0d2227', aspectRatio: '16 / 9' }}>
-          <img
-            src={resolveMediaUrl(form.hero_image_url, 'chetaibi_fishing_port')}
-            alt={form.name_ar}
-            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-          />
+          {resolveMediaUrl(form.hero_image_url) ? (
+            <img
+              src={resolveMediaUrl(form.hero_image_url)}
+              alt={form.name_ar}
+              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+            />
+          ) : (
+            <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', color: 'rgba(255,255,255,0.75)', fontSize: 13 }}>بدون صورة</div>
+          )}
         </div>
         <div style={{ display: 'grid', gap: '0.6rem' }}>
           <h2 style={{ margin: 0 }}>مقر بلدية شطايبي</h2>
@@ -407,7 +411,7 @@ export function MayorsTab({
           >
             <div style={{ display: 'flex', gap: '0.95rem', alignItems: 'center', flexWrap: 'wrap' }}>
               <img
-                src={m.photo_url ? resolveMediaUrl(m.photo_url) : './assets/chetaibi_fishing_port.jpg'}
+                src={m.photo_url ? resolveMediaUrl(m.photo_url) : undefined}
                 alt={m.name_ar}
                 style={{
                   width: m.is_current ? 84 : 64,

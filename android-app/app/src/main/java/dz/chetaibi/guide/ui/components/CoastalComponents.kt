@@ -3,7 +3,6 @@ package dz.chetaibi.guide.ui.components
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.BeachAccess
+import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.DirectionsBoat
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -54,11 +54,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dz.chetaibi.guide.R
 import dz.chetaibi.guide.data.local.PlaceEntity
 import dz.chetaibi.guide.data.repository.GeoUtils
 import dz.chetaibi.guide.ui.i18n.AppStrings
@@ -76,15 +74,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
-@DrawableRes
-fun drawableForKey(key: String): Int = when (key) {
-    "chetaibi_sables_dor" -> R.drawable.chetaibi_sables_dor
-    "chetaibi_fishing_port" -> R.drawable.chetaibi_fishing_port
-    "chetaibi_sainte_piastre" -> R.drawable.chetaibi_sainte_piastre
-    "chetaibi_tacatua_heritage" -> R.drawable.chetaibi_tacatua_heritage
-    "chetaibi_cap_de_fer" -> R.drawable.chetaibi_cap_de_fer
-    else -> R.drawable.chetaibi_hero_baie
-}
+// Bundled generated artwork removed; PlaceMediaImage displays real R2 media or a clean coastal gradient.
 
 fun categoryIcon(iconKey: String): ImageVector = when (iconKey) {
     "beach" -> Icons.Default.BeachAccess
@@ -261,12 +251,21 @@ fun PlaceMediaImage(
             modifier = modifier,
         )
     } else {
-        Image(
-            painter = painterResource(drawableForKey(fallbackKey)),
-            contentDescription = contentDescription,
-            contentScale = contentScale,
-            modifier = modifier,
-        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = modifier.background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF0A4D5C), Color(0xFF0E6F7F), Color(0xFF1A4B56))
+                )
+            ),
+        ) {
+            Icon(
+                imageVector = Icons.Default.Landscape,
+                contentDescription = contentDescription,
+                tint = Color.White.copy(alpha = 0.28f),
+                modifier = Modifier.size(34.dp),
+            )
+        }
     }
 }
 

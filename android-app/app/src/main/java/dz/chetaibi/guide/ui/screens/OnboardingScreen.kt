@@ -97,7 +97,7 @@ fun OnboardingScreen(
             Box(modifier = Modifier.fillMaxSize()) {
                 PlaceMediaImage(
                     imageUrl = slide.imageUrl,
-                    fallbackKey = slide.imageKey.ifBlank { "chetaibi_hero_baie" },
+                    fallbackKey = slide.imageKey.ifBlank { "" },
                     serverApiBase = serverApiBase,
                     contentDescription = if (s.isArabic) slide.titleAr else slide.titleFr,
                     modifier = Modifier.fillMaxSize(),

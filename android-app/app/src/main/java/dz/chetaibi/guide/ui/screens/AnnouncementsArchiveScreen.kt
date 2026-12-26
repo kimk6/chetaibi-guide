@@ -240,7 +240,7 @@ fun AnnouncementsArchiveScreen(
                                 ) {
                                     PlaceMediaImage(
                                         imageUrl = ann.imageUrl,
-                                        fallbackKey = "chetaibi_hero_baie",
+                                        fallbackKey = "",
                                         serverApiBase = serverApiBase,
                                         contentDescription = heading.mainTitle,
                                         modifier = Modifier.fillMaxSize(),

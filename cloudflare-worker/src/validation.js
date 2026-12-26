@@ -142,7 +142,7 @@ export function validatePlace(body) {
   if (!isSafeUrl(imageUrl)) {
     issues.push({ path: 'image_url', message: 'Invalid URL protocol (only https:// or /uploads/ allowed)' });
   }
-  const rawImgKey = checkStr(issues, body, 'image_key', { max: 80, trim: true, required: false, defaultVal: 'chetaibi_hero_baie', regex: IMAGE_KEY_RE });
+  const rawImgKey = checkStr(issues, body, 'image_key', { max: 80, trim: true, required: false, defaultVal: '', regex: IMAGE_KEY_RE });
   let mediaUrls = [];
   if (body.media_urls !== undefined) {
     if (!Array.isArray(body.media_urls) || body.media_urls.length > 20) {
@@ -184,7 +184,7 @@ export function validatePlace(body) {
     phone: checkStr(issues, body, 'phone', { max: 40, trim: true, required: false, defaultVal: '', regex: PHONE_RE, msg: 'Invalid phone number' }),
     opening_hours: checkStr(issues, body, 'opening_hours', { max: 200, required: false, defaultVal: '' }),
     amenities,
-    image_key: rawImgKey || 'chetaibi_hero_baie',
+    image_key: rawImgKey || '',
     image_url: imageUrl,
     media_urls: mediaUrls,
     is_featured: checkBool(issues, body, 'is_featured', false),
@@ -232,7 +232,7 @@ export function validateItinerary(body) {
   if (!isSafeUrl(imageUrl)) {
     issues.push({ path: 'image_url', message: 'Invalid URL protocol (only https:// or /uploads/ allowed)' });
   }
-  const rawImgKey = checkStr(issues, body, 'image_key', { max: 80, trim: true, required: false, defaultVal: 'chetaibi_hero_baie', regex: IMAGE_KEY_RE });
+  const rawImgKey = checkStr(issues, body, 'image_key', { max: 80, trim: true, required: false, defaultVal: '', regex: IMAGE_KEY_RE });
   return result(issues, {
     title_ar: titleAr,
     title_fr: titleFr || titleAr,
@@ -241,7 +241,7 @@ export function validateItinerary(body) {
     distance_km: checkNum(issues, body, 'distance_km', { min: 0.1, max: 300 }),
     duration_minutes: checkNum(issues, body, 'duration_minutes', { min: 10, max: 2880, int: true }),
     difficulty: checkEnum(issues, body, 'difficulty', DIFFICULTIES),
-    image_key: rawImgKey || 'chetaibi_hero_baie',
+    image_key: rawImgKey || '',
     image_url: imageUrl,
     is_published: checkBool(issues, body, 'is_published', true),
     stops,
@@ -571,7 +571,7 @@ export function validateOnboardingSlide(body) {
   const titleFr = checkStr(issues, body, 'title_fr', { max: 120, trim: true, required: false, defaultVal: '' });
   const bodyAr = checkStr(issues, body, 'body_ar', { max: 400, trim: true, required: false, defaultVal: '' });
   const bodyFr = checkStr(issues, body, 'body_fr', { max: 400, trim: true, required: false, defaultVal: '' });
-  const rawImgKey = checkStr(issues, body, 'image_key', { max: 80, trim: true, required: false, defaultVal: 'chetaibi_hero_baie', regex: IMAGE_KEY_RE });
+  const rawImgKey = checkStr(issues, body, 'image_key', { max: 80, trim: true, required: false, defaultVal: '', regex: IMAGE_KEY_RE });
   const accentColor = body.accent_color === undefined ? 'azure' : checkEnum(issues, body, 'accent_color', ONBOARDING_ACCENTS);
   return result(issues, {
     badge_ar: badgeAr,
@@ -581,7 +581,7 @@ export function validateOnboardingSlide(body) {
     body_ar: bodyAr,
     body_fr: bodyFr || bodyAr,
     image_url: checkSafeUrl(issues, body, 'image_url', false),
-    image_key: rawImgKey || 'chetaibi_hero_baie',
+    image_key: rawImgKey || '',
     accent_color: accentColor,
     sort_order: checkNum(issues, body, 'sort_order', { min: 0, max: 100, int: true, required: false, defaultVal: 1 }),
     is_published: checkBool(issues, body, 'is_published', true),

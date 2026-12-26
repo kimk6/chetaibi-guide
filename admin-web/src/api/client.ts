@@ -83,14 +83,14 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
  * Resolves uploaded media URLs cleanly from both /admin/ and standalone dev mode.
  * Restricts remote URLs to https: (or localhost dev http:), blocking data:/javascript: schemes.
  */
-export function resolveMediaUrl(imageUrl: string | undefined, imageKey?: string): string {
+export function resolveMediaUrl(imageUrl: string | undefined, _imageKey?: string): string {
   if (imageUrl && imageUrl.trim()) {
     const trimmed = imageUrl.trim();
     if (trimmed.startsWith('blob:')) {
       return trimmed;
     }
     if (trimmed.startsWith('/uploads/') || trimmed.startsWith('/assets/')) {
-      return trimmed.includes('..') || trimmed.includes('\\') ? `./assets/${imageKey || 'chetaibi_hero_baie'}.jpg` : trimmed;
+      return trimmed.includes('..') || trimmed.includes('\\') ? '' : trimmed;
     }
     if (trimmed.startsWith('https://')) {
       return trimmed;
@@ -102,13 +102,13 @@ export function resolveMediaUrl(imageUrl: string | undefined, imageKey?: string)
           return trimmed;
         }
       } catch {
-        // fall through to safe local asset
+        return '';
       }
-      return `./assets/${imageKey || 'chetaibi_hero_baie'}.jpg`;
+      return '';
     }
-    return `./assets/${imageKey || 'chetaibi_hero_baie'}.jpg`;
+    return '';
   }
-  return `./assets/${imageKey || 'chetaibi_hero_baie'}.jpg`;
+  return '';
 }
 
 export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {

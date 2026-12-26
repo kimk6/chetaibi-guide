@@ -100,7 +100,7 @@ fun ThenAndNowSlider(
             // Modern photo (full background on right side)
             PlaceMediaImage(
                 imageUrl = newImageUrl,
-                fallbackKey = "chetaibi_fishing_port",
+                fallbackKey = "",
                 serverApiBase = serverApiBase,
                 contentDescription = newLabel,
                 contentScale = ContentScale.Crop,
@@ -119,7 +119,7 @@ fun ThenAndNowSlider(
             ) {
                 PlaceMediaImage(
                     imageUrl = oldImageUrl,
-                    fallbackKey = "chetaibi_tacatua_heritage",
+                    fallbackKey = "",
                     serverApiBase = serverApiBase,
                     contentDescription = oldLabel,
                     contentScale = ContentScale.Crop,

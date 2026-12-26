@@ -499,7 +499,7 @@ class ChetaibiRepository(
                             bodyAr = o.bodyAr,
                             bodyFr = o.bodyFr.ifBlank { o.bodyAr },
                             imageUrl = o.imageUrl,
-                            imageKey = o.imageKey.ifBlank { "chetaibi_hero_baie" },
+                            imageKey = o.imageKey.ifBlank { "" },
                             accentColor = o.accentColor.ifBlank { "azure" },
                             sortOrder = o.sortOrder,
                             isPublished = o.isPublished,

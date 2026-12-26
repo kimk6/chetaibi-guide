@@ -138,7 +138,7 @@ function emptyPlaceForm(lat = '37.06504', lng = '7.37998', coordsVerified = fals
     source_note: '',
     phone: '',
     opening_hours: '',
-    image_key: 'chetaibi_hero_baie',
+    image_key: '',
     image_url: '',
     is_featured: false,
     is_published: true,
@@ -623,7 +623,6 @@ export default function App() {
       <div className="login-shell">
         <div className="login-card">
           <div className="login-hero">
-            <img src="./assets/chetaibi_hero_baie.jpg" alt="" className="login-hero-img" />
             <div className="login-hero-overlay" />
             <div className="login-hero-content">
               <h1 style={{ margin: 0, fontSize: '1.4rem' }}>{t.brandTitle}</h1>
@@ -1241,11 +1240,17 @@ export default function App() {
           <div className="form-field full">
             <label>صورة الغلاف</label>
             <div className="cover-upload-box">
-              <img
-                src={resolveMediaUrl(placeForm.image_url, placeForm.image_key)}
-                alt=""
-                className="cover-preview-img"
-              />
+              {resolveMediaUrl(placeForm.image_url) ? (
+                <img
+                  src={resolveMediaUrl(placeForm.image_url)}
+                  alt=""
+                  className="cover-preview-img"
+                />
+              ) : (
+                <div className="cover-preview-img" style={{ display: 'grid', placeItems: 'center', fontSize: '0.82rem', background: 'linear-gradient(135deg, #0a4d5c, #0e6f7f)', color: 'rgba(255,255,255,0.85)' }}>
+                  بدون صورة
+                </div>
+              )}
               <div style={{ display: 'grid', gap: '0.5rem' }}>
                 <label className="btn btn-primary btn-sm upload-inline-label" style={{ width: 'fit-content' }}>
                   {uploading ? t.uploading : 'تغيير الصورة'}

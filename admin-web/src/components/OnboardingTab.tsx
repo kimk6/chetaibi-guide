@@ -23,7 +23,7 @@ const ACCENT_META: Record<OnboardingAccent, { label: string; color: string; bg: 
 };
 
 const BUNDLED_IMAGES = [
-  { key: 'chetaibi_hero_baie', label: 'خليج شطايبي' },
+  { key: '', label: 'خليج شطايبي' },
   { key: 'chetaibi_sables_dor', label: 'شاطئ الرمال الذهبية' },
   { key: 'chetaibi_fishing_port', label: 'ميناء الصيد' },
   { key: 'chetaibi_sainte_piastre', label: 'جزيرة سانت بييتر' },
@@ -36,7 +36,7 @@ const emptyForm = (nextOrder: number) => ({
   title_ar: '',
   body_ar: '',
   image_url: '',
-  image_key: 'chetaibi_hero_baie',
+  image_key: '',
   accent_color: 'azure' as OnboardingAccent,
   sort_order: String(nextOrder),
   is_published: true,
@@ -67,7 +67,7 @@ export function OnboardingTab({ canEdit, items, onReload, onNotify }: Props) {
       title_ar: slide.title_ar || '',
       body_ar: slide.body_ar || '',
       image_url: slide.image_url || '',
-      image_key: slide.image_key || 'chetaibi_hero_baie',
+      image_key: slide.image_key || '',
       accent_color: slide.accent_color || 'azure',
       sort_order: String(slide.sort_order ?? 1),
       is_published: Boolean(slide.is_published),
@@ -103,7 +103,7 @@ export function OnboardingTab({ canEdit, items, onReload, onNotify }: Props) {
         body_ar: form.body_ar.trim(),
         body_fr: form.body_ar.trim(),
         image_url: form.image_url.trim(),
-        image_key: form.image_key || 'chetaibi_hero_baie',
+        image_key: form.image_key || '',
         accent_color: form.accent_color,
         sort_order: Number(form.sort_order) || 1,
         is_published: form.is_published,
