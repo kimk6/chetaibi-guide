@@ -39,6 +39,13 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -57,6 +64,7 @@ import dz.chetaibi.guide.ui.screens.HomeScreen
 import dz.chetaibi.guide.ui.screens.MapScreen
 import dz.chetaibi.guide.ui.screens.MoreHubScreen
 import dz.chetaibi.guide.ui.screens.MunicipalityHeritageScreen
+import dz.chetaibi.guide.ui.screens.NotificationsScreen
 import dz.chetaibi.guide.ui.screens.OnboardingScreen
 import dz.chetaibi.guide.ui.screens.PlaceDetailScreen
 import dz.chetaibi.guide.ui.screens.ReportScreen
@@ -162,6 +170,8 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                     )
                 }
                 val topRoutes = remember { dockItems.map { it.route }.toSet() }
+                val enterSlide = AnimatedContentTransitionScope.SlideDirection.Start
+                val exitSlide = AnimatedContentTransitionScope.SlideDirection.End
 
                 Box(
                     modifier = Modifier
@@ -172,6 +182,45 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                         navController = navController,
                         startDestination = "home",
                         modifier = Modifier.fillMaxSize(),
+                        enterTransition = {
+                            val toTop = targetState.destination.route in topRoutes
+                            val fromTop = initialState.destination.route in topRoutes
+                            if (toTop && fromTop) {
+                                fadeIn(tween(190, easing = FastOutSlowInEasing)) +
+                                    scaleIn(tween(190, easing = FastOutSlowInEasing), initialScale = 0.985f)
+                            } else {
+                                slideIntoContainer(enterSlide, tween(290, easing = FastOutSlowInEasing)) +
+                                    fadeIn(tween(220))
+                            }
+                        },
+                        exitTransition = {
+                            val toTop = targetState.destination.route in topRoutes
+                            val fromTop = initialState.destination.route in topRoutes
+                            if (toTop && fromTop) {
+                                fadeOut(tween(160, easing = FastOutSlowInEasing))
+                            } else {
+                                fadeOut(tween(200)) + scaleOut(tween(260), targetScale = 0.97f)
+                            }
+                        },
+                        popEnterTransition = {
+                            val toTop = targetState.destination.route in topRoutes
+                            val fromTop = initialState.destination.route in topRoutes
+                            if (toTop && fromTop) {
+                                fadeIn(tween(190, easing = FastOutSlowInEasing))
+                            } else {
+                                fadeIn(tween(220)) + scaleIn(tween(260), initialScale = 0.97f)
+                            }
+                        },
+                        popExitTransition = {
+                            val toTop = targetState.destination.route in topRoutes
+                            val fromTop = initialState.destination.route in topRoutes
+                            if (toTop && fromTop) {
+                                fadeOut(tween(160, easing = FastOutSlowInEasing))
+                            } else {
+                                slideOutOfContainer(exitSlide, tween(270, easing = FastOutSlowInEasing)) +
+                                    fadeOut(tween(190))
+                            }
+                        },
                     ) {
                         composable("home") {
                             HomeScreen(
@@ -213,12 +262,27 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                 },
                                 onOpenRoutes = { navController.navigate("routes") },
                                 onOpenWeather = { navController.navigate("weather") },
+                                onOpenNotifications = { navController.navigate("notifications") },
                                 onOpenDirectory = {
                                     initialExploreTab = 1
                                     exploreTabTrigger++
                                     navController.navigate("explore") { popUpTo("home") { inclusive = false }; launchSingleTop = true }
                                 },
                                 onOpenReport = { navController.navigate("report") },
+                                onOpenAnnouncementsArchive = { navController.navigate("announcements_archive") },
+                                onAnnouncementSeen = vm::markAnnouncementSeen,
+                            )
+                        }
+                        composable("notifications") {
+                            NotificationsScreen(
+                                events = events,
+                                announcements = announcements,
+                                seenAnnouncementIds = seenAnnouncementIds,
+                                weather = weather,
+                                serverApiBase = internalMediaBase,
+                                s = s,
+                                onBack = { navController.popBackStack() },
+                                onOpenWeather = { navController.navigate("weather") },
                                 onOpenAnnouncementsArchive = { navController.navigate("announcements_archive") },
                                 onAnnouncementSeen = vm::markAnnouncementSeen,
                             )

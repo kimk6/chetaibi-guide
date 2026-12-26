@@ -162,7 +162,7 @@ private fun MoreRowCard(icon: ImageVector, title: String, subtitle: String, tint
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().springClickable(scaleDown = 0.975f, pressAlpha = 0.94f, onClick = onClick),
     ) {
         Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -456,6 +456,7 @@ fun SettingsScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .springClickable(scaleDown = 0.97f, pressAlpha = 0.94f) { onColorThemeChange(preset.id) }
                                     .clip(RoundedCornerShape(16.dp))
                                     .background(
                                         if (selected) preset.primary.copy(alpha = 0.12f)
@@ -466,7 +467,6 @@ fun SettingsScreen(
                                         color = if (selected) preset.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                                         shape = RoundedCornerShape(16.dp),
                                     )
-                                    .springClickable(scaleDown = 0.97f) { onColorThemeChange(preset.id) }
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),

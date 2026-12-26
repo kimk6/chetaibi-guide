@@ -10,8 +10,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -26,7 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -92,17 +89,12 @@ fun FloatingPillDock(
                     animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                     label = "dockFg",
                 )
-                val interaction = remember { MutableInteractionSource() }
                 Row(
                     modifier = Modifier
                         .height(46.dp)
+                        .springClickable(scaleDown = 0.91f, pressAlpha = 0.88f) { onSelect(item.route) }
                         .clip(RoundedCornerShape(999.dp))
                         .background(bgColor)
-                        .clickable(
-                            interactionSource = interaction,
-                            indication = null,
-                            onClick = { onSelect(item.route) },
-                        )
                         .padding(horizontal = if (selected) 15.dp else 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),

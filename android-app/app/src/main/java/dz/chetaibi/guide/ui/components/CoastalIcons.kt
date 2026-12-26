@@ -26,27 +26,39 @@ import androidx.compose.ui.graphics.graphicsLayer
 
 /**
  * Tactile spring bounce feedback for modern cards, shortcuts, and buttons.
+ * Always apply BEFORE `.shadow(...)`, `.clip(...)`, `.background(...)`, or `.border(...)`
+ * so the entire rounded layer + shadow scales uniformly without corner clipping distortion.
  */
 fun Modifier.springClickable(
+    enabled: Boolean = true,
     scaleDown: Float = 0.95f,
+    pressAlpha: Float = 0.94f,
     onClick: () -> Unit,
 ): Modifier = composed {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val active = enabled && pressed
     val scale by animateFloatAsState(
-        targetValue = if (pressed) scaleDown else 1f,
+        targetValue = if (active) scaleDown else 1f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
+            dampingRatio = 0.72f,
             stiffness = Spring.StiffnessMedium,
         ),
         label = "springPress",
+    )
+    val alpha by animateFloatAsState(
+        targetValue = if (active) pressAlpha else 1f,
+        animationSpec = androidx.compose.animation.core.tween(durationMillis = if (active) 60 else 140),
+        label = "springAlpha",
     )
     this
         .graphicsLayer {
             scaleX = scale
             scaleY = scale
+            this.alpha = alpha
         }
         .clickable(
+            enabled = enabled,
             interactionSource = interaction,
             indication = null,
             onClick = onClick,

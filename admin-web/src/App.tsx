@@ -740,22 +740,26 @@ export default function App() {
               aria-expanded={drawerOpen}
               onClick={() => setDrawerOpen(!drawerOpen)}
             >
-              ☰
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                <line x1="4" y1="7" x2="20" y2="7" />
+                <line x1="4" y1="12" x2="20" y2="12" />
+                <line x1="4" y1="17" x2="20" y2="17" />
+              </svg>
             </button>
             <h1 className="topbar-title">{navItems.find((n) => n.key === tab)?.label}</h1>
           </div>
           <div className="topbar-actions">
-            {stats && (
-              <span className="badge badge-teal ltr">
-                {t.syncBadge}: v{stats.sync.global_version}
-              </span>
-            )}
             <button
               type="button"
-              className="btn btn-outline btn-sm"
+              className="btn btn-outline btn-sm topbar-refresh-btn"
               onClick={() => void loadAllData(user).then(() => showToast('ok', 'تم تحديث البيانات'))}
+              aria-label={t.refresh}
             >
-              {t.refresh}
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" />
+                <polyline points="21 3 21 8 16 8" />
+              </svg>
+              <span>{t.refresh}</span>
             </button>
           </div>
         </header>
@@ -763,42 +767,148 @@ export default function App() {
         <main className="content">
           {toast && <div className={`toast ${toast.kind}`} role="status">{toast.text}</div>}
 
-          {tab === 'dashboard' && stats && (
-            <>
-              <div className="notice-banner">{t.editorialNotice}</div>
-              <section className="kpi-grid" aria-label="KPIs">
-                <div className="card"><div className="kpi-label">{t.kpiPlaces}</div><div className="kpi-value">{stats.counts.totalPlaces}</div></div>
-                <div className="card"><div className="kpi-label">{t.kpiPendingCheck}</div><div className="kpi-value accent">{stats.counts.pendingCheckPlaces}</div></div>
-                <div className="card"><div className="kpi-label">{t.kpiReviews}</div><div className="kpi-value accent">{stats.counts.pendingReviews}</div></div>
-                <div className="card"><div className="kpi-label">{t.kpiReports}</div><div className="kpi-value accent">{stats.counts.openReports}</div></div>
-                <div className="card"><div className="kpi-label">{t.kpiItineraries}</div><div className="kpi-value pine">{stats.counts.totalItineraries}</div></div>
-                <div className="card"><div className="kpi-label">{lang === 'ar' ? 'صور المعرض المنشورة' : 'Photos galerie'}</div><div className="kpi-value pine">{stats.counts.totalMedia ?? 0}</div></div>
-              </section>
+          {tab === 'dashboard' && stats && (() => {
+            const verifiedCount = stats.byVerification.find((v) => v.status === 'verified')?.count || 0;
+            const totalForPct = Math.max(stats.counts.totalPlaces, 1);
+            const verifiedPct = Math.round((verifiedCount / totalForPct) * 100);
+            const kpiItems: { label: string; value: number; tone: string; target: Tab; icon: React.ReactNode }[] = [
+              {
+                label: t.kpiPlaces,
+                value: stats.counts.totalPlaces,
+                tone: 'teal',
+                target: 'places',
+                icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z" /><circle cx="12" cy="10" r="2.5" /></svg>,
+              },
+              {
+                label: t.kpiPendingCheck,
+                value: stats.counts.pendingCheckPlaces,
+                tone: 'amber',
+                target: 'places',
+                icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><line x1="12" y1="8" x2="12" y2="12" /><circle cx="12" cy="16" r="0.6" fill="currentColor" /></svg>,
+              },
+              {
+                label: t.kpiReviews,
+                value: stats.counts.pendingReviews,
+                tone: 'coral',
+                target: 'reviews',
+                icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.7 5.8 21 7 14.1 2 9.3 8.9 8.3 12 2" /></svg>,
+              },
+              {
+                label: t.kpiReports,
+                value: stats.counts.openReports,
+                tone: 'danger',
+                target: 'reports',
+                icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>,
+              },
+              {
+                label: t.kpiItineraries,
+                value: stats.counts.totalItineraries,
+                tone: 'pine',
+                target: 'itineraries',
+                icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><circle cx="6" cy="19" r="3" /><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15" /><circle cx="18" cy="5" r="3" /></svg>,
+              },
+              {
+                label: 'صور الألبومات',
+                value: stats.counts.totalMedia ?? 0,
+                tone: 'teal',
+                target: 'places',
+                icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="m21 15-5-5L5 21" /></svg>,
+              },
+            ];
 
-              <section className="charts-grid">
-                <div className="card">
-                  <h3>{t.placesByCategory}</h3>
-                  <BarChart
-                    items={stats.byCategory.map((c, idx) => ({
-                      label: lang === 'ar' ? c.name_ar : c.name_fr,
-                      value: c.count,
-                      color: idx % 3 === 0 ? '#0c5e6e' : idx % 3 === 1 ? '#2d6a4f' : '#c85a32',
-                    }))}
-                  />
-                </div>
-                <div className="card">
-                  <h3>{t.verificationBreakdown}</h3>
-                  <BarChart
-                    items={stats.byVerification.map((v) => ({
-                      label: t[v.status] || v.status,
-                      value: v.count,
-                      color: v.status === 'verified' ? '#2d6a4f' : v.status === 'seasonal_update' ? '#1b8c9c' : '#b54708',
-                    }))}
-                  />
-                </div>
-              </section>
-            </>
-          )}
+            return (
+              <div className="dash-stack">
+                <section className="dash-hero" aria-label="ملخص اليوم">
+                  <div className="dash-hero-copy">
+                    <span className="dash-eyebrow">دليل شطايبي · الإدارة</span>
+                    <h2>مرحباً، {user.full_name}</h2>
+                    <p>متابعة المعالم والشواطئ، الإعلانات البلدية، وبلاغات الزوار في مكان واحد.</p>
+                  </div>
+                  <div className="dash-hero-stats">
+                    <div className="dash-mini-pill">
+                      <strong>{verifiedPct}%</strong>
+                      <span>نسبة التوثيق</span>
+                    </div>
+                    <div className="dash-mini-pill">
+                      <strong>{announcements.length}</strong>
+                      <span>إعلان منشور</span>
+                    </div>
+                    <div className="dash-mini-pill">
+                      <strong>{mayors.length}</strong>
+                      <span>رئيس مجلس</span>
+                    </div>
+                  </div>
+                </section>
+
+                <section className="quick-actions-grid" aria-label="إجراءات سريعة">
+                  {canEdit && (
+                    <button type="button" className="quick-action-btn primary" onClick={() => openCreatePlace()}>
+                      <span className="qa-icon">+</span>
+                      <span>إضافة معلم</span>
+                    </button>
+                  )}
+                  <button type="button" className="quick-action-btn" onClick={() => setTab('announcements')}>
+                    <span className="qa-icon">📢</span>
+                    <span>إعلانات البلدية</span>
+                  </button>
+                  <button type="button" className="quick-action-btn" onClick={() => setTab('events')}>
+                    <span className="qa-icon">🔔</span>
+                    <span>ملاحظات وتنبيهات</span>
+                  </button>
+                  <button type="button" className="quick-action-btn" onClick={() => setTab('reports')}>
+                    <span className="qa-icon">💬</span>
+                    <span>البلاغات</span>
+                  </button>
+                </section>
+
+                <section className="kpi-grid-v2" aria-label="المؤشرات الرئيسية">
+                  {kpiItems.map((item) => (
+                    <button
+                      key={item.label}
+                      type="button"
+                      className={`kpi-card-v2 tone-${item.tone}`}
+                      onClick={() => setTab(item.target)}
+                    >
+                      <div className="kpi-card-top">
+                        <span className="kpi-icon-chip" aria-hidden="true">{item.icon}</span>
+                        <span className="kpi-value-v2">{item.value}</span>
+                      </div>
+                      <span className="kpi-label-v2">{item.label}</span>
+                    </button>
+                  ))}
+                </section>
+
+                <section className="charts-grid">
+                  <div className="card chart-card">
+                    <div className="chart-card-head">
+                      <h3>{t.placesByCategory}</h3>
+                      <span className="chart-total">{stats.counts.totalPlaces}</span>
+                    </div>
+                    <BarChart
+                      items={stats.byCategory.map((c, idx) => ({
+                        label: c.name_ar,
+                        value: c.count,
+                        color: idx % 3 === 0 ? '#0c5e6e' : idx % 3 === 1 ? '#1e7a57' : '#d96b38',
+                      }))}
+                    />
+                  </div>
+                  <div className="card chart-card">
+                    <div className="chart-card-head">
+                      <h3>{t.verificationBreakdown}</h3>
+                      <span className="chart-total">{verifiedPct}%</span>
+                    </div>
+                    <BarChart
+                      items={stats.byVerification.map((v) => ({
+                        label: t[v.status] || v.status,
+                        value: v.count,
+                        color: v.status === 'verified' ? '#1e7a57' : v.status === 'seasonal_update' ? '#1b8c9c' : '#d97706',
+                      }))}
+                    />
+                  </div>
+                </section>
+              </div>
+            );
+          })()}
 
           {tab === 'map' && (
             <AdminMapManager

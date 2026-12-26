@@ -236,9 +236,9 @@ fun ExploreScreen(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
                                     .height(34.dp)
+                                    .springClickable(scaleDown = 0.94f, pressAlpha = 0.9f) { activeTab = idx }
                                     .clip(RoundedCornerShape(999.dp))
                                     .background(if (active) palette.primary else Color.Transparent)
-                                    .springClickable(scaleDown = 0.95f) { activeTab = idx }
                                     .padding(horizontal = 16.dp),
                             ) {
                                 Text(

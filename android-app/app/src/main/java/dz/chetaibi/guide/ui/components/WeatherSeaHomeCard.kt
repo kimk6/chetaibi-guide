@@ -386,6 +386,7 @@ fun WeatherSeaHomeCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .springClickable(scaleDown = 0.975f, pressAlpha = 0.98f, onClick = onClick)
             .shadow(
                 elevation = if (isDark) 8.dp else 5.dp,
                 shape = RoundedCornerShape(24.dp),
@@ -394,8 +395,7 @@ fun WeatherSeaHomeCard(
             )
             .clip(RoundedCornerShape(24.dp))
             .background(Brush.linearGradient(cardGradient))
-            .border(1.dp, borderCol, RoundedCornerShape(24.dp))
-            .springClickable(scaleDown = 0.98f, onClick = onClick),
+            .border(1.dp, borderCol, RoundedCornerShape(24.dp)),
     ) {
         // Gentle translucent ocean waves along the bottom edge
         val waveAmp = ((marine?.waveHeight ?: 0.5).coerceIn(0.2, 2.4) * 4.8).toFloat()

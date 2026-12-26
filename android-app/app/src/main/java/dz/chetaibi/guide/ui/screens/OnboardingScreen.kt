@@ -5,7 +5,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import dz.chetaibi.guide.data.local.OnboardingSeedData
 import dz.chetaibi.guide.data.local.OnboardingSlideEntity
 import dz.chetaibi.guide.ui.components.PlaceMediaImage
+import dz.chetaibi.guide.ui.components.springClickable
 import dz.chetaibi.guide.ui.i18n.AppStrings
 import kotlinx.coroutines.launch
 
@@ -141,9 +141,9 @@ fun OnboardingScreen(
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
+                                .springClickable(scaleDown = 0.93f, pressAlpha = 0.88f) { onLanguageChange(code) }
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(if (active) Color.White else Color.Transparent)
-                                .clickable { onLanguageChange(code) }
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                         ) {
                             Text(
@@ -164,7 +164,7 @@ fun OnboardingScreen(
                     color = Color(0xFF041C27).copy(alpha = 0.38f),
                     shape = RoundedCornerShape(999.dp),
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)),
-                    modifier = Modifier.clickable(onClick = onDone),
+                    modifier = Modifier.springClickable(scaleDown = 0.92f, pressAlpha = 0.86f, onClick = onDone),
                 ) {
                     Text(
                         text = if (s.isArabic) "تخطي" else "Passer",
@@ -247,11 +247,11 @@ fun OnboardingScreen(
                                 .padding(horizontal = 4.dp)
                                 .width(dotW)
                                 .height(8.dp)
-                                .clip(CircleShape)
-                                .background(if (active) accent else Color.White.copy(alpha = 0.42f))
-                                .clickable {
+                                .springClickable(scaleDown = 0.85f, pressAlpha = 0.85f) {
                                     scope.launch { pagerState.animateScrollToPage(idx) }
-                                },
+                                }
+                                .clip(CircleShape)
+                                .background(if (active) accent else Color.White.copy(alpha = 0.42f)),
                         )
                     }
                 }

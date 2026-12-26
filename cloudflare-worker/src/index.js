@@ -924,8 +924,8 @@ async function handleApi(request, env, url) {
       }
       const hh = String(best.time || '').split('T')[1]?.slice(0, 5) || '';
       if (hh) {
-        bestWindowAr = `أهدأ فترة متوقعة خلال الساعات القادمة حوالي الساعة ${hh}`;
-        bestWindowFr = `Créneau le plus calme attendu vers ${hh}`;
+        bestWindowAr = `أهدأ فترة متوقعة: ${hh}`;
+        bestWindowFr = `Créneau calme : ${hh}`;
       }
     }
 

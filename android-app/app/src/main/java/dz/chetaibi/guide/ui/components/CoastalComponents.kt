@@ -421,9 +421,9 @@ fun PlaceCard(
                         .align(Alignment.TopEnd)
                         .padding(12.dp)
                         .size(36.dp)
+                        .springClickable(scaleDown = 0.85f, pressAlpha = 0.88f, onClick = onToggleFavorite)
                         .clip(CircleShape)
-                        .background(Color(0xFF061E29).copy(alpha = 0.48f))
-                        .springClickable(scaleDown = 0.86f, onClick = onToggleFavorite),
+                        .background(Color(0xFF061E29).copy(alpha = 0.48f)),
                 ) {
                     Icon(
                         imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,

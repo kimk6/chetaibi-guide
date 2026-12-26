@@ -49,6 +49,7 @@ import dz.chetaibi.guide.data.local.ItineraryEntity
 import dz.chetaibi.guide.data.local.PlaceEntity
 import dz.chetaibi.guide.ui.components.PlaceMediaImage
 import dz.chetaibi.guide.ui.components.StatusPill
+import dz.chetaibi.guide.ui.components.springClickable
 import dz.chetaibi.guide.ui.i18n.AppStrings
 import dz.chetaibi.guide.ui.theme.LocalChetaibiPalette
 import dz.chetaibi.guide.ui.util.ChetaibiSeason
@@ -149,7 +150,7 @@ fun RoutesAndHistoryScreen(
                                         shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clickable(enabled = p != null) { p?.let { onOpenPlace(it.id) } },
+                                            .springClickable(enabled = p != null, scaleDown = 0.975f, pressAlpha = 0.92f) { p?.let { onOpenPlace(it.id) } },
                                     ) {
                                         Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Box(

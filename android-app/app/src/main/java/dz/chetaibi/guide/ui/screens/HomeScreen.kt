@@ -1,9 +1,5 @@
 package dz.chetaibi.guide.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -13,7 +9,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,43 +20,26 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Collections
-import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -98,25 +76,17 @@ import dz.chetaibi.guide.data.local.PlaceEntity
 import dz.chetaibi.guide.data.local.ThenAndNowEntity
 import dz.chetaibi.guide.data.remote.WeatherResponseDto
 import dz.chetaibi.guide.ui.components.AnimatedWeatherGraphic
-import dz.chetaibi.guide.ui.components.AnnouncementKindIcon
 import dz.chetaibi.guide.ui.components.AnnouncementPosterDialog
 import dz.chetaibi.guide.ui.components.DuotoneAnnouncementsIcon
 import dz.chetaibi.guide.ui.components.DuotoneCitizenVoiceIcon
 import dz.chetaibi.guide.ui.components.DuotoneDirectoryIcon
-import dz.chetaibi.guide.ui.components.DuotoneNotesAlertIcon
-import dz.chetaibi.guide.ui.components.EventCustomIcon
 import dz.chetaibi.guide.ui.components.PlaceMediaImage
 import dz.chetaibi.guide.ui.components.ThenAndNowSlider
 import dz.chetaibi.guide.ui.components.springClickable
-import dz.chetaibi.guide.ui.components.styleForAnnouncementKind
-import dz.chetaibi.guide.ui.components.styleForEventType
 import dz.chetaibi.guide.ui.i18n.AppStrings
 import dz.chetaibi.guide.ui.theme.LocalChetaibiPalette
 import dz.chetaibi.guide.ui.util.ChetaibiSeason
-import dz.chetaibi.guide.ui.util.announcementImageUrls
-import dz.chetaibi.guide.ui.util.formatAnnouncementDate
 import dz.chetaibi.guide.ui.util.isAnnouncementWithinWeek
-import dz.chetaibi.guide.ui.util.resolveAnnouncementHeading
 import dz.chetaibi.guide.ui.util.sortedPublishedAnnouncements
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -152,6 +122,7 @@ fun HomeScreen(
     onOpenMunicipality: (Int) -> Unit,
     onOpenRoutes: () -> Unit,
     onOpenWeather: () -> Unit,
+    onOpenNotifications: () -> Unit = {},
     onOpenDirectory: () -> Unit = {},
     onOpenReport: () -> Unit = {},
     onOpenAnnouncementsArchive: () -> Unit = {},
@@ -234,13 +205,6 @@ fun HomeScreen(
 
     var posterIndex by remember { mutableStateOf<Int?>(null) }
     var posterDialogList by remember { mutableStateOf<List<AnnouncementEntity>>(emptyList()) }
-    var showNotificationsHost by remember { mutableStateOf(false) }
-    val notificationsTransition = remember { MutableTransitionState(false) }
-    LaunchedEffect(notificationsTransition.currentState, notificationsTransition.targetState) {
-        if (!notificationsTransition.currentState && !notificationsTransition.targetState && showNotificationsHost) {
-            showNotificationsHost = false
-        }
-    }
 
     val heroTitle = if (s.isArabic) "اكتشف شطايبي" else "Découvrez Chétaïbi"
     val heroSubtitle = if (s.isArabic) {
@@ -548,14 +512,14 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .width(248.dp)
                                     .height(232.dp)
+                                    .springClickable(scaleDown = 0.96f, pressAlpha = 1f) { onOpenPlace(place.id) }
                                     .shadow(
                                         elevation = 6.dp,
                                         shape = RoundedCornerShape(26.dp),
                                         ambientColor = Color(0xFF0A2A38).copy(alpha = 0.14f),
                                         spotColor = Color(0xFF0A2A38).copy(alpha = 0.16f),
                                     )
-                                    .clip(RoundedCornerShape(26.dp))
-                                    .springClickable(scaleDown = 0.96f) { onOpenPlace(place.id) },
+                                    .clip(RoundedCornerShape(26.dp)),
                             ) {
                                 PlaceMediaImage(
                                     imageUrl = place.imageUrl,
@@ -640,9 +604,9 @@ fun HomeScreen(
                                         contentAlignment = Alignment.Center,
                                         modifier = Modifier
                                             .size(34.dp)
+                                            .springClickable(scaleDown = 0.84f, pressAlpha = 0.86f) { onToggleFavorite(place.id) }
                                             .clip(CircleShape)
-                                            .background(Color(0xFF061E29).copy(alpha = 0.44f))
-                                            .springClickable(scaleDown = 0.86f) { onToggleFavorite(place.id) },
+                                            .background(Color(0xFF061E29).copy(alpha = 0.44f)),
                                     ) {
                                         Icon(
                                             imageVector = if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
@@ -769,14 +733,14 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Start side: Pure Weather-only capsule (NO BMS icon, NO sea state clutter in Hero!)
+                // Start side: Pure Weather-only capsule (zero square ripple box!)
                 Surface(
                     color = Color(0xFF041C27).copy(alpha = 0.44f),
                     shape = RoundedCornerShape(999.dp),
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
                     modifier = Modifier
                         .height(40.dp)
-                        .clickable(enabled = controlsEnabled, onClick = onOpenWeather),
+                        .springClickable(enabled = controlsEnabled, scaleDown = 0.92f, pressAlpha = 0.84f, onClick = onOpenWeather),
                 ) {
                     Row(
                         modifier = Modifier.padding(start = 8.dp, end = 6.dp),
@@ -809,7 +773,7 @@ fun HomeScreen(
                     }
                 }
 
-                // End side: Search + Notifications Bell (shows dot/count for BMS & unseen announcements)
+                // End side: Search + Notifications Bell (zero square ripple box!)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -820,7 +784,7 @@ fun HomeScreen(
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
                         modifier = Modifier
                             .size(40.dp)
-                            .clickable(enabled = controlsEnabled, onClick = onOpenExploreSearch),
+                            .springClickable(enabled = controlsEnabled, scaleDown = 0.88f, pressAlpha = 0.82f, onClick = onOpenExploreSearch),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -839,10 +803,7 @@ fun HomeScreen(
                             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
                             modifier = Modifier
                                 .size(40.dp)
-                                .clickable(enabled = controlsEnabled) {
-                                    notificationsTransition.targetState = true
-                                    showNotificationsHost = true
-                                },
+                                .springClickable(enabled = controlsEnabled, scaleDown = 0.88f, pressAlpha = 0.82f, onClick = onOpenNotifications),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
@@ -890,531 +851,6 @@ fun HomeScreen(
             onOpenArchive = onOpenAnnouncementsArchive,
             onDismiss = { posterIndex = null },
         )
-    }
-
-    // Full-Page Slide-In Side Panel for Notifications (NO tabs; Events/Alerts FIRST before Announcements)
-    if (showNotificationsHost) {
-        val isRtl = s.isArabic
-        val feedEvents = activeEvents.filter { it.id != adminAlertEvent?.id }
-        val showAlertsSection = bmsAlertActive
-        val showEventsSection = feedEvents.isNotEmpty()
-        val showAnnSection = activeAnnouncements.isNotEmpty()
-
-        Dialog(
-            onDismissRequest = { notificationsTransition.targetState = false },
-            properties = DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false,
-            ),
-        ) {
-            CompositionLocalProvider(LocalLayoutDirection provides if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    AnimatedVisibility(
-                        visibleState = notificationsTransition,
-                        enter = slideInHorizontally(
-                            animationSpec = tween(durationMillis = 280),
-                            initialOffsetX = { fullWidth -> if (isRtl) -fullWidth else fullWidth },
-                        ),
-                        exit = slideOutHorizontally(
-                            animationSpec = tween(durationMillis = 240),
-                            targetOffsetX = { fullWidth -> if (isRtl) -fullWidth else fullWidth },
-                        ),
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        Surface(
-                            color = canvasBg,
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .statusBarsPadding()
-                                    .navigationBarsPadding(),
-                            ) {
-                                // Fixed Full-Page Header
-                                Surface(
-                                    color = MaterialTheme.colorScheme.surface,
-                                    shadowElevation = 2.dp,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.weight(1f),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            IconButton(onClick = { notificationsTransition.targetState = false }) {
-                                                Icon(
-                                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                                    contentDescription = if (s.isArabic) "رجوع" else "Retour",
-                                                    tint = MaterialTheme.colorScheme.onSurface,
-                                                )
-                                            }
-                                            Column {
-                                                Text(
-                                                    text = if (s.isArabic) "الإشعارات" else "Notifications",
-                                                    style = MaterialTheme.typography.headlineMedium,
-                                                    fontWeight = FontWeight.Black,
-                                                )
-                                                Text(
-                                                    text = if (unreadBadgeCount > 0) {
-                                                        if (s.isArabic) {
-                                                            when (unreadBadgeCount) {
-                                                                1 -> "عنصر جديد يتطلب الاطلاع"
-                                                                2 -> "عنصران جديدان يتطلبان الاطلاع"
-                                                                in 3..10 -> "$unreadBadgeCount عناصر جديدة تتطلب الاطلاع"
-                                                                else -> "$unreadBadgeCount عنصراً جديداً يتطلب الاطلاع"
-                                                            }
-                                                        } else {
-                                                            if (unreadBadgeCount == 1) "1 nouvel élément" else "$unreadBadgeCount nouveaux éléments"
-                                                        }
-                                                    } else {
-                                                        if (s.isArabic) "آخر مستجدات بلدية شطايبي" else "Dernières actualités communales"
-                                                    },
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
-                                        }
-
-                                        if (unseenAnnCount > 0) {
-                                            TextButton(
-                                                onClick = { weeklyAnnouncements.forEach { onAnnouncementSeen(it.id) } },
-                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                            ) {
-                                                Icon(Icons.Default.DoneAll, contentDescription = null, tint = palette.primary, modifier = Modifier.size(16.dp))
-                                                Spacer(Modifier.width(4.dp))
-                                                Text(
-                                                    if (s.isArabic) "قرأت الكل" else "Tout lu",
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = palette.primary,
-                                                    fontWeight = FontWeight.Bold,
-                                                    maxLines = 1,
-                                                    softWrap = false,
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                // Unified Full-Page Scrollable Feed (NO Tabs!)
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxWidth()
-                                        .verticalScroll(rememberScrollState())
-                                        .padding(horizontal = 16.dp, vertical = 16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                                ) {
-                                    // 1. Official BMS / Severe Marine Warning FIRST
-                                    if (showAlertsSection) {
-                                        Surface(
-                                            color = if (isDark) Color(0xFF3A1A1D) else Color(0xFFFEF2F2),
-                                            border = BorderStroke(1.dp, Color(0xFFF8A5A5)),
-                                            shape = RoundedCornerShape(20.dp),
-                                            modifier = Modifier.fillMaxWidth(),
-                                        ) {
-                                            Column(
-                                                modifier = Modifier.padding(14.dp),
-                                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                                            ) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                                ) {
-                                                    Box(
-                                                        contentAlignment = Alignment.Center,
-                                                        modifier = Modifier
-                                                            .size(40.dp)
-                                                            .clip(CircleShape)
-                                                            .background(Color(0xFFDC2626)),
-                                                    ) {
-                                                        Icon(Icons.Default.WarningAmber, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
-                                                    }
-                                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                        Surface(color = Color(0xFFDC2626).copy(alpha = 0.14f), shape = RoundedCornerShape(999.dp)) {
-                                                            Text(
-                                                                text = if (s.isArabic) "إنذار جوي / بحري BMS" else "Alerte BMS",
-                                                                style = MaterialTheme.typography.labelSmall,
-                                                                color = Color(0xFFDC2626),
-                                                                fontWeight = FontWeight.ExtraBold,
-                                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                                            )
-                                                        }
-                                                        Text(
-                                                            text = adminAlertEvent?.let {
-                                                                if (s.isArabic) it.titleAr else it.titleFr
-                                                            } ?: if (s.isArabic) "اضطراب بحري أو رياح قوية في شطايبي" else "Mer agitée ou fortes rafales à Chétaïbi",
-                                                            style = MaterialTheme.typography.titleSmall,
-                                                            fontWeight = FontWeight.ExtraBold,
-                                                            color = MaterialTheme.colorScheme.onSurface,
-                                                        )
-                                                    }
-                                                }
-                                                Text(
-                                                    text = adminAlertEvent?.let {
-                                                        if (s.isArabic) it.bodyAr else it.bodyFr
-                                                    } ?: if (s.isArabic) {
-                                                        "تُسجَّل حالياً هبّات رياح أو اضطراب بحري قوي قبالة سواحل شطايبي. يُنصح بالاطلاع على تفاصيل الطقس والبحر وتوخي الحذر."
-                                                    } else {
-                                                        "Fortes rafales ou mer agitée signalées au large de Chétaïbi. Consultez la météo marine."
-                                                    },
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                                Button(
-                                                    onClick = {
-                                                        notificationsTransition.targetState = false
-                                                        onOpenWeather()
-                                                    },
-                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
-                                                    shape = RoundedCornerShape(12.dp),
-                                                    modifier = Modifier.fillMaxWidth().height(42.dp),
-                                                ) {
-                                                    Text(
-                                                        if (s.isArabic) "عرض تفاصيل الطقس والبحر" else "Voir météo & mer",
-                                                        fontWeight = FontWeight.Bold,
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    // 2. Events & Notes ("ملاحظات وتنبيهات") — FIRST before Municipal Announcements!
-                                    if (showEventsSection) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            DuotoneNotesAlertIcon(
-                                                primary = palette.primary,
-                                                accent = palette.accent,
-                                                modifier = Modifier.size(20.dp),
-                                            )
-                                            Text(
-                                                text = if (s.isArabic) "ملاحظات وتنبيهات" else "Remarques & alertes",
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.ExtraBold,
-                                            )
-                                        }
-                                        feedEvents.forEach { ev ->
-                                            val evStyle = styleForEventType(ev.eventType)
-                                            Surface(
-                                                shape = RoundedCornerShape(18.dp),
-                                                color = if (isDark) evStyle.bgDark else evStyle.bgLight,
-                                                border = BorderStroke(1.dp, if (isDark) evStyle.borderDark else evStyle.borderLight),
-                                                modifier = Modifier.fillMaxWidth(),
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(12.dp),
-                                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                                    verticalAlignment = Alignment.Top,
-                                                ) {
-                                                    Box(
-                                                        contentAlignment = Alignment.Center,
-                                                        modifier = Modifier
-                                                            .size(38.dp)
-                                                            .clip(RoundedCornerShape(12.dp))
-                                                            .background(if (isDark) evStyle.badgeBgDark else evStyle.badgeBgLight),
-                                                    ) {
-                                                        EventCustomIcon(type = ev.eventType, tint = evStyle.accent, modifier = Modifier.size(22.dp))
-                                                    }
-                                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                                        Surface(
-                                                            color = if (isDark) evStyle.badgeBgDark else evStyle.badgeBgLight,
-                                                            shape = RoundedCornerShape(999.dp),
-                                                        ) {
-                                                            Text(
-                                                                text = if (s.isArabic) evStyle.labelAr else evStyle.labelFr,
-                                                                style = MaterialTheme.typography.labelSmall,
-                                                                color = evStyle.accent,
-                                                                fontWeight = FontWeight.Bold,
-                                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                                            )
-                                                        }
-                                                        Text(
-                                                            text = if (s.isArabic) ev.titleAr else ev.titleFr,
-                                                            style = MaterialTheme.typography.titleSmall,
-                                                            fontWeight = FontWeight.ExtraBold,
-                                                        )
-                                                        Text(
-                                                            text = if (s.isArabic) ev.bodyAr else ev.bodyFr,
-                                                            style = MaterialTheme.typography.bodySmall,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    // 3. Municipal Announcements ("إعلانات البلدية")
-                                    if (showAnnSection) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            modifier = Modifier.padding(top = if (showAlertsSection || showEventsSection) 6.dp else 0.dp),
-                                        ) {
-                                            Icon(Icons.Default.Campaign, contentDescription = null, tint = palette.primary, modifier = Modifier.size(18.dp))
-                                            Text(
-                                                text = if (s.isArabic) "إعلانات البلدية" else "Annonces communales",
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.ExtraBold,
-                                            )
-                                        }
-
-                                        activeAnnouncements.forEachIndexed { idx, ann ->
-                                            val st = styleForAnnouncementKind(ann.kind)
-                                            val heading = resolveAnnouncementHeading(ann, s.isArabic)
-                                            val dateText = formatAnnouncementDate(ann, s.isArabic)
-                                            val photoCount = announcementImageUrls(ann).size
-                                            val seen = seenAnnouncementIds.contains(ann.id)
-                                            Surface(
-                                                shape = RoundedCornerShape(20.dp),
-                                                color = MaterialTheme.colorScheme.surface,
-                                                border = BorderStroke(
-                                                    1.dp,
-                                                    if (seen) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-                                                    else st.badgeColor.copy(alpha = 0.55f),
-                                                ),
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .springClickable(scaleDown = 0.98f) {
-                                                        notificationsTransition.targetState = false
-                                                        if (isAnnouncementWithinWeek(ann)) {
-                                                            posterDialogList = weeklyAnnouncements
-                                                            posterIndex = weeklyAnnouncements.indexOfFirst { it.id == ann.id }.coerceAtLeast(0)
-                                                        } else {
-                                                            posterDialogList = activeAnnouncements
-                                                            posterIndex = idx
-                                                        }
-                                                    },
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(10.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                                ) {
-                                                    Surface(
-                                                        shape = RoundedCornerShape(14.dp),
-                                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.48f)),
-                                                        modifier = Modifier
-                                                            .width(68.dp)
-                                                            .height(84.dp),
-                                                    ) {
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .fillMaxSize()
-                                                                .background(Brush.linearGradient(st.gradient)),
-                                                        ) {
-                                                            PlaceMediaImage(
-                                                                imageUrl = ann.imageUrl,
-                                                                fallbackKey = "",
-                                                                serverApiBase = serverApiBase,
-                                                                contentDescription = heading.mainTitle,
-                                                                modifier = Modifier.fillMaxSize(),
-                                                            )
-                                                            if (!seen && isAnnouncementWithinWeek(ann)) {
-                                                                Box(
-                                                                    modifier = Modifier
-                                                                        .align(Alignment.TopStart)
-                                                                        .padding(5.dp)
-                                                                        .clip(RoundedCornerShape(999.dp))
-                                                                        .background(st.badgeColor)
-                                                                        .padding(horizontal = 6.dp, vertical = 1.dp),
-                                                                ) {
-                                                                    Text(
-                                                                        if (s.isArabic) "جديد" else "NEW",
-                                                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                                                        color = Color.White,
-                                                                        fontWeight = FontWeight.Black,
-                                                                    )
-                                                                }
-                                                            }
-                                                            if (photoCount > 1) {
-                                                                Row(
-                                                                    verticalAlignment = Alignment.CenterVertically,
-                                                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                                                    modifier = Modifier
-                                                                        .align(Alignment.BottomEnd)
-                                                                        .padding(4.dp)
-                                                                        .clip(RoundedCornerShape(999.dp))
-                                                                        .background(Color.Black.copy(alpha = 0.68f))
-                                                                        .padding(horizontal = 5.dp, vertical = 2.dp),
-                                                                ) {
-                                                                    Icon(Icons.Default.Collections, contentDescription = null, tint = Color.White, modifier = Modifier.size(10.dp))
-                                                                    Text(
-                                                                        text = "$photoCount",
-                                                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                                                        color = Color.White,
-                                                                        fontWeight = FontWeight.Bold,
-                                                                    )
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-
-                                                    Column(
-                                                        modifier = Modifier.weight(1f),
-                                                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                                                    ) {
-                                                        Row(
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                                        ) {
-                                                            AnnouncementKindIcon(
-                                                                kind = ann.kind,
-                                                                onDark = isDark,
-                                                                modifier = Modifier.size(28.dp),
-                                                            )
-                                                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                                                if (heading.showKindBadge) {
-                                                                    Text(
-                                                                        text = heading.kindLabel,
-                                                                        style = MaterialTheme.typography.labelSmall,
-                                                                        color = st.badgeColor,
-                                                                        fontWeight = FontWeight.ExtraBold,
-                                                                    )
-                                                                }
-                                                                Text(
-                                                                    text = heading.mainTitle,
-                                                                    style = MaterialTheme.typography.titleMedium,
-                                                                    fontWeight = FontWeight.ExtraBold,
-                                                                    color = MaterialTheme.colorScheme.onSurface,
-                                                                    maxLines = 2,
-                                                                    overflow = TextOverflow.Ellipsis,
-                                                                )
-                                                            }
-                                                        }
-
-                                                        Row(
-                                                            modifier = Modifier.fillMaxWidth(),
-                                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                        ) {
-                                                            if (dateText.isNotBlank()) {
-                                                                Row(
-                                                                    verticalAlignment = Alignment.CenterVertically,
-                                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                                                ) {
-                                                                    Icon(
-                                                                        Icons.Default.CalendarToday,
-                                                                        contentDescription = null,
-                                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                                        modifier = Modifier.size(11.dp),
-                                                                    )
-                                                                    Text(
-                                                                        text = dateText,
-                                                                        style = MaterialTheme.typography.labelSmall,
-                                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                                    )
-                                                                }
-                                                            }
-                                                            Row(
-                                                                verticalAlignment = Alignment.CenterVertically,
-                                                                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                                            ) {
-                                                                Text(
-                                                                    text = if (photoCount > 1) {
-                                                                        if (s.isArabic) "عرض ($photoCount)" else "Voir ($photoCount)"
-                                                                    } else {
-                                                                        if (s.isArabic) "عرض الملصق" else "Voir l’affiche"
-                                                                    },
-                                                                    style = MaterialTheme.typography.labelSmall,
-                                                                    color = palette.primary,
-                                                                    fontWeight = FontWeight.Bold,
-                                                                )
-                                                                Icon(
-                                                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                                                    contentDescription = null,
-                                                                    tint = palette.primary,
-                                                                    modifier = Modifier.size(16.dp),
-                                                                )
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-
-                                        Surface(
-                                            shape = RoundedCornerShape(14.dp),
-                                            color = palette.primary.copy(alpha = if (isDark) 0.16f else 0.08f),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .springClickable(scaleDown = 0.98f) {
-                                                    notificationsTransition.targetState = false
-                                                    onOpenAnnouncementsArchive()
-                                                },
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                                horizontalArrangement = Arrangement.Center,
-                                                verticalAlignment = Alignment.CenterVertically,
-                                            ) {
-                                                Icon(Icons.Default.Inventory2, contentDescription = null, tint = palette.primary, modifier = Modifier.size(18.dp))
-                                                Spacer(Modifier.width(8.dp))
-                                                Text(
-                                                    text = if (s.isArabic) "عرض أرشيف الإعلانات الكامل" else "Voir toutes les archives",
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                    color = palette.primary,
-                                                    fontWeight = FontWeight.Bold,
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    // Empty state
-                                    if (!showAlertsSection && !showEventsSection && !showAnnSection) {
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(vertical = 48.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            Box(
-                                                contentAlignment = Alignment.Center,
-                                                modifier = Modifier
-                                                    .size(56.dp)
-                                                    .clip(CircleShape)
-                                                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                                            ) {
-                                                Icon(
-                                                    Icons.Default.NotificationsNone,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.size(28.dp),
-                                                )
-                                            }
-                                            Text(
-                                                text = if (s.isArabic) "لا توجد إشعارات أو تنبيهات حالياً" else "Aucune notification",
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Bold,
-                                            )
-                                            Text(
-                                                text = if (s.isArabic) "ستظهر هنا إعلانات البلدية والملاحظات والإنذارات الجوية فور صدورها." else "Les avis communaux et alertes apparaîtront ici.",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                textAlign = TextAlign.Center,
-                                            )
-                                        }
-                                    }
-
-                                    Spacer(Modifier.height(16.dp))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
