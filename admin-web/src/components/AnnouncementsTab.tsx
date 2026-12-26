@@ -112,10 +112,20 @@ function displayAnnouncementTitle(item: AnnouncementItem): string {
     : (SHORT_KIND_AR[item.kind] || 'إعلان');
 }
 
+function getAnnouncementImages(item: AnnouncementItem): string[] {
+  const out: string[] = [];
+  if (item.image_url && item.image_url.trim()) out.push(item.image_url.trim());
+  for (const u of item.images || []) {
+    const t = (u || '').trim();
+    if (t && !out.includes(t)) out.push(t);
+  }
+  return out;
+}
+
 const emptyForm = () => ({
   title_ar: '',
   kind: 'announcement' as AnnouncementKind,
-  image_url: '',
+  images: [] as string[],
   starts_at: '',
   ends_at: '',
   sort_order: '10',
@@ -128,12 +138,18 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
   const [form, setForm] = useState(emptyForm());
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [posterPreview, setPosterPreview] = useState<string | null>(null);
+  const [posterPreview, setPosterPreview] = useState<{ images: string[]; index: number } | null>(null);
 
   useEffect(() => {
     if (!posterPreview) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setPosterPreview(null);
+      if (e.key === 'ArrowLeft') {
+        setPosterPreview((p) => (p && p.images.length > 1 ? { ...p, index: (p.index + 1) % p.images.length } : p));
+      }
+      if (e.key === 'ArrowRight') {
+        setPosterPreview((p) => (p && p.images.length > 1 ? { ...p, index: (p.index - 1 + p.images.length) % p.images.length } : p));
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -150,7 +166,7 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
     setForm({
       title_ar: item.title_ar,
       kind: item.kind || 'announcement',
-      image_url: item.image_url || '',
+      images: getAnnouncementImages(item),
       starts_at: item.starts_at || '',
       ends_at: item.ends_at || '',
       sort_order: String(item.sort_order ?? 10),
@@ -159,24 +175,46 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
     setModalOpen(true);
   }
 
-  async function handleFileChange(file: File | null) {
-    if (!file) return;
+  async function handleFilesChange(files: FileList | null) {
+    if (!files || files.length === 0) return;
+    const remaining = Math.max(0, 15 - form.images.length);
+    if (remaining === 0) {
+      onNotify('الحد الأقصى 15 صورة في الإعلان الواحد', true);
+      return;
+    }
+    const list = Array.from(files).slice(0, remaining);
     setUploading(true);
     try {
-      const up = await uploadImage(file);
-      setForm((f) => ({ ...f, image_url: up.url }));
-      onNotify('تم رفع صورة الإعلان بنجاح');
+      const uploadedUrls: string[] = [];
+      for (const file of list) {
+        const up = await uploadImage(file);
+        uploadedUrls.push(up.url);
+      }
+      setForm((f) => ({ ...f, images: [...f.images, ...uploadedUrls.filter((u) => !f.images.includes(u))].slice(0, 15) }));
+      onNotify(uploadedUrls.length > 1 ? `تم رفع ${uploadedUrls.length} صور بنجاح` : 'تم رفع صورة الإعلان بنجاح');
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'فشل رفع صورة الإعلان', true);
+      onNotify(err instanceof Error ? err.message : 'فشل رفع صور الإعلان', true);
     } finally {
       setUploading(false);
     }
   }
 
+  function setPrimaryAnnouncementImage(idx: number) {
+    setForm((f) => {
+      if (idx <= 0 || idx >= f.images.length) return f;
+      const chosen = f.images[idx];
+      return { ...f, images: [chosen, ...f.images.filter((_, i) => i !== idx)] };
+    });
+  }
+
+  function removeAnnouncementImage(idx: number) {
+    setForm((f) => ({ ...f, images: f.images.filter((_, i) => i !== idx) }));
+  }
+
   async function handleSave(e: FormEvent) {
     e.preventDefault();
-    if (!form.image_url.trim()) {
-      onNotify('يُرجى رفع صورة الإعلان أولاً حتى تظهر للمواطنين عند الضغط على الحلقة', true);
+    if (form.images.length === 0) {
+      onNotify('يُرجى رفع صورة واحدة على الأقل للإعلان', true);
       return;
     }
     setSaving(true);
@@ -187,7 +225,8 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
         title_ar: resolvedTitle,
         title_fr: rawTitle,
         kind: form.kind,
-        image_url: form.image_url.trim(),
+        image_url: form.images[0],
+        images: form.images,
         starts_at: form.starts_at.trim() || null,
         ends_at: form.ends_at.trim() || null,
         sort_order: Number(form.sort_order) || 0,
@@ -224,6 +263,7 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
           title_fr: item.title_fr || item.title_ar,
           kind: item.kind,
           image_url: item.image_url,
+          images: getAnnouncementImages(item),
           starts_at: item.starts_at || null,
           ends_at: item.ends_at || null,
           sort_order: item.sort_order,
@@ -275,7 +315,7 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => item.image_url && setPosterPreview(item.image_url)}
+                  onClick={() => { const imgs = getAnnouncementImages(item); if (imgs.length > 0) setPosterPreview({ images: imgs, index: 0 }); }}
                   style={{
                     background: 'none',
                     border: 'none',
@@ -326,20 +366,38 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 16 }}>
           {items.map((item) => {
             const meta = KIND_META[item.kind] || KIND_META.announcement;
+            const itemImages = getAnnouncementImages(item);
             return (
               <div key={item.id} className="panel" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <div style={{ position: 'relative', borderRadius: 14, overflow: 'hidden', background: '#0b1f2a', aspectRatio: '4 / 3' }}>
-                  {item.image_url ? (
+                  {itemImages.length > 0 ? (
                     <img
-                      src={resolveMediaUrl(item.image_url)}
+                      src={resolveMediaUrl(itemImages[0])}
                       alt={item.title_ar}
-                      onClick={() => setPosterPreview(item.image_url)}
+                      onClick={() => setPosterPreview({ images: itemImages, index: 0 })}
                       style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', cursor: 'zoom-in' }}
                     />
                   ) : (
                     <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', color: '#fff', fontSize: 13 }}>
                       بدون صورة
                     </div>
+                  )}
+                  {itemImages.length > 1 && (
+                    <span
+                      style={{
+                        position: 'absolute',
+                        bottom: 10,
+                        left: 10,
+                        background: 'rgba(6, 30, 41, 0.8)',
+                        color: '#fff',
+                        padding: '3px 9px',
+                        borderRadius: 999,
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                      }}
+                    >
+                      {itemImages.length} صور
+                    </span>
                   )}
                   <span
                     style={{
@@ -447,17 +505,51 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
             </div>
 
             <div className="field">
-              <span>صورة ملصق الإعلان (تُعرض وحدها بدون أي نص عند الضغط)</span>
+              <span>صور الإعلان (يمكن اختيار أكثر من صورة — حتى 15 صورة، الأولى هي الرئيسية) ({form.images.length}/15)</span>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/gif"
-                disabled={uploading}
-                onChange={(e) => handleFileChange(e.target.files?.[0] || null)}
+                multiple
+                disabled={uploading || form.images.length >= 15}
+                onChange={(e) => {
+                  handleFilesChange(e.target.files);
+                  e.currentTarget.value = '';
+                }}
               />
-              {uploading && <small className="muted">جاري رفع الصورة إلى الخادم...</small>}
-              {form.image_url && (
-                <div style={{ marginTop: 8, borderRadius: 12, overflow: 'hidden', border: '1px solid var(--border)', maxHeight: 240, display: 'flex', justifyContent: 'center', background: '#0b1f2a' }}>
-                  <img src={resolveMediaUrl(form.image_url)} alt="معاينة الإعلان" style={{ maxHeight: 240, maxWidth: '100%', objectFit: 'contain' }} />
+              {uploading && <small className="muted">جاري رفع الصور إلى الخادم...</small>}
+              {form.images.length > 0 && (
+                <div className="gallery-grid" style={{ marginTop: 8 }}>
+                  {form.images.map((url, idx) => (
+                    <div
+                      key={`${url}-${idx}`}
+                      className="gallery-item"
+                      style={{
+                        border: idx === 0 ? '2px solid var(--primary, #007a8c)' : '1px solid var(--border)',
+                        background: '#0b1f2a',
+                      }}
+                    >
+                      <img src={resolveMediaUrl(url)} alt="" style={{ objectFit: 'cover', height: 96 }} />
+                      <button
+                        type="button"
+                        className="gallery-del-btn"
+                        aria-label="حذف الصورة"
+                        onClick={() => removeAnnouncementImage(idx)}
+                      >
+                        ×
+                      </button>
+                      {idx === 0 ? (
+                        <span className="gallery-primary-badge">رئيسية</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="gallery-primary-btn"
+                          onClick={() => setPrimaryAnnouncementImage(idx)}
+                        >
+                          ★ رئيسية
+                        </button>
+                      )}
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -547,12 +639,83 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
           >
             ✕
           </button>
+          {posterPreview.images.length > 1 && (
+            <button
+              type="button"
+              aria-label="الصورة السابقة"
+              onClick={(e) => {
+                e.stopPropagation();
+                setPosterPreview((p) => (p ? { ...p, index: (p.index - 1 + p.images.length) % p.images.length } : p));
+              }}
+              style={{
+                position: 'absolute',
+                right: 18,
+                top: '50%',
+                transform: 'translateY(-50%)',
+                width: 42,
+                height: 42,
+                borderRadius: '50%',
+                border: 'none',
+                background: 'rgba(255,255,255,0.22)',
+                color: '#fff',
+                fontSize: 22,
+                cursor: 'pointer',
+              }}
+            >
+              ›
+            </button>
+          )}
           <img
-            src={resolveMediaUrl(posterPreview)}
+            src={resolveMediaUrl(posterPreview.images[posterPreview.index])}
             alt=""
             onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: '94vw', maxHeight: '90vh', objectFit: 'contain', borderRadius: 12 }}
+            style={{ maxWidth: '94vw', maxHeight: '88vh', objectFit: 'contain', borderRadius: 12 }}
           />
+          {posterPreview.images.length > 1 && (
+            <>
+              <button
+                type="button"
+                aria-label="الصورة التالية"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setPosterPreview((p) => (p ? { ...p, index: (p.index + 1) % p.images.length } : p));
+                }}
+                style={{
+                  position: 'absolute',
+                  left: 18,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  width: 42,
+                  height: 42,
+                  borderRadius: '50%',
+                  border: 'none',
+                  background: 'rgba(255,255,255,0.22)',
+                  color: '#fff',
+                  fontSize: 22,
+                  cursor: 'pointer',
+                }}
+              >
+                ‹
+              </button>
+              <div
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  position: 'absolute',
+                  bottom: 18,
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  background: 'rgba(0,0,0,0.6)',
+                  color: '#fff',
+                  padding: '4px 12px',
+                  borderRadius: 999,
+                  fontSize: 13,
+                  fontWeight: 700,
+                }}
+              >
+                {posterPreview.index + 1} / {posterPreview.images.length}
+              </div>
+            </>
+          )}
         </div>
       )}
     </div>

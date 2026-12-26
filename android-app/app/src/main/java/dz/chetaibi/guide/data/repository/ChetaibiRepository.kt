@@ -444,7 +444,13 @@ class ChetaibiRepository(
                             titleAr = ann.titleAr,
                             titleFr = ann.titleFr.ifBlank { ann.titleAr },
                             kind = ann.kind,
-                            imageUrl = ann.imageUrl,
+                            imageUrl = ann.imageUrl.ifBlank { ann.images.firstOrNull().orEmpty() },
+                            imagesJson = gson.toJson(
+                                (listOf(ann.imageUrl) + ann.images)
+                                    .map { it.trim() }
+                                    .filter { it.isNotEmpty() }
+                                    .distinct()
+                            ),
                             startsAt = ann.startsAt,
                             endsAt = ann.endsAt,
                             sortOrder = ann.sortOrder,

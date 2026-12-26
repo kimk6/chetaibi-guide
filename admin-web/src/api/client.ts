@@ -182,6 +182,12 @@ export async function deletePlaceMedia(mediaId: string): Promise<void> {
   await apiRequest(`/admin/media/${mediaId}`, { method: 'DELETE' });
 }
 
+export async function setPlacePrimaryMedia(placeId: string, mediaId: string): Promise<{ item: Place }> {
+  return apiRequest<{ item: Place }>(`/admin/places/${placeId}/media/${mediaId}/set-primary`, {
+    method: 'POST',
+  });
+}
+
 export async function updatePlaceLocation(
   placeId: string,
   latitude: number,
@@ -284,6 +290,7 @@ export interface AnnouncementItem {
   title_fr: string;
   kind: AnnouncementKind;
   image_url: string;
+  images?: string[];
   starts_at: string | null;
   ends_at: string | null;
   sort_order: number;

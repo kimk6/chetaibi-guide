@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,6 +56,7 @@ import dz.chetaibi.guide.ui.components.springClickable
 import dz.chetaibi.guide.ui.components.styleForAnnouncementKind
 import dz.chetaibi.guide.ui.i18n.AppStrings
 import dz.chetaibi.guide.ui.theme.LocalChetaibiPalette
+import dz.chetaibi.guide.ui.util.announcementImageUrls
 import dz.chetaibi.guide.ui.util.formatAnnouncementDate
 import dz.chetaibi.guide.ui.util.isAnnouncementWithinWeek
 import dz.chetaibi.guide.ui.util.resolveAnnouncementHeading
@@ -202,6 +204,7 @@ fun AnnouncementsArchiveScreen(
                     val st = styleForAnnouncementKind(ann.kind)
                     val heading = resolveAnnouncementHeading(ann, s.isArabic)
                     val dateText = formatAnnouncementDate(ann, s.isArabic)
+                    val photoCount = announcementImageUrls(ann).size
                     val isRecent = isAnnouncementWithinWeek(ann)
                     val isSeen = seenAnnouncementIds.contains(ann.id)
 
@@ -256,6 +259,26 @@ fun AnnouncementsArchiveScreen(
                                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                                                 color = Color.White,
                                                 fontWeight = FontWeight.Black,
+                                            )
+                                        }
+                                    }
+                                    if (photoCount > 1) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                            modifier = Modifier
+                                                .align(Alignment.BottomEnd)
+                                                .padding(4.dp)
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .background(Color.Black.copy(alpha = 0.68f))
+                                                .padding(horizontal = 5.dp, vertical = 2.dp),
+                                        ) {
+                                            Icon(Icons.Default.Collections, contentDescription = null, tint = Color.White, modifier = Modifier.size(10.dp))
+                                            Text(
+                                                text = "$photoCount",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                                color = Color.White,
+                                                fontWeight = FontWeight.Bold,
                                             )
                                         }
                                     }

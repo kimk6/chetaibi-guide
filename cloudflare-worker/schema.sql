@@ -289,6 +289,7 @@ CREATE TABLE IF NOT EXISTS announcements (
   title_fr TEXT NOT NULL DEFAULT '',
   kind TEXT NOT NULL DEFAULT 'announcement' CHECK (kind IN ('announcement', 'auction', 'tender', 'invitation')),
   image_url TEXT NOT NULL DEFAULT '',
+  images_json TEXT NOT NULL DEFAULT '[]',
   starts_at TEXT,
   ends_at TEXT,
   sort_order INTEGER NOT NULL DEFAULT 0,

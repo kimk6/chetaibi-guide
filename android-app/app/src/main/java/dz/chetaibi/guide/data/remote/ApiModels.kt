@@ -216,6 +216,7 @@ data class AnnouncementDto(
     @SerializedName("title_fr") val titleFr: String = "",
     val kind: String = "announcement",
     @SerializedName("image_url") val imageUrl: String = "",
+    val images: List<String> = emptyList(),
     @SerializedName("starts_at") val startsAt: String? = null,
     @SerializedName("ends_at") val endsAt: String? = null,
     @SerializedName("sort_order") val sortOrder: Int = 0,

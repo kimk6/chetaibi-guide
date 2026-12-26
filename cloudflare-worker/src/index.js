@@ -208,6 +208,38 @@ async function getMediaMap(db) {
   return map;
 }
 
+function mapAnnouncement(row) {
+  if (!row) return null;
+  let parsed = [];
+  try {
+    const raw = JSON.parse(row.images_json || '[]');
+    if (Array.isArray(raw)) {
+      parsed = raw.filter((u) => typeof u === 'string' && u.trim().length > 0).map((u) => u.trim());
+    }
+  } catch {
+    parsed = [];
+  }
+  const cover = typeof row.image_url === 'string' ? row.image_url.trim() : '';
+  const seen = new Set();
+  const images = [];
+  if (cover) {
+    images.push(cover);
+    seen.add(cover);
+  }
+  for (const u of parsed) {
+    if (!seen.has(u)) {
+      images.push(u);
+      seen.add(u);
+    }
+  }
+  return {
+    ...row,
+    image_url: images[0] || '',
+    images,
+    is_published: Boolean(row.is_published),
+  };
+}
+
 async function getPlaceWithMedia(db, id) {
   const row = await db.prepare('SELECT * FROM places WHERE id = ?').bind(id).first();
   if (!row) return null;
@@ -564,7 +596,7 @@ async function handleApi(request, env, url) {
       .bind(today, today)
       .all();
     return json(
-      { items: (results || []).map((a) => ({ ...a, is_published: Boolean(a.is_published) })) },
+      { items: (results || []).map(mapAnnouncement) },
       200,
       request
     );
@@ -998,7 +1030,7 @@ async function handleApi(request, env, url) {
         mayors: (mayors || []).map((m) => ({ ...m, is_dec: Boolean(m.is_dec), is_current: Boolean(m.is_current) })),
         archive_photos: archivePhotos || [],
         then_and_now: thenAndNow || [],
-        announcements: (announcements || []).map((a) => ({ ...a, is_published: Boolean(a.is_published) })),
+        announcements: (announcements || []).map(mapAnnouncement),
         directory_items: (directoryItems || []).map((d) => ({ ...d, is_published: Boolean(d.is_published) })),
         onboarding_slides: (onboardingSlides || []).map((s) => ({ ...s, is_published: Boolean(s.is_published) })),
       },
@@ -1310,6 +1342,40 @@ async function handleApi(request, env, url) {
       return json({ ok: true, id: mediaId }, 200, request);
     }
 
+    const setPrimaryMatch = path.match(/^\/api\/v1\/admin\/places\/([^/]+)\/media\/([^/]+)\/set-primary$/);
+    if (method === 'POST' && setPrimaryMatch) {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      const placeId = safeDecodeParam(setPrimaryMatch[1]);
+      const mediaId = safeDecodeParam(setPrimaryMatch[2]);
+      if (!placeId || !mediaId) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
+      const place = await db.prepare('SELECT id, image_url FROM places WHERE id = ? AND deleted_at IS NULL').bind(placeId).first();
+      if (!place) return json({ error: 'NOT_FOUND', message: 'Place not found.' }, 404, request);
+      const media = await db.prepare('SELECT id, url FROM place_media WHERE id = ? AND place_id = ?').bind(mediaId, placeId).first();
+      if (!media) return json({ error: 'NOT_FOUND', message: 'Media not found.' }, 404, request);
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      const stmts = [
+        db.prepare('UPDATE places SET image_url = ?, version = ?, updated_at = ? WHERE id = ?').bind(media.url, version, updatedAt, placeId),
+        db.prepare('DELETE FROM place_media WHERE id = ?').bind(mediaId),
+      ];
+      const oldCover = typeof place.image_url === 'string' ? place.image_url.trim() : '';
+      if (oldCover && oldCover !== media.url) {
+        const existsOld = await db.prepare('SELECT id FROM place_media WHERE place_id = ? AND url = ?').bind(placeId, oldCover).first();
+        if (!existsOld) {
+          const oldMediaId = `med-${crypto.randomUUID().slice(0, 8)}`;
+          stmts.push(
+            db
+              .prepare('INSERT INTO place_media (id, place_id, url, caption_ar, caption_fr, license_note, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+              .bind(oldMediaId, placeId, oldCover, '', '', '', 0, updatedAt)
+          );
+        }
+      }
+      stmts.push(auditStmt(db, user, 'SET_PLACE_PRIMARY_MEDIA', 'place', placeId, { media_id: mediaId, url: media.url, version }));
+      await db.batch(stmts);
+      const item = await getPlaceWithMedia(db, placeId);
+      return json({ item }, 200, request);
+    }
+
     const locMatch = path.match(/^\/api\/v1\/admin\/places\/([^/]+)\/location$/);
     if (method === 'PATCH' && locMatch) {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
@@ -1393,7 +1459,12 @@ async function handleApi(request, env, url) {
             d.image_key, d.image_url, d.is_featured ? 1 : 0, d.is_published ? 1 : 0,
             version, user.id, updatedAt, updatedAt
           ),
-        auditStmt(db, user, 'CREATE_PLACE', 'place', id, { slug: d.slug, version }),
+        ...(d.media_urls || []).map((url, idx) =>
+          db
+            .prepare('INSERT INTO place_media (id, place_id, url, caption_ar, caption_fr, license_note, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+            .bind(`med-${crypto.randomUUID().slice(0, 8)}`, id, url, '', '', '', idx + 1, updatedAt)
+        ),
+        auditStmt(db, user, 'CREATE_PLACE', 'place', id, { slug: d.slug, media_count: (d.media_urls || []).length, version }),
       ]);
       const item = await getPlaceWithMedia(db, id);
       return json({ item }, 201, request);
@@ -2247,7 +2318,7 @@ async function handleApi(request, env, url) {
       const { results } = await db
         .prepare('SELECT * FROM announcements WHERE deleted_at IS NULL ORDER BY sort_order DESC, created_at DESC')
         .all();
-      return json({ items: (results || []).map((a) => ({ ...a, is_published: Boolean(a.is_published) })) }, 200, request);
+      return json({ items: (results || []).map(mapAnnouncement) }, 200, request);
     }
 
     if (method === 'POST' && path === '/api/v1/admin/announcements') {
@@ -2262,13 +2333,13 @@ async function handleApi(request, env, url) {
       const { version, updatedAt } = await bumpSyncVersion(db);
       await db.batch([
         db.prepare(`
-          INSERT INTO announcements (id, title_ar, title_fr, kind, image_url, starts_at, ends_at, sort_order, is_published, version, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `).bind(id, d.title_ar, d.title_fr, d.kind, d.image_url, d.starts_at, d.ends_at, d.sort_order, d.is_published ? 1 : 0, version, updatedAt, updatedAt),
-        auditStmt(db, user, 'CREATE_ANNOUNCEMENT', 'announcement', id, { title_ar: d.title_ar, kind: d.kind, version }),
+          INSERT INTO announcements (id, title_ar, title_fr, kind, image_url, images_json, starts_at, ends_at, sort_order, is_published, version, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).bind(id, d.title_ar, d.title_fr, d.kind, d.image_url, JSON.stringify(d.images || []), d.starts_at, d.ends_at, d.sort_order, d.is_published ? 1 : 0, version, updatedAt, updatedAt),
+        auditStmt(db, user, 'CREATE_ANNOUNCEMENT', 'announcement', id, { title_ar: d.title_ar, kind: d.kind, images_count: (d.images || []).length, version }),
       ]);
       const saved = await db.prepare('SELECT * FROM announcements WHERE id = ?').bind(id).first();
-      return json({ item: { ...saved, is_published: Boolean(saved.is_published) } }, 201, request);
+      return json({ item: mapAnnouncement(saved) }, 201, request);
     }
 
     const annImgMatch = path.match(/^\/api\/v1\/admin\/announcements\/([^/]+)\/image$/);
@@ -2277,17 +2348,19 @@ async function handleApi(request, env, url) {
       if (denied) return denied;
       const id = safeDecodeParam(annImgMatch[1]);
       if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
-      const existing = await db.prepare('SELECT id FROM announcements WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      const existing = await db.prepare('SELECT id, image_url, images_json FROM announcements WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Announcement not found.' }, 404, request);
       const up = await handleImageUpload(request, env);
       if (!up.ok) return json(up.body, up.status, request);
+      const curImages = mapAnnouncement(existing).images;
+      const nextImages = [up.url, ...curImages.filter((u) => u !== up.url)].slice(0, 15);
       const { version, updatedAt } = await bumpSyncVersion(db);
       await db.batch([
-        db.prepare('UPDATE announcements SET image_url = ?, version = ?, updated_at = ? WHERE id = ?').bind(up.url, version, updatedAt, id),
+        db.prepare('UPDATE announcements SET image_url = ?, images_json = ?, version = ?, updated_at = ? WHERE id = ?').bind(up.url, JSON.stringify(nextImages), version, updatedAt, id),
         auditStmt(db, user, 'UPLOAD_ANNOUNCEMENT_IMAGE', 'announcement', id, { url: up.url, version }),
       ]);
       const saved = await db.prepare('SELECT * FROM announcements WHERE id = ?').bind(id).first();
-      return json({ url: up.url, item: { ...saved, is_published: Boolean(saved.is_published) } }, 201, request);
+      return json({ url: up.url, item: mapAnnouncement(saved) }, 201, request);
     }
 
     const annMatch = path.match(/^\/api\/v1\/admin\/announcements\/([^/]+)$/);
@@ -2306,14 +2379,14 @@ async function handleApi(request, env, url) {
       const { version, updatedAt } = await bumpSyncVersion(db);
       await db.batch([
         db.prepare(`
-          UPDATE announcements SET title_ar = ?, title_fr = ?, kind = ?, image_url = ?,
+          UPDATE announcements SET title_ar = ?, title_fr = ?, kind = ?, image_url = ?, images_json = ?,
             starts_at = ?, ends_at = ?, sort_order = ?, is_published = ?, version = ?, updated_at = ?
           WHERE id = ?
-        `).bind(d.title_ar, d.title_fr, d.kind, d.image_url, d.starts_at, d.ends_at, d.sort_order, d.is_published ? 1 : 0, version, updatedAt, id),
-        auditStmt(db, user, 'UPDATE_ANNOUNCEMENT', 'announcement', id, { kind: d.kind, is_published: d.is_published, version }),
+        `).bind(d.title_ar, d.title_fr, d.kind, d.image_url, JSON.stringify(d.images || []), d.starts_at, d.ends_at, d.sort_order, d.is_published ? 1 : 0, version, updatedAt, id),
+        auditStmt(db, user, 'UPDATE_ANNOUNCEMENT', 'announcement', id, { kind: d.kind, images_count: (d.images || []).length, is_published: d.is_published, version }),
       ]);
       const saved = await db.prepare('SELECT * FROM announcements WHERE id = ?').bind(id).first();
-      return json({ item: { ...saved, is_published: Boolean(saved.is_published) } }, 200, request);
+      return json({ item: mapAnnouncement(saved) }, 200, request);
     }
 
     if (annMatch && method === 'DELETE') {

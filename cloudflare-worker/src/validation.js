@@ -143,6 +143,25 @@ export function validatePlace(body) {
     issues.push({ path: 'image_url', message: 'Invalid URL protocol (only https:// or /uploads/ allowed)' });
   }
   const rawImgKey = checkStr(issues, body, 'image_key', { max: 80, trim: true, required: false, defaultVal: 'chetaibi_hero_baie', regex: IMAGE_KEY_RE });
+  let mediaUrls = [];
+  if (body.media_urls !== undefined) {
+    if (!Array.isArray(body.media_urls) || body.media_urls.length > 20) {
+      issues.push({ path: 'media_urls', message: 'media_urls must be an array of up to 20 URLs' });
+    } else {
+      const seenUrls = new Set();
+      for (const u of body.media_urls) {
+        if (typeof u !== 'string' || u.length > 500 || !isSafeUrl(u.trim())) {
+          issues.push({ path: 'media_urls', message: 'Invalid URL in media_urls' });
+          break;
+        }
+        const trimmed = u.trim();
+        if (trimmed && trimmed !== imageUrl && !seenUrls.has(trimmed)) {
+          seenUrls.add(trimmed);
+          mediaUrls.push(trimmed);
+        }
+      }
+    }
+  }
 
   const out = {
     category_id: checkStr(issues, body, 'category_id', { min: 2, max: 64 }),
@@ -167,6 +186,7 @@ export function validatePlace(body) {
     amenities,
     image_key: rawImgKey || 'chetaibi_hero_baie',
     image_url: imageUrl,
+    media_urls: mediaUrls,
     is_featured: checkBool(issues, body, 'is_featured', false),
     is_published: checkBool(issues, body, 'is_published', true),
   };
@@ -481,11 +501,36 @@ export function validateAnnouncement(body) {
   if (startsRaw && endsRaw && endsRaw.slice(0, 10) < startsRaw.slice(0, 10)) {
     issues.push({ path: 'ends_at', message: 'ends_at must be on or after starts_at' });
   }
+  const rawCover = checkSafeUrl(issues, body, 'image_url', false) || '';
+  const images = [];
+  const seenImg = new Set();
+  if (rawCover) {
+    images.push(rawCover);
+    seenImg.add(rawCover);
+  }
+  if (body.images !== undefined) {
+    if (!Array.isArray(body.images) || body.images.length > 15) {
+      issues.push({ path: 'images', message: 'images must be an array of up to 15 image URLs' });
+    } else {
+      for (const u of body.images) {
+        if (typeof u !== 'string' || u.length > 600 || !isSafeUrl(u.trim())) {
+          issues.push({ path: 'images', message: 'Invalid URL in images (only https:// or /uploads/ allowed)' });
+          break;
+        }
+        const trimmed = u.trim();
+        if (trimmed && !seenImg.has(trimmed)) {
+          seenImg.add(trimmed);
+          images.push(trimmed);
+        }
+      }
+    }
+  }
   return result(issues, {
     title_ar: titleAr,
     title_fr: titleFr,
     kind,
-    image_url: checkSafeUrl(issues, body, 'image_url', false),
+    image_url: images[0] || '',
+    images,
     starts_at: startsRaw,
     ends_at: endsRaw,
     sort_order: checkNum(issues, body, 'sort_order', { min: 0, max: 500, int: true, required: false, defaultVal: 0 }),

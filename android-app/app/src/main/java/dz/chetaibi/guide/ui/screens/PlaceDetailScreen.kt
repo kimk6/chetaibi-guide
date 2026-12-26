@@ -2,7 +2,10 @@ package dz.chetaibi.guide.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +19,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -27,6 +32,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
@@ -49,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +72,7 @@ import dz.chetaibi.guide.data.local.PlaceEntity
 import dz.chetaibi.guide.data.remote.PlaceMediaDto
 import dz.chetaibi.guide.data.remote.PublicReviewDto
 import dz.chetaibi.guide.data.repository.GeoUtils
+import dz.chetaibi.guide.ui.components.ImageAlbumDialog
 import dz.chetaibi.guide.ui.components.PlaceMediaImage
 import dz.chetaibi.guide.ui.components.StatusPill
 import dz.chetaibi.guide.ui.components.SwimStatusBadge
@@ -72,7 +80,9 @@ import dz.chetaibi.guide.ui.components.VerificationBadge
 import dz.chetaibi.guide.ui.i18n.AppStrings
 import dz.chetaibi.guide.ui.theme.HarborTerracotta
 import dz.chetaibi.guide.ui.theme.SandGold
+import dz.chetaibi.guide.ui.theme.LocalChetaibiPalette
 import dz.chetaibi.guide.ui.theme.TealDeep
+import kotlinx.coroutines.launch
 
 @Composable
 fun PlaceDetailScreen(
@@ -87,8 +97,11 @@ fun PlaceDetailScreen(
     onSubmitReview: (placeId: String, author: String, rating: Int, comment: String, onDone: (Boolean) -> Unit) -> Unit,
 ) {
     val context = LocalContext.current
+    val palette = LocalChetaibiPalette.current
+    val scope = rememberCoroutineScope()
     var showReviewDialog by remember { mutableStateOf(false) }
     var feedbackBanner by remember { mutableStateOf<String?>(null) }
+    var openAlbumIndex by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(place.id) {
         feedbackBanner = null
@@ -131,7 +144,9 @@ fun PlaceDetailScreen(
                     fallbackKey = place.imageKey,
                     serverApiBase = serverApiBase,
                     contentDescription = if (s.isArabic) place.nameAr else place.nameFr,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable { openAlbumIndex = page },
                 )
             }
             IconButton(
@@ -191,6 +206,78 @@ fun PlaceDetailScreen(
                                 .clip(CircleShape)
                                 .background(if (pagerState.currentPage == idx) Color.White else Color.White.copy(alpha = 0.45f))
                         )
+                    }
+                }
+                Surface(
+                    color = Color.Black.copy(alpha = 0.56f),
+                    shape = RoundedCornerShape(999.dp),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(14.dp)
+                        .clickable { openAlbumIndex = pagerState.currentPage },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(Icons.Default.Collections, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                        Text(
+                            text = "${pagerState.currentPage + 1}/${galleryUrls.size}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (galleryUrls.size > 1) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                itemsIndexed(galleryUrls) { idx, url ->
+                    val selected = pagerState.currentPage == idx
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(
+                            width = if (selected) 2.5.dp else 1.dp,
+                            color = if (selected) palette.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                        ),
+                        modifier = Modifier
+                            .width(74.dp)
+                            .height(58.dp)
+                            .clickable {
+                                scope.launch { pagerState.animateScrollToPage(idx) }
+                            },
+                    ) {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            PlaceMediaImage(
+                                imageUrl = url,
+                                fallbackKey = place.imageKey,
+                                serverApiBase = serverApiBase,
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            if (idx == 0) {
+                                Surface(
+                                    color = palette.primary.copy(alpha = 0.88f),
+                                    shape = RoundedCornerShape(bottomEnd = 8.dp),
+                                    modifier = Modifier.align(Alignment.TopStart),
+                                ) {
+                                    Text(
+                                        text = if (s.isArabic) "رئيسية" else "Une",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -338,6 +425,16 @@ fun PlaceDetailScreen(
             }
             Spacer(Modifier.height(24.dp))
         }
+    }
+
+    openAlbumIndex?.let { startIdx ->
+        ImageAlbumDialog(
+            imageUrls = galleryUrls,
+            fallbackKey = place.imageKey,
+            initialIndex = startIdx,
+            serverApiBase = serverApiBase,
+            onDismiss = { openAlbumIndex = null },
+        )
     }
 
     if (showReviewDialog) {

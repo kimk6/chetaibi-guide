@@ -200,6 +200,7 @@ data class AnnouncementEntity(
     val titleFr: String,
     val kind: String, // "announcement" | "auction" | "tender" | "invitation"
     val imageUrl: String,
+    val imagesJson: String = "[]",
     val startsAt: String?,
     val endsAt: String?,
     val sortOrder: Int,

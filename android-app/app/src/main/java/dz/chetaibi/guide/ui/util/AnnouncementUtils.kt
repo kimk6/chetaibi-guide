@@ -1,5 +1,7 @@
 package dz.chetaibi.guide.ui.util
 
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
 import dz.chetaibi.guide.data.local.AnnouncementEntity
 import dz.chetaibi.guide.ui.components.styleForAnnouncementKind
 import java.text.SimpleDateFormat
@@ -14,6 +16,26 @@ data class AnnouncementHeading(
 )
 
 private const val WEEK_MILLIS = 7L * 24L * 60L * 60L * 1000L
+private val annGson = Gson()
+
+/**
+ * Returns all unique non-blank image URLs for an announcement, preserving imageUrl first.
+ */
+fun announcementImageUrls(ann: AnnouncementEntity): List<String> {
+    val out = mutableListOf<String>()
+    val cover = ann.imageUrl.trim()
+    if (cover.isNotEmpty()) out.add(cover)
+    try {
+        val type = object : TypeToken<List<String>>() {}.type
+        val parsed: List<String>? = annGson.fromJson(ann.imagesJson, type)
+        parsed?.forEach { raw ->
+            val u = raw.trim()
+            if (u.isNotEmpty() && !out.contains(u)) out.add(u)
+        }
+    } catch (_: Exception) {
+    }
+    return out
+}
 
 private fun normalizeLabel(raw: String): String {
     return raw.trim()
@@ -95,7 +117,7 @@ fun announcementEffectiveDateMillis(ann: AnnouncementEntity): Long? {
  * published with image, not expired (endsAt), and within the last 7 days from startsAt / createdAt.
  */
 fun isAnnouncementWithinWeek(ann: AnnouncementEntity, nowMillis: Long = System.currentTimeMillis()): Boolean {
-    if (!ann.isPublished || ann.imageUrl.isBlank()) return false
+    if (!ann.isPublished || announcementImageUrls(ann).isEmpty()) return false
     val startsMs = parseIsoDateMillis(ann.startsAt)
     val endsMs = parseIsoDateMillis(ann.endsAt)
     if (startsMs != null && startsMs > nowMillis + 24L * 60L * 60L * 1000L) return false
@@ -106,7 +128,7 @@ fun isAnnouncementWithinWeek(ann: AnnouncementEntity, nowMillis: Long = System.c
 
 fun sortedPublishedAnnouncements(list: List<AnnouncementEntity>): List<AnnouncementEntity> {
     return list
-        .filter { it.isPublished && it.imageUrl.isNotBlank() }
+        .filter { it.isPublished && announcementImageUrls(it).isNotEmpty() }
         .sortedWith(
             compareByDescending<AnnouncementEntity> { announcementEffectiveDateMillis(it) ?: Long.MIN_VALUE }
                 .thenByDescending { it.sortOrder }

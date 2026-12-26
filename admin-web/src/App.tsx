@@ -3,6 +3,7 @@ import {
   addPlaceMedia,
   apiRequest,
   deletePlaceMedia,
+  setPlacePrimaryMedia,
   getToken,
   resolveMediaUrl,
   setToken,
@@ -382,6 +383,7 @@ export default function App() {
         latitude: placeForm.latitude.trim() ? Number(placeForm.latitude) : null,
         longitude: placeForm.longitude.trim() ? Number(placeForm.longitude) : null,
         amenities: [],
+        ...(!editingPlaceId && placeGallery.length > 0 ? { media_urls: placeGallery.map((m) => m.url) } : {}),
       };
       if (editingPlaceId) {
         await apiRequest(`/admin/places/${editingPlaceId}`, { method: 'PUT', body: JSON.stringify(payload) });
@@ -444,15 +446,29 @@ export default function App() {
     }
   }
 
-  async function handleGalleryUpload(file: File | undefined) {
-    if (!file || !editingPlaceId || !user) return;
+  async function handleGalleryUpload(files: FileList | null) {
+    if (!files || files.length === 0 || !user) return;
+    const list = Array.from(files).slice(0, 15);
     setGalleryUploading(true);
     setModalError('');
     try {
-      const res = await addPlaceMedia(editingPlaceId, file);
-      setPlaceGallery((prev) => [...prev, res.item]);
-      await loadAllData(user);
-      showToast('ok', lang === 'ar' ? 'تمت إضافة الصورة إلى المعرض.' : 'Photo ajoutée à la galerie.');
+      if (editingPlaceId) {
+        const added: PlaceMedia[] = [];
+        for (const f of list) {
+          const res = await addPlaceMedia(editingPlaceId, f);
+          added.push(res.item);
+        }
+        setPlaceGallery((prev) => [...prev, ...added]);
+        await loadAllData(user);
+      } else {
+        const added: PlaceMedia[] = [];
+        for (const f of list) {
+          const res = await uploadImage(f);
+          added.push({ id: `tmp-${res.url}-${Math.random().toString(36).slice(2, 6)}`, url: res.url, caption_ar: '', caption_fr: '', license_note: '' });
+        }
+        setPlaceGallery((prev) => [...prev, ...added]);
+      }
+      showToast('ok', list.length > 1 ? `تمت إضافة ${list.length} صور إلى ألبوم المعلم.` : 'تمت إضافة الصورة إلى ألبوم المعلم.');
     } catch (err) {
       setModalError(err instanceof Error ? err.message : t.errorGeneric);
     } finally {
@@ -460,8 +476,39 @@ export default function App() {
     }
   }
 
+  async function handleGallerySetPrimary(media: PlaceMedia) {
+    if (!user) return;
+    setModalError('');
+    if (editingPlaceId && !media.id.startsWith('tmp-')) {
+      try {
+        const res = await setPlacePrimaryMedia(editingPlaceId, media.id);
+        setPlaceForm((prev) => ({ ...prev, image_url: res.item.image_url }));
+        setPlaceGallery(res.item.media || []);
+        await loadAllData(user);
+        showToast('ok', 'تم تعيين الصورة كصورة أساسية وحفظ الصورة السابقة داخل الألبوم.');
+      } catch (err) {
+        setModalError(err instanceof Error ? err.message : t.errorGeneric);
+      }
+    } else {
+      const oldCover = placeForm.image_url.trim();
+      setPlaceForm((prev) => ({ ...prev, image_url: media.url }));
+      setPlaceGallery((prev) => {
+        const rest = prev.filter((m) => m.id !== media.id);
+        if (oldCover && oldCover !== media.url && !rest.some((m) => m.url === oldCover)) {
+          return [{ id: `tmp-${oldCover}`, url: oldCover, caption_ar: '', caption_fr: '', license_note: '' }, ...rest];
+        }
+        return rest;
+      });
+      showToast('ok', 'تم تحديث الصورة الأساسية للمعلم.');
+    }
+  }
+
   async function handleGalleryDelete(mediaId: string) {
     if (!user) return;
+    if (mediaId.startsWith('tmp-') || !editingPlaceId) {
+      setPlaceGallery((prev) => prev.filter((m) => m.id !== mediaId));
+      return;
+    }
     try {
       await deletePlaceMedia(mediaId);
       setPlaceGallery((prev) => prev.filter((m) => m.id !== mediaId));
@@ -1223,35 +1270,42 @@ export default function App() {
             </div>
           </div>
 
-          {editingPlaceId && (
-            <div className="form-field full">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <label>{lang === 'ar' ? 'معرض الصور الإضافية للمعلم/الشاطئ' : 'Galerie photo supplémentaire'} ({placeGallery.length})</label>
-                <label className="btn btn-outline btn-sm upload-inline-label">
-                  {galleryUploading ? t.uploading : (lang === 'ar' ? '+ إضافة صورة للمعرض' : '+ Ajouter à la galerie')}
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/gif"
-                    style={{ display: 'none' }}
-                    onChange={(e) => {
-                      handleGalleryUpload(e.target.files?.[0]);
-                      e.currentTarget.value = '';
-                    }}
-                  />
-                </label>
-              </div>
-              {placeGallery.length > 0 && (
-                <div className="gallery-grid">
-                  {placeGallery.map((m) => (
-                    <div key={m.id} className="gallery-item">
-                      <img src={resolveMediaUrl(m.url)} alt="" />
-                      <button type="button" className="gallery-del-btn" aria-label="Delete" onClick={() => handleGalleryDelete(m.id)}>×</button>
-                    </div>
-                  ))}
-                </div>
-              )}
+          <div className="form-field full">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+              <label>ألبوم الصور الإضافية للمعلم/الشاطئ ({placeGallery.length})</label>
+              <label className="btn btn-outline btn-sm upload-inline-label">
+                {galleryUploading ? t.uploading : '+ إضافة صور للألبوم (متعدد)'}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  multiple
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    handleGalleryUpload(e.target.files);
+                    e.currentTarget.value = '';
+                  }}
+                />
+              </label>
             </div>
-          )}
+            {placeGallery.length > 0 && (
+              <div className="gallery-grid">
+                {placeGallery.map((m) => (
+                  <div key={m.id} className="gallery-item">
+                    <img src={resolveMediaUrl(m.url)} alt="" />
+                    <button type="button" className="gallery-del-btn" aria-label="حذف" onClick={() => handleGalleryDelete(m.id)}>×</button>
+                    <button
+                      type="button"
+                      className="gallery-primary-btn"
+                      onClick={() => handleGallerySetPrimary(m)}
+                      title="جعل هذه الصورة هي الصورة الأساسية"
+                    >
+                      ★ أساسية
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
 
           <div className="form-field"><label>{t.fieldNameAr}</label><input required value={placeForm.name_ar} onChange={(e) => setPlaceForm({ ...placeForm, name_ar: e.target.value })} /></div>
           <div className="form-field"><label>{t.fieldSlug}</label><input className="ltr" required pattern="[a-z0-9-]+" value={placeForm.slug} onChange={(e) => setPlaceForm({ ...placeForm, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, '-') })} /></div>
