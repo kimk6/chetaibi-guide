@@ -95,6 +95,7 @@ import dz.chetaibi.guide.ui.components.AnnouncementPosterDialog
 import dz.chetaibi.guide.ui.components.DuotoneAnnouncementsIcon
 import dz.chetaibi.guide.ui.components.DuotoneCitizenVoiceIcon
 import dz.chetaibi.guide.ui.components.DuotoneDirectoryIcon
+import dz.chetaibi.guide.ui.components.DuotoneNotesAlertIcon
 import dz.chetaibi.guide.ui.components.EventCustomIcon
 import dz.chetaibi.guide.ui.components.PlaceMediaImage
 import dz.chetaibi.guide.ui.components.ThenAndNowSlider
@@ -479,7 +480,7 @@ fun HomeScreen(
                         }
 
                         ModernPrimaryShortcutTile(
-                            label = if (s.isArabic) "صوت المواطن" else "Voix citoyenne",
+                            label = if (s.isArabic) "راسلنا" else "Nous écrire",
                             subtitle = if (s.isArabic) "بلاغ واقتراح" else "Avis & signaler",
                             accent = palette.emerald,
                             badgeCount = 0,
@@ -879,7 +880,7 @@ fun HomeScreen(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Default.Notifications,
-                                    contentDescription = if (s.isArabic) "الإشعارات والإعلانات" else "Notifications",
+                                    contentDescription = if (s.isArabic) "الإشعارات" else "Notifications",
                                     tint = Color.White,
                                     modifier = Modifier.size(20.dp),
                                 )
@@ -946,6 +947,7 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(
+                        modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
@@ -960,13 +962,22 @@ fun HomeScreen(
                         }
                         Column {
                             Text(
-                                text = if (s.isArabic) "الإشعارات والإعلانات" else "Avis & Alertes",
+                                text = if (s.isArabic) "الإشعارات" else "Notifications",
                                 style = MaterialTheme.typography.headlineMedium,
                                 fontWeight = FontWeight.Black,
                             )
                             Text(
                                 text = if (unreadBadgeCount > 0) {
-                                    if (s.isArabic) "$unreadBadgeCount عناصر جديدة تتطلب الاطلاع" else "$unreadBadgeCount nouveaux éléments"
+                                    if (s.isArabic) {
+                                        when (unreadBadgeCount) {
+                                            1 -> "عنصر جديد يتطلب الاطلاع"
+                                            2 -> "عنصران جديدان يتطلبان الاطلاع"
+                                            in 3..10 -> "$unreadBadgeCount عناصر جديدة تتطلب الاطلاع"
+                                            else -> "$unreadBadgeCount عنصراً جديداً يتطلب الاطلاع"
+                                        }
+                                    } else {
+                                        if (unreadBadgeCount == 1) "1 nouvel élément" else "$unreadBadgeCount nouveaux éléments"
+                                    }
                                 } else {
                                     if (s.isArabic) "آخر مستجدات بلدية شطايبي" else "Dernières actualités communales"
                                 },
@@ -988,6 +999,8 @@ fun HomeScreen(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = palette.primary,
                                 fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
                             )
                         }
                     }
@@ -1116,7 +1129,7 @@ fun HomeScreen(
                     ) {
                         Icon(Icons.Default.Campaign, contentDescription = null, tint = palette.primary, modifier = Modifier.size(18.dp))
                         Text(
-                            text = if (s.isArabic) "إعلانات بلدية شطايبي" else "Avis de la commune",
+                            text = if (s.isArabic) "إعلانات البلدية" else "Annonces communales",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.ExtraBold,
                         )
@@ -1139,8 +1152,13 @@ fun HomeScreen(
                                 .fillMaxWidth()
                                 .springClickable(scaleDown = 0.98f) {
                                     showNotificationsSheet = false
-                                    posterDialogList = activeAnnouncements
-                                    posterIndex = idx
+                                    if (isAnnouncementWithinWeek(ann)) {
+                                        posterDialogList = weeklyAnnouncements
+                                        posterIndex = weeklyAnnouncements.indexOfFirst { it.id == ann.id }.coerceAtLeast(0)
+                                    } else {
+                                        posterDialogList = activeAnnouncements
+                                        posterIndex = idx
+                                    }
                                 },
                         ) {
                             Row(
@@ -1148,36 +1166,42 @@ fun HomeScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                // Real poster thumbnail preview
-                                Box(
+                                // Real poster thumbnail preview with hairline border for white official docs
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.48f)),
                                     modifier = Modifier
                                         .width(68.dp)
-                                        .height(84.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(Brush.linearGradient(st.gradient)),
+                                        .height(84.dp),
                                 ) {
-                                    PlaceMediaImage(
-                                        imageUrl = ann.imageUrl,
-                                        fallbackKey = "chetaibi_hero_baie",
-                                        serverApiBase = serverApiBase,
-                                        contentDescription = heading.mainTitle,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
-                                    if (!seen && isAnnouncementWithinWeek(ann)) {
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.TopStart)
-                                                .padding(5.dp)
-                                                .clip(RoundedCornerShape(999.dp))
-                                                .background(st.badgeColor)
-                                                .padding(horizontal = 6.dp, vertical = 1.dp),
-                                        ) {
-                                            Text(
-                                                if (s.isArabic) "جديد" else "NEW",
-                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                                color = Color.White,
-                                                fontWeight = FontWeight.Black,
-                                            )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(Brush.linearGradient(st.gradient)),
+                                    ) {
+                                        PlaceMediaImage(
+                                            imageUrl = ann.imageUrl,
+                                            fallbackKey = "chetaibi_hero_baie",
+                                            serverApiBase = serverApiBase,
+                                            contentDescription = heading.mainTitle,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                        if (!seen && isAnnouncementWithinWeek(ann)) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopStart)
+                                                    .padding(5.dp)
+                                                    .clip(RoundedCornerShape(999.dp))
+                                                    .background(st.badgeColor)
+                                                    .padding(horizontal = 6.dp, vertical = 1.dp),
+                                            ) {
+                                                Text(
+                                                    if (s.isArabic) "جديد" else "NEW",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                                    color = Color.White,
+                                                    fontWeight = FontWeight.Black,
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -1204,23 +1228,15 @@ fun HomeScreen(
                                                     color = st.badgeColor,
                                                     fontWeight = FontWeight.ExtraBold,
                                                 )
-                                                Text(
-                                                    text = heading.mainTitle,
-                                                    style = MaterialTheme.typography.titleMedium,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    color = MaterialTheme.colorScheme.onSurface,
-                                                    maxLines = 2,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                            } else {
-                                                Text(
-                                                    text = heading.mainTitle,
-                                                    style = MaterialTheme.typography.headlineSmall,
-                                                    fontWeight = FontWeight.Black,
-                                                    color = MaterialTheme.colorScheme.onSurface,
-                                                    maxLines = 1,
-                                                )
                                             }
+                                            Text(
+                                                text = heading.mainTitle,
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
                                         }
                                     }
 
@@ -1299,11 +1315,21 @@ fun HomeScreen(
 
                 // 3. Active Seasonal / Heritage Events inside Alerts tab
                 if (showEventsSection) {
-                    Text(
-                        text = if (s.isArabic) "فعاليات وملاحظات موسمية" else "Événements & infos",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        DuotoneNotesAlertIcon(
+                            primary = palette.primary,
+                            accent = palette.accent,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = if (s.isArabic) "ملاحظات وتنبيهات" else "Remarques & alertes",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
                     activeEvents.filter { it.eventType != "alert" }.forEach { ev ->
                         val evStyle = styleForEventType(ev.eventType)
                         Surface(
@@ -1445,7 +1471,7 @@ private fun ModernPrimaryShortcutTile(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 14.dp, horizontal = 8.dp),
+                    .padding(vertical = 14.dp, horizontal = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {

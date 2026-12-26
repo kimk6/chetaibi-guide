@@ -1,24 +1,27 @@
 package dz.chetaibi.guide.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Inventory2
@@ -41,17 +44,20 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dz.chetaibi.guide.data.local.AnnouncementEntity
+import kotlin.math.abs
 
 /**
  * Pure Image-Only Fullscreen Municipal Announcement Poster Viewer.
- * Displays zero text captions or overlays over the poster — only pinch-to-zoom,
- * pan, Story progress segments, close button, and an optional subtle Archive shortcut.
+ * Displays zero text captions or overlays over the poster — supports smooth
+ * Story horizontal swiping between announcements at 1x scale, double-tap zoom,
+ * 2-finger pinch-to-zoom, panning when zoomed, close button, and subtle Archive link.
  */
 @Composable
 fun AnnouncementPosterDialog(
@@ -68,8 +74,10 @@ fun AnnouncementPosterDialog(
         initialPage = initialIndex.coerceIn(0, announcements.lastIndex),
         pageCount = { announcements.size },
     )
+    var isCurrentPageZoomed by remember { mutableStateOf(false) }
 
     LaunchedEffect(pagerState.currentPage, announcements) {
+        isCurrentPageZoomed = false
         announcements.getOrNull(pagerState.currentPage)?.let { onSeen(it.id) }
     }
 
@@ -84,11 +92,25 @@ fun AnnouncementPosterDialog(
         ) {
             HorizontalPager(
                 state = pagerState,
+                userScrollEnabled = !isCurrentPageZoomed,
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
                 val item = announcements.getOrNull(page) ?: return@HorizontalPager
                 var scale by remember(item.id) { mutableFloatStateOf(1f) }
                 var offset by remember(item.id) { mutableStateOf(Offset.Zero) }
+
+                LaunchedEffect(pagerState.currentPage) {
+                    if (pagerState.currentPage != page && scale != 1f) {
+                        scale = 1f
+                        offset = Offset.Zero
+                    }
+                }
+
+                LaunchedEffect(scale, pagerState.currentPage) {
+                    if (pagerState.currentPage == page) {
+                        isCurrentPageZoomed = scale > 1.04f
+                    }
+                }
 
                 Box(
                     contentAlignment = Alignment.Center,
@@ -98,7 +120,7 @@ fun AnnouncementPosterDialog(
                         .pointerInput(item.id) {
                             detectTapGestures(
                                 onDoubleTap = {
-                                    if (scale > 1.2f) {
+                                    if (scale > 1.15f) {
                                         scale = 1f
                                         offset = Offset.Zero
                                     } else {
@@ -108,17 +130,35 @@ fun AnnouncementPosterDialog(
                             )
                         }
                         .pointerInput(item.id) {
-                            detectTransformGestures { _, pan, zoom, _ ->
-                                val nextScale = (scale * zoom).coerceIn(1f, 4f)
-                                if (nextScale > 1.05f) {
-                                    offset = Offset(
-                                        x = (offset.x + pan.x).coerceIn(-600f, 600f),
-                                        y = (offset.y + pan.y).coerceIn(-900f, 900f),
-                                    )
-                                } else {
-                                    offset = Offset.Zero
-                                }
-                                scale = nextScale
+                            // Only intercept touch when pinching with 2+ fingers OR panning while already zoomed in.
+                            // Single-finger horizontal drags at 1x remain unconsumed so HorizontalPager swipes smoothly!
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false)
+                                do {
+                                    val event = awaitPointerEvent()
+                                    val pointerCount = event.changes.count { it.pressed }
+                                    if (pointerCount >= 2 || scale > 1.04f) {
+                                        val zoomChange = if (pointerCount >= 2) event.calculateZoom() else 1f
+                                        val panChange = event.calculatePan()
+                                        val nextScale = (scale * zoomChange).coerceIn(1f, 4f)
+                                        if (nextScale > 1.04f) {
+                                            val maxX = (size.width * (nextScale - 1f)) / 2f
+                                            val maxY = (size.height * (nextScale - 1f)) / 2f
+                                            offset = Offset(
+                                                x = (offset.x + panChange.x).coerceIn(-maxX, maxX),
+                                                y = (offset.y + panChange.y).coerceIn(-maxY, maxY),
+                                            )
+                                        } else {
+                                            offset = Offset.Zero
+                                        }
+                                        scale = nextScale
+                                        if (pointerCount >= 2 || abs(panChange.x) > 0f || abs(panChange.y) > 0f) {
+                                            event.changes.forEach { change ->
+                                                if (change.positionChanged()) change.consume()
+                                            }
+                                        }
+                                    }
+                                } while (event.changes.any { it.pressed })
                             }
                         },
                 ) {

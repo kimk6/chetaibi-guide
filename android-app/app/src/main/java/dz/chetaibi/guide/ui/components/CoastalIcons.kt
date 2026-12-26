@@ -324,6 +324,35 @@ fun DuotoneCitizenVoiceIcon(primary: Color, accent: Color, modifier: Modifier = 
 }
 
 @Composable
+fun DuotoneNotesAlertIcon(primary: Color, accent: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        // Sleek rounded memo note with subtle folded corner and alert dot
+        drawRoundRect(
+            color = primary.copy(alpha = 0.20f),
+            topLeft = Offset(w * 0.14f, h * 0.12f),
+            size = Size(w * 0.72f, h * 0.76f),
+            cornerRadius = CornerRadius(w * 0.14f, w * 0.14f),
+        )
+        for (ly in listOf(0.36f, 0.54f, 0.72f)) {
+            drawLine(
+                color = primary,
+                start = Offset(w * 0.30f, h * ly),
+                end = Offset(w * (if (ly > 0.6f) 0.56f else 0.70f), h * ly),
+                strokeWidth = w * 0.085f,
+                cap = StrokeCap.Round,
+            )
+        }
+        drawCircle(
+            color = accent,
+            radius = w * 0.14f,
+            center = Offset(w * 0.80f, h * 0.20f),
+        )
+    }
+}
+
+@Composable
 fun DuotoneBeachIcon(primary: Color, accent: Color, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
         val w = size.width

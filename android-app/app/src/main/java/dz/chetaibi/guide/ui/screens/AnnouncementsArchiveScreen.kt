@@ -222,35 +222,42 @@ fun AnnouncementsArchiveScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
-                            Box(
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = Color.Transparent,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.48f)),
                                 modifier = Modifier
                                     .width(74.dp)
-                                    .height(92.dp)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(Brush.linearGradient(st.gradient)),
+                                    .height(92.dp),
                             ) {
-                                PlaceMediaImage(
-                                    imageUrl = ann.imageUrl,
-                                    fallbackKey = "chetaibi_hero_baie",
-                                    serverApiBase = serverApiBase,
-                                    contentDescription = heading.mainTitle,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                                if (isRecent && !isSeen) {
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.TopStart)
-                                            .padding(5.dp)
-                                            .clip(RoundedCornerShape(999.dp))
-                                            .background(st.badgeColor)
-                                            .padding(horizontal = 6.dp, vertical = 1.dp),
-                                    ) {
-                                        Text(
-                                            if (s.isArabic) "جديد" else "NEW",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                            color = Color.White,
-                                            fontWeight = FontWeight.Black,
-                                        )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Brush.linearGradient(st.gradient)),
+                                ) {
+                                    PlaceMediaImage(
+                                        imageUrl = ann.imageUrl,
+                                        fallbackKey = "chetaibi_hero_baie",
+                                        serverApiBase = serverApiBase,
+                                        contentDescription = heading.mainTitle,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                    if (isRecent && !isSeen) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopStart)
+                                                .padding(5.dp)
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .background(st.badgeColor)
+                                                .padding(horizontal = 6.dp, vertical = 1.dp),
+                                        ) {
+                                            Text(
+                                                if (s.isArabic) "جديد" else "NEW",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                                color = Color.White,
+                                                fontWeight = FontWeight.Black,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -267,7 +274,7 @@ fun AnnouncementsArchiveScreen(
                                     AnnouncementKindIcon(
                                         kind = ann.kind,
                                         onDark = isDark,
-                                        modifier = Modifier.size(30.dp),
+                                        modifier = Modifier.size(28.dp),
                                     )
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         if (heading.showKindBadge) {
@@ -277,23 +284,15 @@ fun AnnouncementsArchiveScreen(
                                                 color = st.badgeColor,
                                                 fontWeight = FontWeight.ExtraBold,
                                             )
-                                            Text(
-                                                text = heading.mainTitle,
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        } else {
-                                            Text(
-                                                text = heading.mainTitle,
-                                                style = MaterialTheme.typography.headlineSmall,
-                                                fontWeight = FontWeight.Black,
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                maxLines = 1,
-                                            )
                                         }
+                                        Text(
+                                            text = heading.mainTitle,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
                                     }
                                 }
 

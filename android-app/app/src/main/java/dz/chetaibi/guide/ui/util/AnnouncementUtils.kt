@@ -64,7 +64,7 @@ fun parseIsoDateMillis(raw: String?): Long? {
     for (p in patterns) {
         try {
             val fmt = SimpleDateFormat(p, Locale.US).apply {
-                timeZone = TimeZone.getTimeZone("Africa/Algiers")
+                timeZone = if (p.endsWith("'Z'")) TimeZone.getTimeZone("UTC") else TimeZone.getTimeZone("Africa/Algiers")
                 isLenient = false
             }
             val parsed = fmt.parse(s)

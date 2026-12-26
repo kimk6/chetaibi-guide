@@ -99,9 +99,17 @@ function KindIcon({ kind, size = 30, onDark = false }: { kind: AnnouncementKind;
   );
 }
 
+const SHORT_KIND_AR: Record<AnnouncementKind, string> = {
+  announcement: 'إعلان',
+  auction: 'مزايدة',
+  tender: 'استشارة',
+  invitation: 'دعوة',
+};
+
 function displayAnnouncementTitle(item: AnnouncementItem): string {
-  const meta = KIND_META[item.kind] || KIND_META.announcement;
-  return item.title_ar && item.title_ar.trim() ? item.title_ar.trim() : meta.label;
+  return item.title_ar && item.title_ar.trim()
+    ? item.title_ar.trim()
+    : (SHORT_KIND_AR[item.kind] || 'إعلان');
 }
 
 const emptyForm = () => ({
@@ -173,9 +181,11 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
     }
     setSaving(true);
     try {
+      const rawTitle = form.title_ar.trim();
+      const resolvedTitle = rawTitle || SHORT_KIND_AR[form.kind] || 'إعلان';
       const payload = {
-        title_ar: form.title_ar.trim(),
-        title_fr: form.title_ar.trim(),
+        title_ar: resolvedTitle,
+        title_fr: rawTitle,
         kind: form.kind,
         image_url: form.image_url.trim(),
         starts_at: form.starts_at.trim() || null,

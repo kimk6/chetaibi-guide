@@ -468,8 +468,14 @@ export function validateThenAndNow(body) {
 export function validateAnnouncement(body) {
   if (!isPlainObject(body)) return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
   const issues = [];
-  const titleAr = checkStr(issues, body, 'title_ar', { max: 80, trim: true, required: false, defaultVal: '' }) ?? '';
-  const titleFr = checkStr(issues, body, 'title_fr', { max: 80, trim: true, required: false, defaultVal: '' }) ?? '';
+  const kind = checkEnum(issues, body, 'kind', ANNOUNCEMENT_KINDS);
+  const DEFAULT_KIND_AR = { announcement: 'إعلان', auction: 'مزايدة', tender: 'استشارة', invitation: 'دعوة' };
+  const DEFAULT_KIND_FR = { announcement: 'Avis', auction: 'Enchère', tender: 'Consultation', invitation: 'Invitation' };
+  const rawTitleAr = checkStr(issues, body, 'title_ar', { max: 80, trim: true, required: false, defaultVal: '' }) ?? '';
+  const rawTitleFr = checkStr(issues, body, 'title_fr', { max: 80, trim: true, required: false, defaultVal: '' }) ?? '';
+  const isDefaultAr = !rawTitleAr || rawTitleAr === DEFAULT_KIND_AR[kind];
+  const titleAr = rawTitleAr || DEFAULT_KIND_AR[kind] || 'إعلان';
+  const titleFr = rawTitleFr || (isDefaultAr ? (DEFAULT_KIND_FR[kind] || titleAr) : rawTitleAr);
   const startsRaw = checkOptionalDate(issues, body, 'starts_at');
   const endsRaw = checkOptionalDate(issues, body, 'ends_at');
   if (startsRaw && endsRaw && endsRaw.slice(0, 10) < startsRaw.slice(0, 10)) {
@@ -477,8 +483,8 @@ export function validateAnnouncement(body) {
   }
   return result(issues, {
     title_ar: titleAr,
-    title_fr: titleFr || titleAr,
-    kind: checkEnum(issues, body, 'kind', ANNOUNCEMENT_KINDS),
+    title_fr: titleFr,
+    kind,
     image_url: checkSafeUrl(issues, body, 'image_url', false),
     starts_at: startsRaw,
     ends_at: endsRaw,
