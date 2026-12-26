@@ -293,6 +293,59 @@ fun DuotoneDirectoryIcon(primary: Color, accent: Color, modifier: Modifier = Mod
 }
 
 @Composable
+fun DuotoneMapIcon(primary: Color, accent: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        // Sleek 3-panel folded coastal map
+        val leftPanel = Path().apply {
+            moveTo(w * 0.10f, h * 0.26f)
+            lineTo(w * 0.37f, h * 0.16f)
+            lineTo(w * 0.37f, h * 0.78f)
+            lineTo(w * 0.10f, h * 0.88f)
+            close()
+        }
+        val midPanel = Path().apply {
+            moveTo(w * 0.37f, h * 0.16f)
+            lineTo(w * 0.63f, h * 0.26f)
+            lineTo(w * 0.63f, h * 0.88f)
+            lineTo(w * 0.37f, h * 0.78f)
+            close()
+        }
+        val rightPanel = Path().apply {
+            moveTo(w * 0.63f, h * 0.26f)
+            lineTo(w * 0.90f, h * 0.16f)
+            lineTo(w * 0.90f, h * 0.78f)
+            lineTo(w * 0.63f, h * 0.88f)
+            close()
+        }
+        drawPath(leftPanel, color = primary.copy(alpha = 0.28f))
+        drawPath(midPanel, color = primary.copy(alpha = 0.14f))
+        drawPath(rightPanel, color = primary.copy(alpha = 0.32f))
+        // Subtle fold seams
+        drawLine(primary.copy(alpha = 0.65f), Offset(w * 0.37f, h * 0.18f), Offset(w * 0.37f, h * 0.76f), strokeWidth = w * 0.045f, cap = StrokeCap.Round)
+        drawLine(primary.copy(alpha = 0.65f), Offset(w * 0.63f, h * 0.28f), Offset(w * 0.63f, h * 0.86f), strokeWidth = w * 0.045f, cap = StrokeCap.Round)
+        // Outer soft contour
+        drawPath(leftPanel, color = primary, style = Stroke(width = w * 0.055f, join = StrokeJoin.Round))
+        drawPath(midPanel, color = primary, style = Stroke(width = w * 0.055f, join = StrokeJoin.Round))
+        drawPath(rightPanel, color = primary, style = Stroke(width = w * 0.055f, join = StrokeJoin.Round))
+        // Accent location pin hovering cleanly on top center-end
+        val px = w * 0.64f
+        val py = h * 0.36f
+        val pin = Path().apply {
+            moveTo(px, py + h * 0.24f)
+            quadraticTo(px - w * 0.17f, py + h * 0.04f, px - w * 0.14f, py - h * 0.06f)
+            quadraticTo(px - w * 0.12f, py - h * 0.24f, px, py - h * 0.24f)
+            quadraticTo(px + w * 0.12f, py - h * 0.24f, px + w * 0.14f, py - h * 0.06f)
+            quadraticTo(px + w * 0.17f, py + h * 0.04f, px, py + h * 0.24f)
+            close()
+        }
+        drawPath(pin, color = accent)
+        drawCircle(color = Color.White, radius = w * 0.055f, center = Offset(px, py - h * 0.07f))
+    }
+}
+
+@Composable
 fun DuotoneCitizenVoiceIcon(primary: Color, accent: Color, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
         val w = size.width

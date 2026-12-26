@@ -1,17 +1,13 @@
 package dz.chetaibi.guide.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,6 +29,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dz.chetaibi.guide.ui.theme.LocalChetaibiPalette
 
 data class DockNavItem(
@@ -42,8 +39,9 @@ data class DockNavItem(
 )
 
 /**
- * Iconic Floating Dark Pill Dock matching the user's preferred original design,
- * upgraded to 100% opaque palette.dockBg so zero scrolled text ever bleeds through behind it.
+ * Iconic Floating Dark Pill Dock (4 items):
+ * - Active tab keeps its glowing rounded capsule (icon + bold label side-by-side).
+ * - Inactive tabs show a crisp small label directly underneath the icon for instant clarity.
  */
 @Composable
 fun FloatingPillDock(
@@ -57,13 +55,13 @@ fun FloatingPillDock(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(64.dp)
+                .height(68.dp)
                 .shadow(
                     elevation = 16.dp,
                     shape = RoundedCornerShape(999.dp),
@@ -85,36 +83,67 @@ fun FloatingPillDock(
                     label = "dockBg",
                 )
                 val fgColor by animateColorAsState(
-                    targetValue = if (selected) palette.dockActiveInk else Color.White.copy(alpha = 0.82f),
+                    targetValue = if (selected) palette.dockActiveInk else Color.White.copy(alpha = 0.84f),
                     animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                     label = "dockFg",
                 )
-                Row(
-                    modifier = Modifier
-                        .height(46.dp)
-                        .springClickable(scaleDown = 0.91f, pressAlpha = 0.88f) { onSelect(item.route) }
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(bgColor)
-                        .padding(horizontal = if (selected) 15.dp else 11.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        imageVector = item.icon,
-                        contentDescription = item.label,
-                        tint = fgColor,
-                        modifier = Modifier.size(22.dp),
-                    )
-                    AnimatedVisibility(
-                        visible = selected,
-                        enter = fadeIn() + expandHorizontally(),
-                        exit = fadeOut() + shrinkHorizontally(),
+                val labelColor by animateColorAsState(
+                    targetValue = if (selected) palette.dockActiveInk else Color.White.copy(alpha = 0.70f),
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "dockLabel",
+                )
+
+                if (selected) {
+                    Row(
+                        modifier = Modifier
+                            .height(50.dp)
+                            .springClickable(scaleDown = 0.92f, pressAlpha = 0.90f) { onSelect(item.route) }
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(bgColor)
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
+                        Icon(
+                            imageVector = item.icon,
+                            contentDescription = item.label,
+                            tint = fgColor,
+                            modifier = Modifier.size(21.dp),
+                        )
                         Text(
                             text = item.label,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.ExtraBold,
                             color = fgColor,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .height(52.dp)
+                            .springClickable(scaleDown = 0.90f, pressAlpha = 0.78f) { onSelect(item.route) }
+                            .clip(RoundedCornerShape(18.dp))
+                            .padding(horizontal = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                    ) {
+                        Icon(
+                            imageVector = item.icon,
+                            contentDescription = item.label,
+                            tint = fgColor,
+                            modifier = Modifier.size(21.dp),
+                        )
+                        Text(
+                            text = item.label,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
+                                lineHeight = 11.sp,
+                            ),
+                            fontWeight = FontWeight.SemiBold,
+                            color = labelColor,
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis,

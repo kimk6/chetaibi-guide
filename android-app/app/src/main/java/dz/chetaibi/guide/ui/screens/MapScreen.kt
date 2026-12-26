@@ -2,7 +2,6 @@ package dz.chetaibi.guide.ui.screens
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MyLocation
@@ -58,6 +59,7 @@ import dz.chetaibi.guide.ui.components.MapLayerType
 import dz.chetaibi.guide.ui.components.PlaceMediaImage
 import dz.chetaibi.guide.ui.components.RealChetaibiMap
 import dz.chetaibi.guide.ui.components.StatusPill
+import dz.chetaibi.guide.ui.components.springClickable
 import dz.chetaibi.guide.ui.i18n.AppStrings
 import dz.chetaibi.guide.ui.theme.LocalChetaibiPalette
 import org.osmdroid.util.GeoPoint
@@ -69,6 +71,7 @@ fun MapScreen(
     categories: List<CategoryEntity> = emptyList(),
     serverApiBase: String,
     s: AppStrings,
+    onBack: (() -> Unit)? = null,
     onOpenPlace: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -95,7 +98,7 @@ fun MapScreen(
             modifier = Modifier.fillMaxSize(),
         )
 
-        // Floating layer switcher + category filter pills with status bar padding
+        // Floating back button + layer switcher + category filter pills with status bar padding
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -104,36 +107,64 @@ fun MapScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Surface(
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-                shape = RoundedCornerShape(999.dp),
-                shadowElevation = 6.dp,
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
-                ) {
-                    val layers = listOf(
-                        MapLayerType.SATELLITE to (if (s.isArabic) "قمر صناعي" else "Satellite"),
-                        MapLayerType.STREET to (if (s.isArabic) "خريطة" else "Plan"),
-                        MapLayerType.TOPO to (if (s.isArabic) "تضاريس" else "Topo"),
-                    )
-                    layers.forEach { (type, label) ->
-                        val active = layer == type
-                        Surface(
-                            color = if (active) palette.primaryDark else Color.Transparent,
-                            shape = RoundedCornerShape(999.dp),
-                            modifier = Modifier.clickable { layer = type },
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                if (onBack != null) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                        shape = CircleShape,
+                        shadowElevation = 6.dp,
+                        modifier = Modifier
+                            .size(42.dp)
+                            .springClickable(scaleDown = 0.88f, pressAlpha = 0.86f, onClick = onBack),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = if (s.isArabic) "رجوع" else "Retour",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp),
                             )
+                        }
+                    }
+                }
+                Surface(
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                    shape = RoundedCornerShape(999.dp),
+                    shadowElevation = 6.dp,
+                    modifier = Modifier.weight(1f, fill = false),
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 4.dp),
+                    ) {
+                        val layers = listOf(
+                            MapLayerType.SATELLITE to (if (s.isArabic) "قمر صناعي" else "Satellite"),
+                            MapLayerType.STREET to (if (s.isArabic) "خريطة" else "Plan"),
+                            MapLayerType.TOPO to (if (s.isArabic) "تضاريس" else "Topo"),
+                        )
+                        layers.forEach { (type, label) ->
+                            val active = layer == type
+                            Surface(
+                                color = if (active) palette.primaryDark else Color.Transparent,
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier.springClickable(scaleDown = 0.93f, pressAlpha = 0.88f) { layer = type },
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -225,8 +256,9 @@ fun MapScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(start = 14.dp, end = 14.dp, bottom = 104.dp)
-                    .clickable { onOpenPlace(selected.id) },
+                    .navigationBarsPadding()
+                    .padding(start = 14.dp, end = 14.dp, bottom = 16.dp)
+                    .springClickable(scaleDown = 0.98f, pressAlpha = 0.96f) { onOpenPlace(selected.id) },
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {

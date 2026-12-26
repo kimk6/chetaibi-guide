@@ -18,7 +18,6 @@ import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Map
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -164,7 +163,6 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                     listOf(
                         DockNavItem("home", s.navHome, Icons.Default.Home),
                         DockNavItem("explore", s.navExplore, Icons.Default.Explore),
-                        DockNavItem("map", s.navMap, Icons.Default.Map),
                         DockNavItem("heritage", s.navRoutes, Icons.Default.AccountBalance),
                         DockNavItem("more", s.navMore, Icons.Default.GridView),
                     )
@@ -254,7 +252,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                 },
                                 onOpenPlace = { id -> navController.navigate("place/${Uri.encode(id)}") },
                                 onToggleFavorite = vm::toggleFavorite,
-                                onOpenMap = { navController.navigate("map") { popUpTo("home") { inclusive = false }; launchSingleTop = true } },
+                                onOpenMap = { navController.navigate("map") },
                                 onOpenEmergency = { navController.navigate("emergency") },
                                 onOpenMunicipality = { tab ->
                                     initialHeritageTab = tab
@@ -327,6 +325,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                 categories = categories,
                                 serverApiBase = internalMediaBase,
                                 s = s,
+                                onBack = { navController.popBackStack() },
                                 onOpenPlace = { id -> navController.navigate("place/${Uri.encode(id)}") },
                             )
                         }
