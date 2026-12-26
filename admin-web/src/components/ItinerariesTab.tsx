@@ -329,7 +329,7 @@ export function ItinerariesTab({ canEdit, items, places, onReload, onNotify }: P
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               <label className="btn btn-outline btn-sm" style={{ cursor: uploading ? 'wait' : 'pointer' }}>
                 {uploading ? 'جاري الرفع...' : '📤 رفع صورة غلاف'}
-                <input type="file" accept="image/*" hidden disabled={uploading} onChange={handleFileUpload} />
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden disabled={uploading} onChange={handleFileUpload} />
               </label>
               {form.image_url && (
                 <button type="button" className="btn btn-outline btn-sm" onClick={() => setForm({ ...form, image_url: '' })}>

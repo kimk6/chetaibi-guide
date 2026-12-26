@@ -404,7 +404,7 @@ export function OnboardingTab({ canEdit, items, onReload, onNotify }: Props) {
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
               <label className="btn btn-outline btn-sm" style={{ cursor: uploading ? 'wait' : 'pointer' }}>
                 {uploading ? 'جاري الرفع...' : '📤 رفع صورة من الجهاز'}
-                <input type="file" accept="image/*" hidden disabled={uploading} onChange={handleFileUpload} />
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden disabled={uploading} onChange={handleFileUpload} />
               </label>
               {form.image_url && (
                 <button

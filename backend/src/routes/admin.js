@@ -1,9 +1,11 @@
 const crypto = require('node:crypto');
+const fs = require('node:fs');
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const { z } = require('zod');
 const { bumpSyncVersion, getCurrentVersion, runInTransaction } = require('../db/database');
 const { validateBody, writeAuditLog } = require('../middleware/security');
+const { detectImageMagicBytes } = require('../middleware/upload');
 const {
   placeSchema,
   itinerarySchema,
@@ -15,6 +17,12 @@ const {
   reportStatusSchema,
 } = require('../utils/validation');
 const { mapPlace, getMediaMap } = require('./public');
+
+function cleanupUploadedFile(file) {
+  if (file?.path) {
+    try { fs.unlinkSync(file.path); } catch { /* ignore */ }
+  }
+}
 
 const locationPatchSchema = z.object({
   latitude: z.number().min(36.0).max(38.0),
@@ -78,16 +86,28 @@ function createAdminRouter(db, authMiddleware, uploader) {
     if (!req.file) {
       return res.status(400).json({ error: 'NO_FILE', message: 'Image file field "image" is required.' });
     }
+    const detectedMime = detectImageMagicBytes(req.file.path);
+    if (!detectedMime) {
+      cleanupUploadedFile(req.file);
+      return res.status(400).json({ error: 'INVALID_FILE_TYPE', message: 'File content is not a valid image (JPEG, PNG, WebP, GIF).' });
+    }
     const url = `/uploads/${req.file.filename}`;
-    writeAuditLog(db, req.user, 'UPLOAD_IMAGE', 'media', req.file.filename, { size: req.file.size, mimetype: req.file.mimetype });
+    writeAuditLog(db, req.user, 'UPLOAD_IMAGE', 'media', req.file.filename, { size: req.file.size, mimetype: detectedMime });
     return res.status(201).json({ url, filename: req.file.filename, size: req.file.size });
   });
 
   // Direct quick upload cover image for an existing place (bumps sync version immediately!)
   router.post('/places/:id/cover', requireRole('super_admin', 'editor'), uploader.single('image'), (req, res) => {
-    const existing = db.prepare('SELECT id, slug FROM places WHERE id = ? AND deleted_at IS NULL').get(req.params.id);
-    if (!existing) return res.status(404).json({ error: 'NOT_FOUND', message: 'Place not found.' });
     if (!req.file) return res.status(400).json({ error: 'NO_FILE', message: 'Image file field "image" is required.' });
+    const existing = db.prepare('SELECT id, slug FROM places WHERE id = ? AND deleted_at IS NULL').get(req.params.id);
+    if (!existing) {
+      cleanupUploadedFile(req.file);
+      return res.status(404).json({ error: 'NOT_FOUND', message: 'Place not found.' });
+    }
+    if (!detectImageMagicBytes(req.file.path)) {
+      cleanupUploadedFile(req.file);
+      return res.status(400).json({ error: 'INVALID_FILE_TYPE', message: 'File content is not a valid image.' });
+    }
 
     const url = `/uploads/${req.file.filename}`;
     const updated = runInTransaction(db, () => {
@@ -103,9 +123,16 @@ function createAdminRouter(db, authMiddleware, uploader) {
 
   // Add gallery image to a place
   router.post('/places/:id/media', requireRole('super_admin', 'editor'), uploader.single('image'), (req, res) => {
-    const existing = db.prepare('SELECT id FROM places WHERE id = ? AND deleted_at IS NULL').get(req.params.id);
-    if (!existing) return res.status(404).json({ error: 'NOT_FOUND', message: 'Place not found.' });
     if (!req.file) return res.status(400).json({ error: 'NO_FILE', message: 'Image file field "image" is required.' });
+    const existing = db.prepare('SELECT id FROM places WHERE id = ? AND deleted_at IS NULL').get(req.params.id);
+    if (!existing) {
+      cleanupUploadedFile(req.file);
+      return res.status(404).json({ error: 'NOT_FOUND', message: 'Place not found.' });
+    }
+    if (!detectImageMagicBytes(req.file.path)) {
+      cleanupUploadedFile(req.file);
+      return res.status(400).json({ error: 'INVALID_FILE_TYPE', message: 'File content is not a valid image.' });
+    }
 
     const url = `/uploads/${req.file.filename}`;
     const captionAr = String(req.body?.caption_ar || '').slice(0, 200);
@@ -468,6 +495,12 @@ function createAdminRouter(db, authMiddleware, uploader) {
     const fullName = d.full_name ?? target.full_name;
     const role = d.role ?? target.role;
     const isActive = d.is_active === undefined ? target.is_active : (d.is_active ? 1 : 0);
+    if (target.role === 'super_admin' && target.is_active === 1 && (role !== 'super_admin' || isActive !== 1)) {
+      const others = db.prepare("SELECT COUNT(*) AS c FROM users WHERE role = 'super_admin' AND is_active = 1 AND id != ?").get(req.params.id);
+      if ((others?.c || 0) === 0) {
+        return res.status(400).json({ error: 'CANNOT_LOCKOUT_LAST_ADMIN', message: 'Cannot deactivate or demote the last active super_admin.' });
+      }
+    }
     const hash = d.password ? bcrypt.hashSync(d.password, 10) : target.password_hash;
 
     db.prepare('UPDATE users SET full_name = ?, role = ?, is_active = ?, password_hash = ?, updated_at = ? WHERE id = ?')

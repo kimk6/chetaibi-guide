@@ -1,4 +1,4 @@
-import { getJwtExpiresLabel, hashPassword, signJwt, verifyJwt, verifyPassword } from './crypto.js';
+import { burnDummyPasswordCheck, getJwtExpiresLabel, hashPassword, signJwt, verifyJwt, verifyPassword } from './crypto.js';
 import {
   validateAnnouncement,
   validateArchivePhoto,
@@ -23,6 +23,7 @@ import {
 } from './validation.js';
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const MAX_MULTIPART_BYTES = MAX_UPLOAD_BYTES + 1024 * 1024;
 const ALLOWED_EXT_MIME = new Map([
   ['.jpg', 'image/jpeg'],
   ['.jpeg', 'image/jpeg'],
@@ -35,24 +36,67 @@ const BASE_SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  'Permissions-Policy': 'geolocation=(), camera=(), microphone=()',
 };
 
-function corsHeaders(request) {
-  const origin = request.headers.get('Origin') || '*';
-  return {
-    'Access-Control-Allow-Origin': origin,
+const ADMIN_HTML_CSP =
+  "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:; connect-src 'self' https:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
+
+function safeDecodeParam(raw) {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+}
+
+function escapeLikePattern(str) {
+  return str.replace(/[\\%_]/g, '\\$&');
+}
+
+function getClientIp(request) {
+  return (request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For')?.split(',')[0] || 'unknown')
+    .trim()
+    .slice(0, 64);
+}
+
+function isAllowedOrigin(origin, request, env) {
+  if (!origin) return false;
+  try {
+    const reqUrl = new URL(request.url);
+    if (origin === reqUrl.origin) return true;
+    const origUrl = new URL(origin);
+    if (origUrl.hostname === 'localhost' || origUrl.hostname === '127.0.0.1') return true;
+  } catch {
+    return false;
+  }
+  const extra = String(env?.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return extra.includes(origin);
+}
+
+function corsHeaders(request, env = null) {
+  const origin = request.headers.get('Origin') || '';
+  const headers = {
     'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
   };
+  if (isAllowedOrigin(origin, request, env)) {
+    headers['Access-Control-Allow-Origin'] = origin;
+  }
+  return headers;
 }
 
-function json(data, status = 200, request = null) {
+function json(data, status = 200, request = null, env = null) {
   const headers = {
     'Content-Type': 'application/json; charset=utf-8',
     ...BASE_SECURITY_HEADERS,
-    ...(request ? corsHeaders(request) : {}),
+    ...(request ? corsHeaders(request, env) : {}),
   };
   return new Response(JSON.stringify(data), { status, headers });
 }
@@ -175,11 +219,21 @@ async function getPlaceWithMedia(db, id) {
 }
 
 async function readJsonBody(request) {
+  const lenHeader = Number.parseInt(request.headers.get('Content-Length') || '0', 10);
+  if (Number.isFinite(lenHeader) && lenHeader > 256 * 1024) {
+    return { ok: false, error: 'Payload too large' };
+  }
   const text = await request.text();
   if (!text) return { ok: true, data: {} };
-  if (text.length > 256 * 1024) return { ok: false, error: 'Payload too large' };
+  if (new TextEncoder().encode(text).byteLength > 256 * 1024) {
+    return { ok: false, error: 'Payload too large' };
+  }
   try {
-    return { ok: true, data: JSON.parse(text) };
+    const parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ok: false, error: 'JSON body must be an object' };
+    }
+    return { ok: true, data: parsed };
   } catch {
     return { ok: false, error: 'Malformed JSON body' };
   }
@@ -207,7 +261,9 @@ function detectImageType(bytes) {
     bytes[0] === 0x47 &&
     bytes[1] === 0x49 &&
     bytes[2] === 0x46 &&
-    bytes[3] === 0x38
+    bytes[3] === 0x38 &&
+    (bytes[4] === 0x37 || bytes[4] === 0x39) &&
+    bytes[5] === 0x61
   ) {
     return { mime: 'image/gif', ext: '.gif' };
   }
@@ -228,7 +284,16 @@ function detectImageType(bytes) {
 }
 
 async function handleImageUpload(request, env) {
-  const form = await request.formData();
+  const lenHeader = Number.parseInt(request.headers.get('Content-Length') || '0', 10);
+  if (Number.isFinite(lenHeader) && lenHeader > MAX_MULTIPART_BYTES) {
+    return { ok: false, status: 413, body: { error: 'FILE_TOO_LARGE', message: 'Image must be 10 MB or smaller.' } };
+  }
+  let form;
+  try {
+    form = await request.formData();
+  } catch {
+    return { ok: false, status: 400, body: { error: 'INVALID_MULTIPART', message: 'Malformed upload request.' } };
+  }
   const file = form.get('image');
   if (!file || typeof file === 'string') {
     return { ok: false, status: 400, body: { error: 'NO_FILE', message: 'Image file field "image" is required.' } };
@@ -259,21 +324,29 @@ async function handleImageUpload(request, env) {
 async function authenticate(request, env) {
   const header = request.headers.get('Authorization') || '';
   if (!header.startsWith('Bearer ')) {
-    return { ok: false, response: json({ error: 'UNAUTHORIZED', message: 'Authentication token required.' }, 401, request) };
+    return { ok: false, response: json({ error: 'UNAUTHORIZED', message: 'Authentication token required.' }, 401, request, env) };
   }
   const token = header.slice(7).trim();
   const payload = await verifyJwt(token, env.JWT_SECRET);
   if (!payload) {
-    return { ok: false, response: json({ error: 'INVALID_TOKEN', message: 'Invalid or expired token.' }, 401, request) };
+    return { ok: false, response: json({ error: 'INVALID_TOKEN', message: 'Invalid or expired token.' }, 401, request, env) };
   }
   const user = await env.DB
-    .prepare('SELECT id, email, full_name, role, is_active FROM users WHERE id = ?')
+    .prepare('SELECT id, email, full_name, role, is_active, updated_at FROM users WHERE id = ?')
     .bind(payload.sub)
     .first();
   if (!user || !user.is_active) {
-    return { ok: false, response: json({ error: 'UNAUTHORIZED', message: 'Account inactive or not found.' }, 401, request) };
+    return { ok: false, response: json({ error: 'UNAUTHORIZED', message: 'Account inactive or not found.' }, 401, request, env) };
   }
-  return { ok: true, user };
+  // Revoke tokens issued prior to a password reset, role change, or account update (1s tolerance)
+  const updatedMs = Date.parse(user.updated_at || '');
+  if (Number.isFinite(updatedMs) && payload.iat + 1 < Math.floor(updatedMs / 1000)) {
+    return { ok: false, response: json({ error: 'TOKEN_REVOKED', message: 'Session expired after account update. Please sign in again.' }, 401, request, env) };
+  }
+  return {
+    ok: true,
+    user: { id: user.id, email: user.email, full_name: user.full_name, role: user.role, is_active: Boolean(user.is_active) },
+  };
 }
 
 function requireRole(user, allowedRoles, request) {
@@ -297,14 +370,14 @@ async function handleApi(request, env, url) {
   const db = env.DB;
 
   if (method === 'OPTIONS') {
-    return new Response(null, { status: 204, headers: corsHeaders(request) });
+    return new Response(null, { status: 204, headers: corsHeaders(request, env) });
   }
 
   // --- PUBLIC ---
   if ((method === 'GET' || method === 'HEAD') && path === '/api/v1/health') {
     const meta = await getCurrentVersion(db);
     if (method === 'HEAD') {
-      return new Response(null, { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8', ...BASE_SECURITY_HEADERS, ...corsHeaders(request) } });
+      return new Response(null, { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8', ...BASE_SECURITY_HEADERS, ...corsHeaders(request, env) } });
     }
     return json(
       {
@@ -316,13 +389,14 @@ async function handleApi(request, env, url) {
         timestamp: new Date().toISOString(),
       },
       200,
-      request
+      request,
+      env
     );
   }
 
   if (method === 'GET' && path === '/api/v1/categories') {
     const { results } = await db.prepare('SELECT * FROM categories ORDER BY sort_order ASC').all();
-    return json({ items: results || [] }, 200, request);
+    return json({ items: results || [] }, 200, request, env);
   }
 
   if (method === 'GET' && path === '/api/v1/places') {
@@ -334,14 +408,15 @@ async function handleApi(request, env, url) {
 
     if (category && category !== 'all') {
       clauses.push('(c.slug = ? OR p.category_id = ?)');
-      params.push(category, category);
+      params.push(category.slice(0, 64), category.slice(0, 64));
     }
     if (featured === '1' || featured === 'true') {
       clauses.push('p.is_featured = 1');
     }
     if (q && q.trim().length > 0) {
-      const like = `%${q.trim()}%`;
-      clauses.push('(p.name_ar LIKE ? OR p.name_fr LIKE ? OR p.summary_ar LIKE ? OR p.summary_fr LIKE ?)');
+      const safeQ = escapeLikePattern(q.trim().slice(0, 100));
+      const like = `%${safeQ}%`;
+      clauses.push("(p.name_ar LIKE ? ESCAPE '\\' OR p.name_fr LIKE ? ESCAPE '\\' OR p.summary_ar LIKE ? ESCAPE '\\' OR p.summary_fr LIKE ? ESCAPE '\\')");
       params.push(like, like, like, like);
     }
 
@@ -360,12 +435,13 @@ async function handleApi(request, env, url) {
       db.prepare(sql).bind(...params).all(),
       getMediaMap(db),
     ]);
-    return json({ items: (rows || []).map((r) => mapPlace(r, mediaMap.get(r.id) || [])) }, 200, request);
+    return json({ items: (rows || []).map((r) => mapPlace(r, mediaMap.get(r.id) || [])) }, 200, request, env);
   }
 
   const placeDetailMatch = path.match(/^\/api\/v1\/places\/([^/]+)$/);
   if (method === 'GET' && placeDetailMatch) {
-    const key = decodeURIComponent(placeDetailMatch[1]);
+    const key = safeDecodeParam(placeDetailMatch[1]);
+    if (!key) return json({ error: 'INVALID_PARAM', message: 'Invalid place identifier.' }, 400, request, env);
     const row = await db
       .prepare(`
         SELECT p.*,
@@ -526,7 +602,7 @@ async function handleApi(request, env, url) {
       const hit = await cache.match(cacheKey);
       if (hit) {
         const hdrs = new Headers(hit.headers);
-        Object.entries(corsHeaders(request)).forEach(([k, v]) => hdrs.set(k, v));
+        Object.entries(corsHeaders(request, env)).forEach(([k, v]) => hdrs.set(k, v));
         return new Response(hit.body, { status: hit.status, headers: hdrs });
       }
     }
@@ -543,16 +619,36 @@ async function handleApi(request, env, url) {
       '&hourly=wave_height,wave_direction,sea_surface_temperature' +
       '&timezone=Africa%2FAlgiers&forecast_days=3';
 
-    const [wRes, mRes] = await Promise.all([
-      fetch(weatherUrl, { signal: AbortSignal.timeout(7000) }),
-      fetch(marineUrl, { signal: AbortSignal.timeout(7000) }),
-    ]);
-
-    if (!wRes.ok) {
-      return json({ error: 'WEATHER_UNAVAILABLE', message: 'Unable to fetch Chétaïbi weather.' }, 502, request);
+    let wRes;
+    let mRes = null;
+    try {
+      const results = await Promise.allSettled([
+        fetch(weatherUrl, { signal: AbortSignal.timeout(7000) }),
+        fetch(marineUrl, { signal: AbortSignal.timeout(7000) }),
+      ]);
+      wRes = results[0].status === 'fulfilled' ? results[0].value : null;
+      mRes = results[1].status === 'fulfilled' ? results[1].value : null;
+    } catch {
+      wRes = null;
     }
-    const w = await wRes.json();
-    const m = mRes.ok ? await mRes.json() : null;
+
+    if (!wRes || !wRes.ok) {
+      return json({ error: 'WEATHER_UNAVAILABLE', message: 'Unable to fetch Chétaïbi weather.' }, 502, request, env);
+    }
+    let w;
+    let m = null;
+    try {
+      w = await wRes.json();
+    } catch {
+      return json({ error: 'WEATHER_UNAVAILABLE', message: 'Invalid weather upstream response.' }, 502, request, env);
+    }
+    if (mRes && mRes.ok) {
+      try {
+        m = await mRes.json();
+      } catch {
+        m = null;
+      }
+    }
 
     const cur = w.current || {};
     const mCur = m?.current || {};
@@ -811,19 +907,22 @@ async function handleApi(request, env, url) {
       fetched_at: new Date().toISOString(),
     };
 
-    const res = new Response(JSON.stringify(payload), {
+    const baseWeatherHeaders = {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'public, max-age=900',
+      ...BASE_SECURITY_HEADERS,
+    };
+    const bodyStr = JSON.stringify(payload);
+    if (cache) {
+      await cache.put(cacheKey, new Response(bodyStr, { status: 200, headers: baseWeatherHeaders }));
+    }
+    return new Response(bodyStr, {
       status: 200,
       headers: {
-        'Content-Type': 'application/json; charset=utf-8',
-        'Cache-Control': 'public, max-age=900',
-        ...BASE_SECURITY_HEADERS,
-        ...corsHeaders(request),
+        ...baseWeatherHeaders,
+        ...corsHeaders(request, env),
       },
     });
-    if (cache) {
-      await cache.put(cacheKey, res.clone());
-    }
-    return res;
   }
 
   if (method === 'GET' && path === '/api/v1/sync') {
@@ -856,15 +955,15 @@ async function handleApi(request, env, url) {
             COUNT(CASE WHEN r.status = 'approved' THEN 1 END) AS review_count
           FROM places p
           LEFT JOIN reviews r ON r.place_id = p.id
-          WHERE p.version > ? AND (p.is_published = 1 OR p.deleted_at IS NOT NULL)
+          WHERE p.version > ? AND (? > 0 OR p.is_published = 1 OR p.deleted_at IS NOT NULL)
           GROUP BY p.id
           ORDER BY p.version ASC
         `)
-        .bind(sinceVersion)
+        .bind(sinceVersion, sinceVersion)
         .all(),
-      db.prepare('SELECT * FROM itineraries WHERE version > ? AND (is_published = 1 OR deleted_at IS NOT NULL)').bind(sinceVersion).all(),
+      db.prepare('SELECT * FROM itineraries WHERE version > ? AND (? > 0 OR is_published = 1 OR deleted_at IS NOT NULL)').bind(sinceVersion, sinceVersion).all(),
       db.prepare('SELECT * FROM itinerary_stops ORDER BY stop_order ASC').all(),
-      db.prepare('SELECT * FROM events WHERE version > ? AND (is_published = 1 OR deleted_at IS NOT NULL)').bind(sinceVersion).all(),
+      db.prepare('SELECT * FROM events WHERE version > ? AND (? > 0 OR is_published = 1 OR deleted_at IS NOT NULL)').bind(sinceVersion, sinceVersion).all(),
       db.prepare('SELECT * FROM emergency_contacts WHERE version > ?').bind(sinceVersion).all(),
       db.prepare('SELECT * FROM history_entries WHERE version > ? ORDER BY sort_order ASC').bind(sinceVersion).all(),
       db.prepare('SELECT * FROM municipality_profile WHERE id = ? AND version > ?').bind('apc-chetaibi', sinceVersion).first(),
@@ -911,26 +1010,38 @@ async function handleApi(request, env, url) {
   // --- AUTH ---
   if (method === 'POST' && path === '/api/v1/auth/login') {
     const parsed = await readJsonBody(request);
-    if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
+    if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request, env);
     const v = validateLogin(parsed.data);
     if (!v.ok) return validateErrorResponse(v.issues, request);
     const email = v.data.email.toLowerCase();
+    const ip = getClientIp(request);
 
-    // Basic D1-backed lockout against credential stuffing (>10 failed attempts in 15 min)
+    // D1-backed lockout by BOTH email (10/15m) and IP (20/15m)
     const since = new Date(Date.now() - 15 * 60 * 1000).toISOString();
-    const failedRow = await db
-      .prepare("SELECT COUNT(*) AS c FROM audit_logs WHERE action = 'LOGIN_FAILED' AND actor_email = ? AND created_at > ?")
-      .bind(email, since)
-      .first();
-    if ((failedRow?.c || 0) >= 10) {
-      return json({ error: 'RATE_LIMITED', message: 'Too many failed login attempts. Try again in 15 minutes.' }, 429, request);
+    const [failedEmailRow, failedIpRow] = await Promise.all([
+      db
+        .prepare("SELECT COUNT(*) AS c FROM audit_logs WHERE action = 'LOGIN_FAILED' AND actor_email = ? AND created_at > ?")
+        .bind(email, since)
+        .first(),
+      db
+        .prepare("SELECT COUNT(*) AS c FROM audit_logs WHERE action = 'LOGIN_FAILED' AND entity_id = ? AND created_at > ?")
+        .bind(ip, since)
+        .first(),
+    ]);
+    if ((failedEmailRow?.c || 0) >= 10 || (failedIpRow?.c || 0) >= 20) {
+      return json({ error: 'RATE_LIMITED', message: 'Too many failed login attempts. Try again in 15 minutes.' }, 429, request, env);
     }
 
     const user = await db.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
-    const passOk = user && user.is_active ? await verifyPassword(v.data.password, user.password_hash) : false;
+    let passOk = false;
+    if (user && user.is_active) {
+      passOk = await verifyPassword(v.data.password, user.password_hash);
+    } else {
+      await burnDummyPasswordCheck(v.data.password);
+    }
     if (!user || !user.is_active || !passOk) {
-      await writeAuditLog(db, { id: null, email }, 'LOGIN_FAILED', 'auth', '', {});
-      return json({ error: 'INVALID_CREDENTIALS', message: 'Invalid email or password.' }, 401, request);
+      await writeAuditLog(db, { id: null, email }, 'LOGIN_FAILED', 'auth', ip, {});
+      return json({ error: 'INVALID_CREDENTIALS', message: 'Invalid email or password.' }, 401, request, env);
     }
 
     const token = await signJwt({ sub: user.id, role: user.role, email: user.email }, env.JWT_SECRET);
@@ -947,20 +1058,30 @@ async function handleApi(request, env, url) {
         },
       },
       200,
-      request
+      request,
+      env
     );
   }
 
   if (method === 'GET' && path === '/api/v1/auth/me') {
     const auth = await authenticate(request, env);
     if (!auth.ok) return auth.response;
-    return json({ user: auth.user }, 200, request);
+    return json({ user: auth.user }, 200, request, env);
   }
 
   // --- COMMUNITY --- (supports both canonical /community/* and legacy short aliases used by earlier APK builds)
   if (method === 'POST' && (path === '/api/v1/community/reviews' || path === '/api/v1/reviews')) {
+    const ip = getClientIp(request);
+    const submitSince = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const recentCount = await db
+      .prepare("SELECT COUNT(*) AS c FROM audit_logs WHERE action = 'PUBLIC_SUBMIT' AND entity_id = ? AND created_at > ?")
+      .bind(ip, submitSince)
+      .first();
+    if ((recentCount?.c || 0) >= 20) {
+      return json({ error: 'RATE_LIMITED', message: 'Too many submissions. Please try again shortly.' }, 429, request, env);
+    }
     const parsed = await readJsonBody(request);
-    if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
+    if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request, env);
     const v = validateReviewCreate(parsed.data);
     if (!v.ok) return validateErrorResponse(v.issues, request);
     const data = v.data;
@@ -969,63 +1090,76 @@ async function handleApi(request, env, url) {
       .prepare('SELECT id FROM places WHERE id = ? AND is_published = 1 AND deleted_at IS NULL')
       .bind(data.place_id)
       .first();
-    if (!place) return json({ error: 'PLACE_NOT_FOUND', message: 'Place does not exist.' }, 404, request);
+    if (!place) return json({ error: 'PLACE_NOT_FOUND', message: 'Place does not exist.' }, 404, request, env);
 
     if (data.client_uuid) {
       const existing = await db.prepare('SELECT id, status FROM reviews WHERE client_uuid = ?').bind(data.client_uuid).first();
-      if (existing) return json({ id: existing.id, status: existing.status, deduplicated: true }, 200, request);
+      if (existing) return json({ id: existing.id, status: existing.status, deduplicated: true }, 200, request, env);
     }
 
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
-    await db
-      .prepare("INSERT INTO reviews (id, place_id, author_name, rating, comment, status, client_uuid, created_at) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)")
-      .bind(id, data.place_id, data.author_name, data.rating, data.comment, data.client_uuid || null, now)
-      .run();
-    return json({ id, status: 'pending', message: 'Review submitted and awaiting moderation.' }, 201, request);
+    await db.batch([
+      db
+        .prepare("INSERT INTO reviews (id, place_id, author_name, rating, comment, status, client_uuid, created_at) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)")
+        .bind(id, data.place_id, data.author_name, data.rating, data.comment, data.client_uuid || null, now),
+      auditStmt(db, { id: null, email: 'public' }, 'PUBLIC_SUBMIT', 'review', ip, { review_id: id }),
+    ]);
+    return json({ id, status: 'pending', message: 'Review submitted and awaiting moderation.' }, 201, request, env);
   }
 
   if (method === 'POST' && (path === '/api/v1/community/reports' || path === '/api/v1/reports')) {
+    const ip = getClientIp(request);
+    const submitSince = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const recentCount = await db
+      .prepare("SELECT COUNT(*) AS c FROM audit_logs WHERE action = 'PUBLIC_SUBMIT' AND entity_id = ? AND created_at > ?")
+      .bind(ip, submitSince)
+      .first();
+    if ((recentCount?.c || 0) >= 20) {
+      return json({ error: 'RATE_LIMITED', message: 'Too many submissions. Please try again shortly.' }, 429, request, env);
+    }
     const parsed = await readJsonBody(request);
-    if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request);
+    if (!parsed.ok) return json({ error: 'INVALID_JSON', message: parsed.error }, 400, request, env);
     const v = validateReportCreate(parsed.data);
     if (!v.ok) return validateErrorResponse(v.issues, request);
     const data = v.data;
 
     if (data.place_id) {
       const place = await db.prepare('SELECT id FROM places WHERE id = ? AND deleted_at IS NULL').bind(data.place_id).first();
-      if (!place) return json({ error: 'PLACE_NOT_FOUND', message: 'Referenced place does not exist.' }, 404, request);
+      if (!place) return json({ error: 'PLACE_NOT_FOUND', message: 'Referenced place does not exist.' }, 404, request, env);
     }
 
     if (data.client_uuid) {
       const existing = await db.prepare('SELECT id, status FROM community_reports WHERE client_uuid = ?').bind(data.client_uuid).first();
-      if (existing) return json({ id: existing.id, status: existing.status, deduplicated: true }, 200, request);
+      if (existing) return json({ id: existing.id, status: existing.status, deduplicated: true }, 200, request, env);
     }
 
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
-    await db
-      .prepare(`
-        INSERT INTO community_reports (
-          id, report_type, place_id, title, details, reporter_contact,
-          latitude, longitude, status, admin_note, client_uuid, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', '', ?, ?, ?)
-      `)
-      .bind(
-        id,
-        data.report_type,
-        data.place_id || null,
-        data.title,
-        data.details,
-        data.reporter_contact || '',
-        data.latitude ?? null,
-        data.longitude ?? null,
-        data.client_uuid || null,
-        now,
-        now
-      )
-      .run();
-    return json({ id, status: 'open', message: 'Report received and queued for review.' }, 201, request);
+    await db.batch([
+      db
+        .prepare(`
+          INSERT INTO community_reports (
+            id, report_type, place_id, title, details, reporter_contact,
+            latitude, longitude, status, admin_note, client_uuid, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', '', ?, ?, ?)
+        `)
+        .bind(
+          id,
+          data.report_type,
+          data.place_id || null,
+          data.title,
+          data.details,
+          data.reporter_contact || '',
+          data.latitude ?? null,
+          data.longitude ?? null,
+          data.client_uuid || null,
+          now,
+          now
+        ),
+      auditStmt(db, { id: null, email: 'public' }, 'PUBLIC_SUBMIT', 'report', ip, { report_id: id }),
+    ]);
+    return json({ id, status: 'open', message: 'Report received and queued for review.' }, 201, request, env);
   }
 
   // --- ADMIN (Protected) ---
@@ -1108,7 +1242,8 @@ async function handleApi(request, env, url) {
     if (method === 'POST' && coverMatch) {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
-      const placeId = decodeURIComponent(coverMatch[1]);
+      const placeId = safeDecodeParam(coverMatch[1]);
+      if (!placeId) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id, slug FROM places WHERE id = ? AND deleted_at IS NULL').bind(placeId).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Place not found.' }, 404, request);
       const up = await handleImageUpload(request, env);
@@ -1126,7 +1261,8 @@ async function handleApi(request, env, url) {
     if (method === 'POST' && mediaAddMatch) {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
-      const placeId = decodeURIComponent(mediaAddMatch[1]);
+      const placeId = safeDecodeParam(mediaAddMatch[1]);
+      if (!placeId) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id FROM places WHERE id = ? AND deleted_at IS NULL').bind(placeId).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Place not found.' }, 404, request);
       const up = await handleImageUpload(request, env);
@@ -1155,7 +1291,8 @@ async function handleApi(request, env, url) {
     if (method === 'DELETE' && mediaDelMatch) {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
-      const mediaId = decodeURIComponent(mediaDelMatch[1]);
+      const mediaId = safeDecodeParam(mediaDelMatch[1]);
+      if (!mediaId) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const row = await db.prepare('SELECT id, place_id, url FROM place_media WHERE id = ?').bind(mediaId).first();
       if (!row) return json({ error: 'NOT_FOUND', message: 'Media not found.' }, 404, request);
       const { version, updatedAt } = await bumpSyncVersion(db);
@@ -1177,7 +1314,8 @@ async function handleApi(request, env, url) {
     if (method === 'PATCH' && locMatch) {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
-      const placeId = decodeURIComponent(locMatch[1]);
+      const placeId = safeDecodeParam(locMatch[1]);
+      if (!placeId) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id FROM places WHERE id = ? AND deleted_at IS NULL').bind(placeId).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Place not found.' }, 404, request);
       const parsed = await readJsonBody(request);
@@ -1265,7 +1403,8 @@ async function handleApi(request, env, url) {
     if (adminPlaceMatch && method === 'PUT') {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
-      const placeId = decodeURIComponent(adminPlaceMatch[1]);
+      const placeId = safeDecodeParam(adminPlaceMatch[1]);
+      if (!placeId) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id FROM places WHERE id = ? AND deleted_at IS NULL').bind(placeId).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Place not found.' }, 404, request);
       const parsed = await readJsonBody(request);
@@ -1305,7 +1444,8 @@ async function handleApi(request, env, url) {
     if (adminPlaceMatch && method === 'DELETE') {
       const denied = requireRole(user, ['super_admin'], request);
       if (denied) return denied;
-      const placeId = decodeURIComponent(adminPlaceMatch[1]);
+      const placeId = safeDecodeParam(adminPlaceMatch[1]);
+      if (!placeId) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id, slug FROM places WHERE id = ? AND deleted_at IS NULL').bind(placeId).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Place not found.' }, 404, request);
       const { version, updatedAt } = await bumpSyncVersion(db);
@@ -1338,6 +1478,17 @@ async function handleApi(request, env, url) {
       const v = validateItinerary(parsed.data);
       if (!v.ok) return validateErrorResponse(v.issues, request);
       const d = v.data;
+      if (d.stops.length > 0) {
+        const uniquePlaceIds = [...new Set(d.stops.map((s) => s.place_id))];
+        const placeholders = uniquePlaceIds.map(() => '?').join(',');
+        const { results: foundPlaces } = await db
+          .prepare(`SELECT id FROM places WHERE id IN (${placeholders}) AND deleted_at IS NULL`)
+          .bind(...uniquePlaceIds)
+          .all();
+        if ((foundPlaces || []).length !== uniquePlaceIds.length) {
+          return json({ error: 'INVALID_PLACE_REF', message: 'One or more itinerary stop places do not exist.' }, 400, request, env);
+        }
+      }
       const id = `itn-${crypto.randomUUID().slice(0, 8)}`;
       const { version, updatedAt } = await bumpSyncVersion(db);
       const stmts = [
@@ -1366,7 +1517,8 @@ async function handleApi(request, env, url) {
     if (method === 'PUT' && itnMatch) {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
-      const id = decodeURIComponent(itnMatch[1]);
+      const id = safeDecodeParam(itnMatch[1]);
+      if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id FROM itineraries WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Itinerary not found.' }, 404, request);
       const parsed = await readJsonBody(request);
@@ -1374,6 +1526,17 @@ async function handleApi(request, env, url) {
       const v = validateItinerary(parsed.data);
       if (!v.ok) return validateErrorResponse(v.issues, request);
       const d = v.data;
+      if (d.stops.length > 0) {
+        const uniquePlaceIds = [...new Set(d.stops.map((s) => s.place_id))];
+        const placeholders = uniquePlaceIds.map(() => '?').join(',');
+        const { results: foundPlaces } = await db
+          .prepare(`SELECT id FROM places WHERE id IN (${placeholders}) AND deleted_at IS NULL`)
+          .bind(...uniquePlaceIds)
+          .all();
+        if ((foundPlaces || []).length !== uniquePlaceIds.length) {
+          return json({ error: 'INVALID_PLACE_REF', message: 'One or more itinerary stop places do not exist.' }, 400, request, env);
+        }
+      }
       const { version, updatedAt } = await bumpSyncVersion(db);
       const stmts = [
         db
@@ -1402,7 +1565,8 @@ async function handleApi(request, env, url) {
     if (method === 'DELETE' && itnMatch) {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
-      const id = decodeURIComponent(itnMatch[1]);
+      const id = safeDecodeParam(itnMatch[1]);
+      if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id FROM itineraries WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Itinerary not found.' }, 404, request);
       const { version, updatedAt } = await bumpSyncVersion(db);
@@ -1448,7 +1612,8 @@ async function handleApi(request, env, url) {
     if (method === 'PUT' && evtMatch) {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
-      const id = decodeURIComponent(evtMatch[1]);
+      const id = safeDecodeParam(evtMatch[1]);
+      if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id FROM events WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Event not found.' }, 404, request);
       const parsed = await readJsonBody(request);
@@ -1472,7 +1637,8 @@ async function handleApi(request, env, url) {
     if (method === 'DELETE' && evtMatch) {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
-      const id = decodeURIComponent(evtMatch[1]);
+      const id = safeDecodeParam(evtMatch[1]);
+      if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id FROM events WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Event not found.' }, 404, request);
       const { version, updatedAt } = await bumpSyncVersion(db);
@@ -1517,7 +1683,8 @@ async function handleApi(request, env, url) {
     if (method === 'DELETE' && emgMatch) {
       const denied = requireRole(user, ['super_admin'], request);
       if (denied) return denied;
-      const id = decodeURIComponent(emgMatch[1]);
+      const id = safeDecodeParam(emgMatch[1]);
+      if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id FROM emergency_contacts WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Contact not found.' }, 404, request);
       const { version, updatedAt } = await bumpSyncVersion(db);
@@ -1547,7 +1714,8 @@ async function handleApi(request, env, url) {
     if (method === 'PATCH' && revMatch) {
       const denied = requireRole(user, ['super_admin', 'editor', 'moderator'], request);
       if (denied) return denied;
-      const id = decodeURIComponent(revMatch[1]);
+      const id = safeDecodeParam(revMatch[1]);
+      if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id, place_id FROM reviews WHERE id = ?').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Review not found.' }, 404, request);
       const parsed = await readJsonBody(request);
@@ -1575,7 +1743,8 @@ async function handleApi(request, env, url) {
     if (method === 'PATCH' && repMatch) {
       const denied = requireRole(user, ['super_admin', 'editor', 'moderator'], request);
       if (denied) return denied;
-      const id = decodeURIComponent(repMatch[1]);
+      const id = safeDecodeParam(repMatch[1]);
+      if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id FROM community_reports WHERE id = ?').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Report not found.' }, 404, request);
       const parsed = await readJsonBody(request);
@@ -1622,7 +1791,8 @@ async function handleApi(request, env, url) {
     if (method === 'PATCH' && usrMatch) {
       const denied = requireRole(user, ['super_admin'], request);
       if (denied) return denied;
-      const targetId = decodeURIComponent(usrMatch[1]);
+      const targetId = safeDecodeParam(usrMatch[1]);
+      if (!targetId) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const target = await db.prepare('SELECT * FROM users WHERE id = ?').bind(targetId).first();
       if (!target) return json({ error: 'NOT_FOUND', message: 'User not found.' }, 404, request);
       const parsed = await readJsonBody(request);
@@ -1634,6 +1804,12 @@ async function handleApi(request, env, url) {
       const fullName = d.full_name ?? target.full_name;
       const role = d.role ?? target.role;
       const isActive = d.is_active === undefined ? target.is_active : (d.is_active ? 1 : 0);
+      if (target.role === 'super_admin' && target.is_active === 1 && (role !== 'super_admin' || isActive !== 1)) {
+        const countRow = await db.prepare("SELECT COUNT(*) AS c FROM users WHERE role = 'super_admin' AND is_active = 1 AND id != ?").bind(targetId).first();
+        if ((countRow?.c || 0) === 0) {
+          return json({ error: 'CANNOT_LOCKOUT_LAST_ADMIN', message: 'Cannot deactivate or demote the last active super_admin.' }, 400, request, env);
+        }
+      }
       const hash = d.password ? await hashPassword(d.password) : target.password_hash;
       await db.batch([
         db.prepare('UPDATE users SET full_name = ?, role = ?, is_active = ?, password_hash = ?, updated_at = ? WHERE id = ?').bind(fullName, role, isActive, hash, now, targetId),
@@ -1741,7 +1917,8 @@ async function handleApi(request, env, url) {
     if (method === 'POST' && mayorPhotoMatch) {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
-      const id = decodeURIComponent(mayorPhotoMatch[1]);
+      const id = safeDecodeParam(mayorPhotoMatch[1]);
+      if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id FROM mayors WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Mayor not found.' }, 404, request);
       const up = await handleImageUpload(request, env);
@@ -1759,7 +1936,8 @@ async function handleApi(request, env, url) {
     if (mayorMatch && method === 'PUT') {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
-      const id = decodeURIComponent(mayorMatch[1]);
+      const id = safeDecodeParam(mayorMatch[1]);
+      if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id FROM mayors WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Mayor not found.' }, 404, request);
       const parsed = await readJsonBody(request);
@@ -1788,7 +1966,8 @@ async function handleApi(request, env, url) {
     if (mayorMatch && method === 'DELETE') {
       const denied = requireRole(user, ['super_admin'], request);
       if (denied) return denied;
-      const id = decodeURIComponent(mayorMatch[1]);
+      const id = safeDecodeParam(mayorMatch[1]);
+      if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id FROM mayors WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Mayor not found.' }, 404, request);
       const { version, updatedAt } = await bumpSyncVersion(db);
@@ -1830,7 +2009,8 @@ async function handleApi(request, env, url) {
     if (method === 'POST' && histImgMatch) {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
-      const id = decodeURIComponent(histImgMatch[1]);
+      const id = safeDecodeParam(histImgMatch[1]);
+      if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id FROM history_entries WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'History entry not found.' }, 404, request);
       const up = await handleImageUpload(request, env);
@@ -1848,7 +2028,8 @@ async function handleApi(request, env, url) {
     if (histMatch && method === 'PUT') {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
-      const id = decodeURIComponent(histMatch[1]);
+      const id = safeDecodeParam(histMatch[1]);
+      if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id FROM history_entries WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'History entry not found.' }, 404, request);
       const parsed = await readJsonBody(request);
@@ -1872,7 +2053,8 @@ async function handleApi(request, env, url) {
     if (histMatch && method === 'DELETE') {
       const denied = requireRole(user, ['super_admin'], request);
       if (denied) return denied;
-      const id = decodeURIComponent(histMatch[1]);
+      const id = safeDecodeParam(histMatch[1]);
+      if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id FROM history_entries WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'History entry not found.' }, 404, request);
       const { version, updatedAt } = await bumpSyncVersion(db);
@@ -1914,7 +2096,8 @@ async function handleApi(request, env, url) {
     if (method === 'POST' && arcImgMatch) {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
-      const id = decodeURIComponent(arcImgMatch[1]);
+      const id = safeDecodeParam(arcImgMatch[1]);
+      if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id FROM archive_photos WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Archive photo not found.' }, 404, request);
       const up = await handleImageUpload(request, env);
@@ -1932,7 +2115,8 @@ async function handleApi(request, env, url) {
     if (arcMatch && method === 'PUT') {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
-      const id = decodeURIComponent(arcMatch[1]);
+      const id = safeDecodeParam(arcMatch[1]);
+      if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id FROM archive_photos WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Archive photo not found.' }, 404, request);
       const parsed = await readJsonBody(request);
@@ -1956,7 +2140,8 @@ async function handleApi(request, env, url) {
     if (arcMatch && method === 'DELETE') {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
-      const id = decodeURIComponent(arcMatch[1]);
+      const id = safeDecodeParam(arcMatch[1]);
+      if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id FROM archive_photos WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Archive photo not found.' }, 404, request);
       const { version, updatedAt } = await bumpSyncVersion(db);
@@ -1998,7 +2183,8 @@ async function handleApi(request, env, url) {
     if (method === 'POST' && tnImgMatch) {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
-      const id = decodeURIComponent(tnImgMatch[1]);
+      const id = safeDecodeParam(tnImgMatch[1]);
+      if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const side = tnImgMatch[2];
       const existing = await db.prepare('SELECT id FROM then_and_now WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Comparison not found.' }, 404, request);
@@ -2018,7 +2204,8 @@ async function handleApi(request, env, url) {
     if (tnMatch && method === 'PUT') {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
-      const id = decodeURIComponent(tnMatch[1]);
+      const id = safeDecodeParam(tnMatch[1]);
+      if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id FROM then_and_now WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Comparison not found.' }, 404, request);
       const parsed = await readJsonBody(request);
@@ -2043,7 +2230,8 @@ async function handleApi(request, env, url) {
     if (tnMatch && method === 'DELETE') {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
-      const id = decodeURIComponent(tnMatch[1]);
+      const id = safeDecodeParam(tnMatch[1]);
+      if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id FROM then_and_now WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Comparison not found.' }, 404, request);
       const { version, updatedAt } = await bumpSyncVersion(db);
@@ -2087,7 +2275,8 @@ async function handleApi(request, env, url) {
     if (method === 'POST' && annImgMatch) {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
-      const id = decodeURIComponent(annImgMatch[1]);
+      const id = safeDecodeParam(annImgMatch[1]);
+      if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id FROM announcements WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Announcement not found.' }, 404, request);
       const up = await handleImageUpload(request, env);
@@ -2105,7 +2294,8 @@ async function handleApi(request, env, url) {
     if (annMatch && method === 'PUT') {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
-      const id = decodeURIComponent(annMatch[1]);
+      const id = safeDecodeParam(annMatch[1]);
+      if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id FROM announcements WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Announcement not found.' }, 404, request);
       const parsed = await readJsonBody(request);
@@ -2129,7 +2319,8 @@ async function handleApi(request, env, url) {
     if (annMatch && method === 'DELETE') {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
-      const id = decodeURIComponent(annMatch[1]);
+      const id = safeDecodeParam(annMatch[1]);
+      if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id FROM announcements WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Announcement not found.' }, 404, request);
       const { version, updatedAt } = await bumpSyncVersion(db);
@@ -2173,7 +2364,8 @@ async function handleApi(request, env, url) {
     if (dirMatch && method === 'PUT') {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
-      const id = decodeURIComponent(dirMatch[1]);
+      const id = safeDecodeParam(dirMatch[1]);
+      if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id FROM directory_items WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Directory item not found.' }, 404, request);
       const parsed = await readJsonBody(request);
@@ -2198,7 +2390,8 @@ async function handleApi(request, env, url) {
     if (dirMatch && method === 'DELETE') {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
-      const id = decodeURIComponent(dirMatch[1]);
+      const id = safeDecodeParam(dirMatch[1]);
+      if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id FROM directory_items WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Directory item not found.' }, 404, request);
       const { version, updatedAt } = await bumpSyncVersion(db);
@@ -2246,7 +2439,8 @@ async function handleApi(request, env, url) {
     if (onbMatch && method === 'PUT') {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
-      const id = decodeURIComponent(onbMatch[1]);
+      const id = safeDecodeParam(onbMatch[1]);
+      if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id FROM onboarding_slides WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Onboarding slide not found.' }, 404, request);
       const parsed = await readJsonBody(request);
@@ -2274,7 +2468,8 @@ async function handleApi(request, env, url) {
     if (onbMatch && method === 'DELETE') {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
-      const id = decodeURIComponent(onbMatch[1]);
+      const id = safeDecodeParam(onbMatch[1]);
+      if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
       const existing = await db.prepare('SELECT id FROM onboarding_slides WHERE id = ? AND deleted_at IS NULL').bind(id).first();
       if (!existing) return json({ error: 'NOT_FOUND', message: 'Onboarding slide not found.' }, 404, request);
       const { version, updatedAt } = await bumpSyncVersion(db);
@@ -2298,7 +2493,7 @@ async function handleApi(request, env, url) {
 }
 
 async function handleUploads(request, env, url) {
-  const key = decodeURIComponent(url.pathname.slice('/uploads/'.length));
+  const key = safeDecodeParam(url.pathname.slice('/uploads/'.length));
   if (!key || key.includes('/') || key.includes('\\') || key.includes('..') || !/^[a-zA-Z0-9._-]+$/.test(key)) {
     return new Response('Not found', { status: 404, headers: BASE_SECURITY_HEADERS });
   }
@@ -2306,8 +2501,11 @@ async function handleUploads(request, env, url) {
   if (!obj) {
     return new Response('Not found', { status: 404, headers: BASE_SECURITY_HEADERS });
   }
-  const headers = new Headers(BASE_SECURITY_HEADERS);
+  const headers = new Headers();
   obj.writeHttpMetadata(headers);
+  Object.entries(BASE_SECURITY_HEADERS).forEach(([k, v]) => headers.set(k, v));
+  headers.set('Content-Security-Policy', "default-src 'none'; sandbox");
+  headers.set('Content-Disposition', 'inline');
   headers.set('ETag', obj.httpEtag);
   headers.set('Cache-Control', 'public, max-age=31536000, immutable');
   headers.set('Access-Control-Allow-Origin', '*');
@@ -2340,7 +2538,17 @@ export default {
           );
         }
       } else if (env.ASSETS) {
-        response = await env.ASSETS.fetch(request);
+        const assetRes = await env.ASSETS.fetch(request);
+        const assetHeaders = new Headers(assetRes.headers);
+        Object.entries(BASE_SECURITY_HEADERS).forEach(([k, v]) => assetHeaders.set(k, v));
+        if ((assetHeaders.get('Content-Type') || '').toLowerCase().includes('text/html')) {
+          assetHeaders.set('Content-Security-Policy', ADMIN_HTML_CSP);
+        }
+        response = new Response(assetRes.body, {
+          status: assetRes.status,
+          statusText: assetRes.statusText,
+          headers: assetHeaders,
+        });
       } else {
         response = json(
           {
@@ -2363,6 +2571,21 @@ export default {
       } else {
         response = json({ error: 'INTERNAL_ERROR', message: 'An unexpected server error occurred.' }, 500, request);
       }
+    }
+    if (url.pathname.startsWith('/api/') && request.headers.get('Origin')) {
+      const apiHeaders = new Headers(response.headers);
+      const origin = request.headers.get('Origin') || '';
+      if (isAllowedOrigin(origin, request, env)) {
+        apiHeaders.set('Access-Control-Allow-Origin', origin);
+      } else {
+        apiHeaders.delete('Access-Control-Allow-Origin');
+      }
+      apiHeaders.set('Vary', 'Origin');
+      response = new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: apiHeaders,
+      });
     }
     console.log(
       JSON.stringify({

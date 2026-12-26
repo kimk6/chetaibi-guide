@@ -249,10 +249,13 @@ fun RealChetaibiMap(
         val base = File(context.cacheDir, "osmdroid").apply { mkdirs() }
         cfg.osmdroidBasePath = base
         cfg.osmdroidTileCache = File(base, "tiles").apply { mkdirs() }
-        cfg.userAgentValue = "dz.chetaibi.guide/3.1"
+        cfg.userAgentValue = "dz.chetaibi.guide/${dz.chetaibi.guide.BuildConfig.VERSION_NAME}"
         cfg.expirationOverrideDuration = 1000L * 60L * 60L * 24L * 30L
         true
     }
+
+    fun isValidCoord(lat: Double, lng: Double): Boolean =
+        lat.isFinite() && lng.isFinite() && lat in -85.0..85.0 && lng in -180.0..180.0
 
     fun populateMarkersSafe(view: MapView) {
         if (isDetached) return
@@ -265,6 +268,7 @@ fun RealChetaibiMap(
                     val p = cl.places.first()
                     val lat = p.latitude ?: continue
                     val lon = p.longitude ?: continue
+                    if (!isValidCoord(lat, lon)) continue
                     val isSelected = p.id == latestSelectedId
                     val marker = Marker(view).apply {
                         position = GeoPoint(lat, lon)
@@ -286,6 +290,7 @@ fun RealChetaibiMap(
                     }
                     overlays.add(marker)
                 } else {
+                    if (!isValidCoord(cl.avgLat, cl.avgLng)) continue
                     val marker = Marker(view).apply {
                         position = GeoPoint(cl.avgLat, cl.avgLng)
                         setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
@@ -378,11 +383,6 @@ fun RealChetaibiMap(
     Box(modifier = modifier) {
         AndroidView(
             factory = { mapView },
-            update = { view ->
-                if (!isDetached) {
-                    populateMarkersSafe(view)
-                }
-            },
             modifier = Modifier.fillMaxSize(),
         )
     }

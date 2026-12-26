@@ -1,22 +1,27 @@
 package dz.chetaibi.guide
 
 import android.app.Activity
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -28,9 +33,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -108,7 +115,10 @@ private fun ChetaibiRoot(vm: MainViewModel) {
 
     CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
         ChetaibiTheme(darkTheme = darkMode, isArabic = s.isArabic, paletteId = colorTheme) {
-            if (!onboardingDone || previewOnboarding) {
+            if (onboardingDone == null && !previewOnboarding) {
+                // Prevent brief OnboardingScreen flash while DataStore loads persisted flag
+                Box(modifier = Modifier.fillMaxSize().background(Color(0xFF061E29)))
+            } else if (onboardingDone == false || previewOnboarding) {
                 SideEffect {
                     val window = (view.context as? Activity)?.window ?: return@SideEffect
                     WindowInsetsControllerCompat(window, view).isAppearanceLightStatusBars = false
@@ -186,7 +196,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                     selectedCategoryForExplore = "all"
                                     navController.navigate("explore") { popUpTo("home") { inclusive = false }; launchSingleTop = true }
                                 },
-                                onOpenPlace = { id -> navController.navigate("place/$id") },
+                                onOpenPlace = { id -> navController.navigate("place/${Uri.encode(id)}") },
                                 onToggleFavorite = vm::toggleFavorite,
                                 onOpenMap = { navController.navigate("map") { popUpTo("home") { inclusive = false }; launchSingleTop = true } },
                                 onOpenEmergency = { navController.navigate("emergency") },
@@ -217,7 +227,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                 initialCategoryId = selectedCategoryForExplore,
                                 serverApiBase = internalMediaBase,
                                 s = s,
-                                onOpenPlace = { id -> navController.navigate("place/$id") },
+                                onOpenPlace = { id -> navController.navigate("place/${Uri.encode(id)}") },
                                 onToggleFavorite = vm::toggleFavorite,
                             )
                         }
@@ -227,7 +237,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                 categories = categories,
                                 serverApiBase = internalMediaBase,
                                 s = s,
-                                onOpenPlace = { id -> navController.navigate("place/$id") },
+                                onOpenPlace = { id -> navController.navigate("place/${Uri.encode(id)}") },
                             )
                         }
                         composable("heritage") {
@@ -240,7 +250,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                 serverApiBase = internalMediaBase,
                                 initialSection = initialHeritageTab,
                                 s = s,
-                                onOpenPlace = { id -> navController.navigate("place/$id") },
+                                onOpenPlace = { id -> navController.navigate("place/${Uri.encode(id)}") },
                             )
                         }
                         composable("routes") {
@@ -250,7 +260,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                 places = places,
                                 serverApiBase = internalMediaBase,
                                 s = s,
-                                onOpenPlace = { id -> navController.navigate("place/$id") },
+                                onOpenPlace = { id -> navController.navigate("place/${Uri.encode(id)}") },
                                 onBack = { navController.popBackStack() },
                             )
                         }
@@ -269,8 +279,24 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                             route = "place/{id}",
                             arguments = listOf(navArgument("id") { type = NavType.StringType }),
                         ) { entry ->
-                            val placeId = entry.arguments?.getString("id") ?: return@composable
-                            val place = places.find { it.id == placeId } ?: return@composable
+                            val placeId = entry.arguments?.getString("id")
+                            val place = if (placeId != null) places.find { it.id == placeId } else null
+                            if (place == null) {
+                                Column(
+                                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Text(
+                                        text = if (s.isArabic) "هذا المعلم غير متوفر حالياً." else "Ce lieu n'est plus disponible.",
+                                        style = MaterialTheme.typography.titleMedium,
+                                    )
+                                    Button(onClick = { navController.popBackStack() }) {
+                                        Text(if (s.isArabic) "رجوع" else "Retour")
+                                    }
+                                }
+                                return@composable
+                            }
                             PlaceDetailScreen(
                                 place = place,
                                 isFavorite = favoriteIds.contains(place.id),
@@ -290,7 +316,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                 serverApiBase = internalMediaBase,
                                 s = s,
                                 onBack = { navController.popBackStack() },
-                                onOpenPlace = { id -> navController.navigate("place/$id") },
+                                onOpenPlace = { id -> navController.navigate("place/${Uri.encode(id)}") },
                                 onToggleFavorite = vm::toggleFavorite,
                             )
                         }
@@ -331,6 +357,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                             currentRoute = currentRoute,
                             onSelect = { route ->
                                 if (route == "heritage") initialHeritageTab = 0
+                                if (route == "explore") selectedCategoryForExplore = null
                                 navController.navigate(route) {
                                     popUpTo("home") { inclusive = false }
                                     launchSingleTop = true

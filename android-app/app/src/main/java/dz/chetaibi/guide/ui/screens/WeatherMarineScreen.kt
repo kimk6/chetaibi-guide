@@ -1041,12 +1041,14 @@ private fun InteractiveHourlyChart(
                     .height(150.dp)
                     .pointerInput(hourly.size) {
                         detectTapGestures { offset ->
+                            if (hourly.isEmpty() || size.width <= 0) return@detectTapGestures
                             val frac = (offset.x / size.width).coerceIn(0f, 1f)
                             selectedIdx = (frac * (hourly.size - 1)).roundToInt().coerceIn(0, hourly.size - 1)
                         }
                     }
                     .pointerInput(hourly.size) {
                         detectHorizontalDragGestures { change, _ ->
+                            if (hourly.isEmpty() || size.width <= 0) return@detectHorizontalDragGestures
                             val frac = (change.position.x / size.width).coerceIn(0f, 1f)
                             selectedIdx = (frac * (hourly.size - 1)).roundToInt().coerceIn(0, hourly.size - 1)
                         }
@@ -1333,8 +1335,8 @@ private fun DailyForecastCard(
                     }
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                         Text("${d.tempMin?.roundToInt() ?: "--"}°", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(28.dp))
-                        val fStart = (((d.tempMin ?: gMin) - gMin) / gSpan).toFloat().coerceIn(0f, 1f)
-                        val fEnd = (((d.tempMax ?: gMax) - gMin) / gSpan).toFloat().coerceIn(fStart + 0.08f, 1f)
+                        val fStart = (((d.tempMin ?: gMin) - gMin) / gSpan).toFloat().coerceIn(0f, 0.92f)
+                        val fEnd = (((d.tempMax ?: gMax) - gMin) / gSpan).toFloat().coerceIn((fStart + 0.08f).coerceAtMost(1f), 1f)
                         Box(
                             modifier = Modifier
                                 .weight(1f)

@@ -63,6 +63,9 @@ function createApp(customConfig = config) {
     if (!filePath || !fs.existsSync(filePath)) {
       return res.status(404).json({ error: 'NOT_FOUND', message: 'Image not found.' });
     }
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    res.setHeader('Content-Disposition', 'inline');
     return res.sendFile(filePath);
   });
 

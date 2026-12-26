@@ -28,7 +28,10 @@ import dz.chetaibi.guide.data.remote.PublicReviewDto
 import dz.chetaibi.guide.data.remote.ReportSubmitDto
 import dz.chetaibi.guide.data.remote.ReviewSubmitDto
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.OkHttpClient
+import retrofit2.HttpException
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.UUID
@@ -39,12 +42,23 @@ sealed class SyncResult {
     data class OfflineError(val message: String) : SyncResult()
 }
 
+private const val MAX_SUBMISSION_ATTEMPTS = 8
+
 class ChetaibiRepository(
     private val db: AppDatabase,
     private val prefs: AppPreferences,
 ) {
     private val dao = db.guideDao()
     private val gson = Gson()
+    private val syncMutex = Mutex()
+    private val httpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(6, TimeUnit.SECONDS)
+            .readTimeout(10, TimeUnit.SECONDS)
+            .build()
+    }
+    @Volatile
+    private var cachedApi: Pair<String, ChetaibiApi>? = null
 
     val categories: Flow<List<CategoryEntity>> = dao.observeCategories()
     val places: Flow<List<PlaceEntity>> = dao.observeAllPlaces()
@@ -101,16 +115,20 @@ class ChetaibiRepository(
     }
 
     private fun buildApi(baseUrl: String): ChetaibiApi {
-        val client = OkHttpClient.Builder()
-            .connectTimeout(6, TimeUnit.SECONDS)
-            .readTimeout(10, TimeUnit.SECONDS)
-            .build()
-        return Retrofit.Builder()
-            .baseUrl(baseUrl)
-            .client(client)
-            .addConverterFactory(GsonConverterFactory.create())
-            .build()
-            .create(ChetaibiApi::class.java)
+        val current = cachedApi
+        if (current != null && current.first == baseUrl) return current.second
+        return synchronized(this) {
+            val again = cachedApi
+            if (again != null && again.first == baseUrl) return@synchronized again.second
+            val created = Retrofit.Builder()
+                .baseUrl(baseUrl)
+                .client(httpClient)
+                .addConverterFactory(GsonConverterFactory.create())
+                .build()
+                .create(ChetaibiApi::class.java)
+            cachedApi = baseUrl to created
+            created
+        }
     }
 
     suspend fun fetchLiveReviews(placeId: String): List<PublicReviewDto> {
@@ -135,11 +153,21 @@ class ChetaibiRepository(
         return try {
             val api = buildApi(prefs.getServerUrl())
             val fresh = api.getWeather()
-            prefs.saveWeatherJson(gson.toJson(fresh))
-            fresh
+            if (fresh != null) {
+                prefs.saveWeatherJson(gson.toJson(fresh))
+                fresh
+            } else {
+                getCachedWeather()
+            }
         } catch (_: Exception) {
             getCachedWeather()
         }
+    }
+
+    private fun isPermanentClientError(e: Exception): Boolean {
+        if (e !is HttpException) return false
+        val code = e.code()
+        return code in 400..499 && code != 408 && code != 429
     }
 
     suspend fun queueOrSendReview(
@@ -150,24 +178,26 @@ class ChetaibiRepository(
     ): Boolean {
         val dto = ReviewSubmitDto(
             placeId = placeId,
-            authorName = authorName.trim(),
+            authorName = authorName.trim().take(80),
             rating = rating.coerceIn(1, 5),
-            comment = comment.trim(),
+            comment = comment.trim().take(1000),
             clientUuid = UUID.randomUUID().toString(),
         )
         return try {
             buildApi(prefs.getServerUrl()).submitReview(dto)
             true // Sent immediately
-        } catch (_: Exception) {
-            dao.enqueueSubmission(
-                PendingSubmissionEntity(
-                    clientUuid = dto.clientUuid,
-                    kind = "review",
-                    payloadJson = gson.toJson(dto),
-                    createdAt = System.currentTimeMillis(),
+        } catch (e: Exception) {
+            if (!isPermanentClientError(e)) {
+                dao.enqueueSubmission(
+                    PendingSubmissionEntity(
+                        clientUuid = dto.clientUuid,
+                        kind = "review",
+                        payloadJson = gson.toJson(dto),
+                        createdAt = System.currentTimeMillis(),
+                    )
                 )
-            )
-            false // Queued for offline retry
+            }
+            false // Queued for offline retry (or rejected as invalid 4xx)
         }
     }
 
@@ -183,9 +213,9 @@ class ChetaibiRepository(
         val dto = ReportSubmitDto(
             reportType = reportType,
             placeId = placeId,
-            title = title.trim(),
-            details = details.trim(),
-            reporterContact = contact.trim(),
+            title = title.trim().take(140),
+            details = details.trim().take(2000),
+            reporterContact = contact.trim().take(120),
             latitude = lat,
             longitude = lng,
             clientUuid = UUID.randomUUID().toString(),
@@ -193,26 +223,32 @@ class ChetaibiRepository(
         return try {
             buildApi(prefs.getServerUrl()).submitReport(dto)
             true
-        } catch (_: Exception) {
-            dao.enqueueSubmission(
-                PendingSubmissionEntity(
-                    clientUuid = dto.clientUuid,
-                    kind = "report",
-                    payloadJson = gson.toJson(dto),
-                    createdAt = System.currentTimeMillis(),
+        } catch (e: Exception) {
+            if (!isPermanentClientError(e)) {
+                dao.enqueueSubmission(
+                    PendingSubmissionEntity(
+                        clientUuid = dto.clientUuid,
+                        kind = "report",
+                        payloadJson = gson.toJson(dto),
+                        createdAt = System.currentTimeMillis(),
+                    )
                 )
-            )
+            }
             false
         }
     }
 
-    suspend fun syncWithServer(): SyncResult {
+    suspend fun syncWithServer(): SyncResult = syncMutex.withLock {
         return try {
             val api = buildApi(prefs.getServerUrl())
 
             // 1. Push queued offline submissions first (idempotent via client_uuid)
             var pushed = 0
             for (pending in dao.getPendingSubmissions()) {
+                if (pending.attempts >= MAX_SUBMISSION_ATTEMPTS) {
+                    dao.deleteSubmission(pending.clientUuid)
+                    continue
+                }
                 try {
                     if (pending.kind == "review") {
                         val dto = gson.fromJson(pending.payloadJson, ReviewSubmitDto::class.java)
@@ -224,7 +260,11 @@ class ChetaibiRepository(
                     dao.deleteSubmission(pending.clientUuid)
                     pushed++
                 } catch (e: Exception) {
-                    dao.markSubmissionAttempt(pending.clientUuid, e.message ?: "error")
+                    if (isPermanentClientError(e)) {
+                        dao.deleteSubmission(pending.clientUuid)
+                    } else {
+                        dao.markSubmissionAttempt(pending.clientUuid, (e.message ?: "error").take(200))
+                    }
                 }
             }
 
@@ -243,7 +283,7 @@ class ChetaibiRepository(
 
                 val activePlaces = mutableListOf<PlaceEntity>()
                 for (p in response.places) {
-                    if (p.deletedAt != null) {
+                    if (p.deletedAt != null || !p.isPublished) {
                         dao.deletePlaceById(p.id)
                     } else {
                         activePlaces.add(
@@ -285,7 +325,7 @@ class ChetaibiRepository(
 
                 val activeItn = mutableListOf<ItineraryEntity>()
                 for (it in response.itineraries) {
-                    if (it.deletedAt != null) {
+                    if (it.deletedAt != null || !it.isPublished) {
                         dao.deleteItineraryById(it.id)
                     } else {
                         activeItn.add(
@@ -310,7 +350,7 @@ class ChetaibiRepository(
 
                 val activeEvents = mutableListOf<EventEntity>()
                 for (ev in response.events) {
-                    if (ev.deletedAt != null) dao.deleteEventById(ev.id)
+                    if (ev.deletedAt != null || !ev.isPublished) dao.deleteEventById(ev.id)
                     else activeEvents.add(
                         EventEntity(ev.id, ev.titleAr, ev.titleFr, ev.bodyAr, ev.bodyFr, ev.eventType, ev.startsAt, ev.endsAt, ev.version)
                     )

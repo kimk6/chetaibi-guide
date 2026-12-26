@@ -211,7 +211,9 @@ export function AdminMapManager({
         draggable: canEdit,
         icon: makeMarkerIcon(pinColor(p.category_id, p.coordinates_verified), selectedPlace?.id === p.id),
       });
-      m.bindTooltip(lang === 'ar' ? p.name_ar : p.name_fr, { direction: 'top', offset: [0, -24] });
+      const tooltipEl = document.createElement('span');
+      tooltipEl.textContent = lang === 'ar' ? p.name_ar : p.name_fr;
+      m.bindTooltip(tooltipEl, { direction: 'top', offset: [0, -24] });
       m.on('click', () => {
         setSelectedPlace(p);
       });

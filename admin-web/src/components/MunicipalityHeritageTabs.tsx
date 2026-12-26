@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   apiRequest,
   resolveMediaUrl,
@@ -94,6 +94,26 @@ export function MunicipalityTab({
     longitude: profile?.longitude != null ? String(profile.longitude) : '7.37998',
   });
 
+  useEffect(() => {
+    if (!profile) return;
+    setForm({
+      name_ar: profile.name_ar || 'مقر بلدية شطايبي',
+      founded_note_ar: profile.founded_note_ar || '',
+      description_ar: profile.description_ar || '',
+      address_ar: profile.address_ar || '',
+      postal_code: profile.postal_code || '23014',
+      daira_ar: profile.daira_ar || 'شطايبي',
+      wilaya_ar: profile.wilaya_ar || 'عنابة',
+      phone: profile.phone || '',
+      email: profile.email || '',
+      opening_hours_ar: profile.opening_hours_ar || '',
+      servicesText: (profile.services || []).join('\n'),
+      hero_image_url: profile.hero_image_url || '',
+      latitude: profile.latitude != null ? String(profile.latitude) : '37.06504',
+      longitude: profile.longitude != null ? String(profile.longitude) : '7.37998',
+    });
+  }, [profile]);
+
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -167,7 +187,7 @@ export function MunicipalityTab({
               {uploading ? 'جاري الرفع...' : 'تغيير صورة المقر'}
               <input
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp,image/gif"
                 hidden
                 disabled={uploading}
                 onChange={(e) => {
@@ -264,6 +284,7 @@ export function MayorsTab({
 }: CommonProps & { mayors: Mayor[]; onReload: () => Promise<void> }) {
   const [editing, setEditing] = useState<Mayor | 'new' | null>(null);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     name_ar: '',
     period_ar: '',
@@ -309,6 +330,8 @@ export function MayorsTab({
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
+    if (saving) return;
+    setSaving(true);
     try {
       const existing = editing && editing !== 'new' ? editing : null;
       const body = {
@@ -333,6 +356,8 @@ export function MayorsTab({
       onNotify('تم حفظ بيانات رئيس البلدية');
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'تعذر الحفظ', true);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -419,7 +444,7 @@ export function MayorsTab({
               <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
                 <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
                   {uploadingId === m.id ? 'جاري الرفع...' : 'تغيير الصورة'}
-                  <input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadPhoto(m.id, f); e.target.value = ''; }} />
+                  <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadPhoto(m.id, f); e.target.value = ''; }} />
                 </label>
                 <button type="button" className="btn btn-outline btn-sm" onClick={() => openEdit(m)}>تعديل</button>
                 {isSuper && <button type="button" className="btn btn-danger btn-sm" onClick={() => void del(m.id)}>حذف</button>}
@@ -439,7 +464,7 @@ export function MayorsTab({
             <input className="ltr" value={form.photo_url} onChange={(e) => setForm({ ...form, photo_url: e.target.value })} />
             <label className="btn btn-outline btn-sm" style={{ width: 'fit-content', marginBlockStart: '0.35rem', cursor: 'pointer' }}>
               رفع صورة جديدة
-              <input type="file" accept="image/*" hidden onChange={async (e) => {
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={async (e) => {
                 const f = e.target.files?.[0];
                 if (!f) return;
                 try { const u = await uploadImage(f); setForm((prev) => ({ ...prev, photo_url: u.url })); onNotify('تم رفع الصورة بنجاح'); } catch (err) { onNotify(err instanceof Error ? err.message : 'تعذر الرفع', true); }
@@ -454,7 +479,7 @@ export function MayorsTab({
           <div className="form-field full"><label>نبذة / إنجازات (اختياري)</label><textarea rows={2} value={form.bio_ar} onChange={(e) => setForm({ ...form, bio_ar: e.target.value })} /></div>
           <div className="form-footer form-field full">
             <button type="button" className="btn btn-outline" onClick={() => setEditing(null)}>إلغاء</button>
-            <button type="submit" className="btn btn-primary">حفظ</button>
+            <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'جاري الحفظ...' : 'حفظ'}</button>
           </div>
         </form>
       </Modal>
@@ -476,9 +501,13 @@ export function HistoryArchiveTab({
   const [histForm, setHistForm] = useState({ era_label_ar: '', year_range: '', title_ar: '', body_ar: '', sort_order: '1', source_note: '', image_url: '' });
   const [editArc, setEditArc] = useState<ArchivePhoto | 'new' | null>(null);
   const [arcForm, setArcForm] = useState({ title_ar: '', era_label: '', year_label: '', caption_ar: '', image_url: '', credit_note: '', sort_order: '1' });
+  const [savingHist, setSavingHist] = useState(false);
+  const [savingArc, setSavingArc] = useState(false);
 
   const saveHist = async (e: FormEvent) => {
     e.preventDefault();
+    if (savingHist) return;
+    setSavingHist(true);
     try {
       const existing = editHist && editHist !== 'new' ? editHist : null;
       const body = {
@@ -500,11 +529,15 @@ export function HistoryArchiveTab({
       onNotify('تم حفظ المرحلة التاريخية');
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'تعذر الحفظ', true);
+    } finally {
+      setSavingHist(false);
     }
   };
 
   const saveArc = async (e: FormEvent) => {
     e.preventDefault();
+    if (savingArc) return;
+    setSavingArc(true);
     try {
       const existing = editArc && editArc !== 'new' ? editArc : null;
       const body = {
@@ -525,6 +558,8 @@ export function HistoryArchiveTab({
       onNotify('تم حفظ الصورة القديمة');
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'تعذر الحفظ', true);
+    } finally {
+      setSavingArc(false);
     }
   };
 
@@ -576,7 +611,7 @@ export function HistoryArchiveTab({
                   <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBlockStart: '0.3rem' }}>
                     <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
                       رفع صورة
-                      <input type="file" accept="image/*" hidden onChange={async (e) => {
+                      <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={async (e) => {
                         const f = e.target.files?.[0];
                         if (!f) return;
                         try { await uploadSingleFile(`/admin/history/${h.id}/image`, f); await onReload(); onNotify('تم رفع الصورة'); } catch (err) { onNotify(err instanceof Error ? err.message : 'تعذر الرفع', true); }
@@ -639,7 +674,7 @@ export function HistoryArchiveTab({
             <input className="ltr" value={histForm.image_url} onChange={(e) => setHistForm({ ...histForm, image_url: e.target.value })} />
             <label className="btn btn-outline btn-sm" style={{ width: 'fit-content', marginBlockStart: '0.35rem', cursor: 'pointer' }}>
               رفع صورة
-              <input type="file" accept="image/*" hidden onChange={async (e) => {
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={async (e) => {
                 const f = e.target.files?.[0]; if (!f) return;
                 try { const u = await uploadImage(f); setHistForm((p) => ({ ...p, image_url: u.url })); onNotify('تم رفع الصورة'); } catch (err) { onNotify(err instanceof Error ? err.message : 'تعذر الرفع', true); }
                 e.target.value = '';
@@ -648,7 +683,7 @@ export function HistoryArchiveTab({
           </div>
           <div className="form-footer form-field full">
             <button type="button" className="btn btn-outline" onClick={() => setEditHist(null)}>إلغاء</button>
-            <button type="submit" className="btn btn-primary">حفظ</button>
+            <button type="submit" className="btn btn-primary" disabled={savingHist}>{savingHist ? 'جاري الحفظ...' : 'حفظ'}</button>
           </div>
         </form>
       </Modal>
@@ -665,7 +700,7 @@ export function HistoryArchiveTab({
             <input className="ltr" value={arcForm.image_url} onChange={(e) => setArcForm({ ...arcForm, image_url: e.target.value })} required />
             <label className="btn btn-primary btn-sm" style={{ width: 'fit-content', marginBlockStart: '0.35rem', cursor: 'pointer' }}>
               رفع صورة من جهازك
-              <input type="file" accept="image/*" hidden onChange={async (e) => {
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={async (e) => {
                 const f = e.target.files?.[0]; if (!f) return;
                 try { const u = await uploadImage(f); setArcForm((p) => ({ ...p, image_url: u.url })); onNotify('تم رفع الصورة'); } catch (err) { onNotify(err instanceof Error ? err.message : 'تعذر الرفع', true); }
                 e.target.value = '';
@@ -676,7 +711,7 @@ export function HistoryArchiveTab({
           <div className="form-field full"><label>المصدر / الحقوق</label><input value={arcForm.credit_note} onChange={(e) => setArcForm({ ...arcForm, credit_note: e.target.value })} /></div>
           <div className="form-footer form-field full">
             <button type="button" className="btn btn-outline" onClick={() => setEditArc(null)}>إلغاء</button>
-            <button type="submit" className="btn btn-primary">حفظ الصورة</button>
+            <button type="submit" className="btn btn-primary" disabled={savingArc}>{savingArc ? 'جاري الحفظ...' : 'حفظ الصورة'}</button>
           </div>
         </form>
       </Modal>
@@ -693,6 +728,7 @@ export function ThenAndNowTab({
   onNotify,
 }: CommonProps & { items: ThenAndNowItem[]; places: Place[]; onReload: () => Promise<void> }) {
   const [editing, setEditing] = useState<ThenAndNowItem | 'new' | null>(null);
+  const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     title_ar: '',
     description_ar: '',
@@ -734,6 +770,8 @@ export function ThenAndNowTab({
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
+    if (saving) return;
+    setSaving(true);
     try {
       const existing = editing && editing !== 'new' ? editing : null;
       const body = {
@@ -755,6 +793,8 @@ export function ThenAndNowTab({
       onNotify('تم حفظ المقارنة بنجاح');
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'تعذر الحفظ', true);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -788,7 +828,7 @@ export function ThenAndNowTab({
               <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
                 <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
                   تغيير القديمة
-                  <input type="file" accept="image/*" hidden onChange={async (e) => {
+                  <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={async (e) => {
                     const f = e.target.files?.[0]; if (!f) return;
                     try { await uploadSingleFile(`/admin/then-and-now/${item.id}/image/old`, f); await onReload(); onNotify('تم تحديث الصورة القديمة'); } catch (err) { onNotify(err instanceof Error ? err.message : 'تعذر التحديث', true); }
                     e.target.value = '';
@@ -796,7 +836,7 @@ export function ThenAndNowTab({
                 </label>
                 <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
                   تغيير الحديثة
-                  <input type="file" accept="image/*" hidden onChange={async (e) => {
+                  <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={async (e) => {
                     const f = e.target.files?.[0]; if (!f) return;
                     try { await uploadSingleFile(`/admin/then-and-now/${item.id}/image/new`, f); await onReload(); onNotify('تم تحديث الصورة الحديثة'); } catch (err) { onNotify(err instanceof Error ? err.message : 'تعذر التحديث', true); }
                     e.target.value = '';
@@ -828,7 +868,7 @@ export function ThenAndNowTab({
             <input className="ltr" value={form.old_image_url} onChange={(e) => setForm({ ...form, old_image_url: e.target.value })} required />
             <label className="btn btn-outline btn-sm" style={{ width: 'fit-content', marginBlockStart: '0.35rem', cursor: 'pointer' }}>
               رفع الصورة القديمة
-              <input type="file" accept="image/*" hidden onChange={async (e) => {
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={async (e) => {
                 const f = e.target.files?.[0]; if (!f) return;
                 try { const u = await uploadImage(f); setForm((p) => ({ ...p, old_image_url: u.url })); onNotify('تم رفع الصورة القديمة'); } catch (err) { onNotify(err instanceof Error ? err.message : 'تعذر الرفع', true); }
                 e.target.value = '';
@@ -840,7 +880,7 @@ export function ThenAndNowTab({
             <input className="ltr" value={form.new_image_url} onChange={(e) => setForm({ ...form, new_image_url: e.target.value })} required />
             <label className="btn btn-outline btn-sm" style={{ width: 'fit-content', marginBlockStart: '0.35rem', cursor: 'pointer' }}>
               رفع الصورة الحديثة
-              <input type="file" accept="image/*" hidden onChange={async (e) => {
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={async (e) => {
                 const f = e.target.files?.[0]; if (!f) return;
                 try { const u = await uploadImage(f); setForm((p) => ({ ...p, new_image_url: u.url })); onNotify('تم رفع الصورة الحديثة'); } catch (err) { onNotify(err instanceof Error ? err.message : 'تعذر الرفع', true); }
                 e.target.value = '';
@@ -858,7 +898,7 @@ export function ThenAndNowTab({
           <div className="form-field full"><label>وصف المقارنة</label><textarea rows={2} value={form.description_ar} onChange={(e) => setForm({ ...form, description_ar: e.target.value })} /></div>
           <div className="form-footer form-field full">
             <button type="button" className="btn btn-outline" onClick={() => setEditing(null)}>إلغاء</button>
-            <button type="submit" className="btn btn-primary">حفظ</button>
+            <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'جاري الحفظ...' : 'حفظ'}</button>
           </div>
         </form>
       </Modal>

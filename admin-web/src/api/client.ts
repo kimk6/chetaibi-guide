@@ -73,20 +73,40 @@ export function setToken(token: string | null): void {
   }
 }
 
+let unauthorizedHandler: (() => void) | null = null;
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
 /**
  * Resolves uploaded media URLs cleanly from both /admin/ and standalone dev mode.
- * Fixes the prior bug where "." + "/uploads/x.jpg" resolved to "/admin/uploads/x.jpg" (404).
+ * Restricts remote URLs to https: (or localhost dev http:), blocking data:/javascript: schemes.
  */
 export function resolveMediaUrl(imageUrl: string | undefined, imageKey?: string): string {
   if (imageUrl && imageUrl.trim()) {
     const trimmed = imageUrl.trim();
-    if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('blob:') || trimmed.startsWith('data:')) {
+    if (trimmed.startsWith('blob:')) {
       return trimmed;
     }
     if (trimmed.startsWith('/uploads/') || trimmed.startsWith('/assets/')) {
+      return trimmed.includes('..') || trimmed.includes('\\') ? `./assets/${imageKey || 'chetaibi_hero_baie'}.jpg` : trimmed;
+    }
+    if (trimmed.startsWith('https://')) {
       return trimmed;
     }
-    return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+    if (trimmed.startsWith('http://')) {
+      try {
+        const parsed = new URL(trimmed);
+        if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
+          return trimmed;
+        }
+      } catch {
+        // fall through to safe local asset
+      }
+      return `./assets/${imageKey || 'chetaibi_hero_baie'}.jpg`;
+    }
+    return `./assets/${imageKey || 'chetaibi_hero_baie'}.jpg`;
   }
   return `./assets/${imageKey || 'chetaibi_hero_baie'}.jpg`;
 }
@@ -109,6 +129,10 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
     data = {};
   }
   if (!response.ok) {
+    if (response.status === 401 && path !== '/auth/login' && unauthorizedHandler) {
+      setToken(null);
+      unauthorizedHandler();
+    }
     const issues = Array.isArray(data.issues)
       ? (data.issues as { path: string; message: string }[]).map((i) => `${i.path}: ${i.message}`).join(' | ')
       : '';

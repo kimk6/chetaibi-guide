@@ -59,8 +59,8 @@ fun AnnouncementPosterDialog(
         pageCount = { announcements.size },
     )
 
-    LaunchedEffect(pagerState.currentPage) {
-        onSeen(announcements[pagerState.currentPage].id)
+    LaunchedEffect(pagerState.currentPage, announcements) {
+        announcements.getOrNull(pagerState.currentPage)?.let { onSeen(it.id) }
     }
 
     Dialog(
@@ -76,7 +76,7 @@ fun AnnouncementPosterDialog(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
-                val item = announcements[page]
+                val item = announcements.getOrNull(page) ?: return@HorizontalPager
                 var scale by remember(item.id) { mutableFloatStateOf(1f) }
                 var offset by remember(item.id) { mutableStateOf(Offset.Zero) }
 

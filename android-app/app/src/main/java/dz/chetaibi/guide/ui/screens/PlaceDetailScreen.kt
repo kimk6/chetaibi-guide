@@ -90,7 +90,10 @@ fun PlaceDetailScreen(
     var showReviewDialog by remember { mutableStateOf(false) }
     var feedbackBanner by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(place.id) { onLoadReviews(place.id) }
+    LaunchedEffect(place.id) {
+        feedbackBanner = null
+        onLoadReviews(place.id)
+    }
 
     val galleryUrls = remember(place.imageUrl, place.mediaJson) {
         val list = mutableListOf<String>()
@@ -153,11 +156,7 @@ fun PlaceDetailScreen(
                     onClick = {
                         val name = if (s.isArabic) place.nameAr else place.nameFr
                         val share = "$name\n${GeoUtils.formatCoordsLtr(place.latitude, place.longitude)}"
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, share)
-                        }
-                        context.startActivity(Intent.createChooser(intent, name))
+                        dz.chetaibi.guide.ui.util.SafeIntents.shareText(context, share, name, s.isArabic)
                     },
                     modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.92f)),
                 ) {
@@ -263,9 +262,8 @@ fun PlaceDetailScreen(
                     Button(
                         shape = RoundedCornerShape(14.dp),
                         onClick = {
-                            val label = Uri.encode(if (s.isArabic) place.nameAr else place.nameFr)
-                            val uri = Uri.parse("geo:${place.latitude},${place.longitude}?q=${place.latitude},${place.longitude}($label)")
-                            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                            val label = if (s.isArabic) place.nameAr else place.nameFr
+                            dz.chetaibi.guide.ui.util.SafeIntents.openGeo(context, place.latitude, place.longitude, label, s.isArabic)
                         },
                         modifier = Modifier.weight(1f).height(48.dp),
                     ) {
@@ -277,7 +275,7 @@ fun PlaceDetailScreen(
                 if (place.phone.isNotBlank()) {
                     OutlinedButton(
                         shape = RoundedCornerShape(14.dp),
-                        onClick = { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${place.phone}"))) },
+                        onClick = { dz.chetaibi.guide.ui.util.SafeIntents.openDialer(context, place.phone, s.isArabic) },
                         modifier = Modifier.height(48.dp),
                     ) {
                         Icon(Icons.Default.Phone, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -352,10 +350,10 @@ fun PlaceDetailScreen(
             title = { Text(s.addReview) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(value = author, onValueChange = { author = it }, label = { Text(s.authorName) }, singleLine = true)
+                    OutlinedTextField(value = author, onValueChange = { author = it.take(80) }, label = { Text(s.authorName) }, singleLine = true)
                     Text("${rating.toInt()} / 5 ★")
                     Slider(value = rating, onValueChange = { rating = it }, valueRange = 1f..5f, steps = 3)
-                    OutlinedTextField(value = comment, onValueChange = { comment = it }, label = { Text(s.commentHint) }, minLines = 3)
+                    OutlinedTextField(value = comment, onValueChange = { comment = it.take(1000) }, label = { Text(s.commentHint) }, minLines = 3)
                 }
             },
             confirmButton = {

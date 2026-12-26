@@ -63,6 +63,7 @@ data class PlaceDto(
     @SerializedName("image_url") val imageUrl: String = "",
     val media: List<PlaceMediaDto> = emptyList(),
     @SerializedName("is_featured") val isFeatured: Boolean = false,
+    @SerializedName("is_published") val isPublished: Boolean = true,
     @SerializedName("avg_rating") val avgRating: Double = 0.0,
     @SerializedName("review_count") val reviewCount: Int = 0,
     val version: Int = 1,
@@ -89,6 +90,7 @@ data class ItineraryDto(
     @SerializedName("image_key") val imageKey: String = "chetaibi_hero_baie",
     @SerializedName("image_url") val imageUrl: String = "",
     val stops: List<ItineraryStopDto> = emptyList(),
+    @SerializedName("is_published") val isPublished: Boolean = true,
     val version: Int = 1,
     @SerializedName("deleted_at") val deletedAt: String? = null,
 )
@@ -102,6 +104,7 @@ data class EventDto(
     @SerializedName("event_type") val eventType: String,
     @SerializedName("starts_at") val startsAt: String?,
     @SerializedName("ends_at") val endsAt: String?,
+    @SerializedName("is_published") val isPublished: Boolean = true,
     val version: Int = 1,
     @SerializedName("deleted_at") val deletedAt: String? = null,
 )

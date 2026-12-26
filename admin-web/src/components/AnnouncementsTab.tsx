@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   apiRequest,
   resolveMediaUrl,
@@ -107,6 +107,15 @@ export function AnnouncementsTab({ canEdit, items, onReload, onNotify }: Props) 
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [posterPreview, setPosterPreview] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!posterPreview) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPosterPreview(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [posterPreview]);
 
   function openCreate() {
     setEditingId(null);

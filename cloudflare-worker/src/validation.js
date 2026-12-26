@@ -5,6 +5,7 @@ const IMAGE_KEY_RE = /^[a-z0-9_]+$/;
 const PHONE_RE = /^[0-9+\s-]+$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})?)?$/;
 
 const DIFFICULTIES = new Set(['easy', 'moderate', 'rugged']);
 const SWIM_STATUSES = new Set(['allowed', 'caution', 'prohibited', 'not_applicable']);
@@ -29,13 +30,17 @@ const ONBOARDING_ACCENTS = new Set(['azure', 'coral', 'emerald', 'gold']);
 
 function isSafeUrl(val) {
   if (!val) return true;
-  if (val.startsWith('/uploads/') || val.startsWith('/assets/')) return true;
+  if (val.startsWith('/uploads/') || val.startsWith('/assets/')) return !val.includes('..') && !val.includes('\\');
   try {
     const parsed = new URL(val);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    return parsed.protocol === 'https:';
   } catch {
     return false;
   }
+}
+
+function isPlainObject(val) {
+  return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
 }
 
 function checkStr(issues, data, key, { min = 0, max = 4000, trim = false, required = true, defaultVal = '', regex = null, msg = null } = {}) {
@@ -56,9 +61,25 @@ function checkStr(issues, data, key, { min = 0, max = 4000, trim = false, requir
     issues.push({ path: key, message: msg || `${key} must be ${min}-${max} chars` });
     return undefined;
   }
-  if (regex && !regex.test(v)) {
+  if (regex && v.length > 0 && !regex.test(v)) {
     issues.push({ path: key, message: msg || `${key} has invalid format` });
     return undefined;
+  }
+  return v;
+}
+
+function checkOptionalDate(issues, data, key) {
+  const raw = data[key];
+  if (raw === undefined || raw === null || raw === '') return null;
+  if (typeof raw !== 'string') {
+    issues.push({ path: key, message: `${key} must be an ISO date string` });
+    return null;
+  }
+  const v = raw.trim();
+  if (!v) return null;
+  if (v.length > 40 || !ISO_DATE_RE.test(v)) {
+    issues.push({ path: key, message: `${key} must be a valid YYYY-MM-DD or ISO date` });
+    return null;
   }
   return v;
 }
@@ -108,7 +129,7 @@ function result(issues, value) {
 }
 
 export function validatePlace(body) {
-  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  if (!isPlainObject(body)) return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
   const issues = [];
   const amenitiesRaw = body.amenities ?? [];
   let amenities = [];
@@ -117,20 +138,21 @@ export function validatePlace(body) {
   } else {
     amenities = amenitiesRaw;
   }
-  const imageUrl = checkStr(issues, body, 'image_url', { min: 0, max: 500, required: false, defaultVal: '' }) ?? '';
+  const imageUrl = checkStr(issues, body, 'image_url', { min: 0, max: 500, trim: true, required: false, defaultVal: '' }) ?? '';
   if (!isSafeUrl(imageUrl)) {
-    issues.push({ path: 'image_url', message: 'Invalid URL protocol' });
+    issues.push({ path: 'image_url', message: 'Invalid URL protocol (only https:// or /uploads/ allowed)' });
   }
+  const rawImgKey = checkStr(issues, body, 'image_key', { max: 80, trim: true, required: false, defaultVal: 'chetaibi_hero_baie', regex: IMAGE_KEY_RE });
 
   const out = {
     category_id: checkStr(issues, body, 'category_id', { min: 2, max: 64 }),
-    slug: checkStr(issues, body, 'slug', { min: 2, max: 100, regex: SLUG_RE }),
-    name_ar: checkStr(issues, body, 'name_ar', { min: 2, max: 150 }),
-    name_fr: checkStr(issues, body, 'name_fr', { min: 2, max: 150 }),
-    summary_ar: checkStr(issues, body, 'summary_ar', { min: 4, max: 300 }),
-    summary_fr: checkStr(issues, body, 'summary_fr', { min: 4, max: 300 }),
-    description_ar: checkStr(issues, body, 'description_ar', { min: 10, max: 4000 }),
-    description_fr: checkStr(issues, body, 'description_fr', { min: 10, max: 4000 }),
+    slug: checkStr(issues, body, 'slug', { min: 2, max: 100, trim: true, regex: SLUG_RE }),
+    name_ar: checkStr(issues, body, 'name_ar', { min: 2, max: 150, trim: true }),
+    name_fr: checkStr(issues, body, 'name_fr', { min: 2, max: 150, trim: true }),
+    summary_ar: checkStr(issues, body, 'summary_ar', { min: 4, max: 300, trim: true }),
+    summary_fr: checkStr(issues, body, 'summary_fr', { min: 4, max: 300, trim: true }),
+    description_ar: checkStr(issues, body, 'description_ar', { min: 10, max: 4000, trim: true }),
+    description_fr: checkStr(issues, body, 'description_fr', { min: 10, max: 4000, trim: true }),
     tips_ar: checkStr(issues, body, 'tips_ar', { max: 1000, required: false, defaultVal: '' }),
     tips_fr: checkStr(issues, body, 'tips_fr', { max: 1000, required: false, defaultVal: '' }),
     latitude: checkNum(issues, body, 'latitude', { min: 36.0, max: 38.0, nullable: true, required: false }),
@@ -140,10 +162,10 @@ export function validatePlace(body) {
     swimming_status: checkEnum(issues, body, 'swimming_status', SWIM_STATUSES),
     verification_status: checkEnum(issues, body, 'verification_status', VERIFY_STATUSES),
     source_note: checkStr(issues, body, 'source_note', { max: 500, required: false, defaultVal: '' }),
-    phone: checkStr(issues, body, 'phone', { max: 40, required: false, defaultVal: '' }),
+    phone: checkStr(issues, body, 'phone', { max: 40, trim: true, required: false, defaultVal: '', regex: PHONE_RE, msg: 'Invalid phone number' }),
     opening_hours: checkStr(issues, body, 'opening_hours', { max: 200, required: false, defaultVal: '' }),
     amenities,
-    image_key: checkStr(issues, body, 'image_key', { max: 80, required: false, defaultVal: 'chetaibi_hero_baie', regex: IMAGE_KEY_RE }),
+    image_key: rawImgKey || 'chetaibi_hero_baie',
     image_url: imageUrl,
     is_featured: checkBool(issues, body, 'is_featured', false),
     is_published: checkBool(issues, body, 'is_published', true),
@@ -152,7 +174,7 @@ export function validatePlace(body) {
 }
 
 export function validateLocationPatch(body) {
-  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  if (!isPlainObject(body)) return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
   const issues = [];
   return result(issues, {
     latitude: checkNum(issues, body, 'latitude', { min: 36.0, max: 38.0 }),
@@ -162,7 +184,7 @@ export function validateLocationPatch(body) {
 }
 
 export function validateItinerary(body) {
-  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  if (!isPlainObject(body)) return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
   const issues = [];
   const stopsRaw = body.stops;
   const stops = [];
@@ -170,12 +192,12 @@ export function validateItinerary(body) {
     issues.push({ path: 'stops', message: 'stops must contain 1-20 items' });
   } else {
     stopsRaw.forEach((s, idx) => {
-      if (!s || typeof s !== 'object') {
+      if (!isPlainObject(s)) {
         issues.push({ path: `stops.${idx}`, message: 'invalid stop' });
         return;
       }
       stops.push({
-        place_id: checkStr(issues, s, 'place_id', { min: 2, max: 64 }),
+        place_id: checkStr(issues, s, 'place_id', { min: 2, max: 64, trim: true }),
         stop_order: checkNum(issues, s, 'stop_order', { min: 1, max: 50, int: true }),
         note_ar: checkStr(issues, s, 'note_ar', { max: 300, required: false, defaultVal: '' }),
         note_fr: checkStr(issues, s, 'note_fr', { max: 300, required: false, defaultVal: '' }),
@@ -186,10 +208,11 @@ export function validateItinerary(body) {
   const titleFr = checkStr(issues, body, 'title_fr', { max: 160, trim: true, required: false, defaultVal: '' });
   const summaryAr = checkStr(issues, body, 'summary_ar', { min: 5, max: 500, trim: true });
   const summaryFr = checkStr(issues, body, 'summary_fr', { max: 500, trim: true, required: false, defaultVal: '' });
-  const imageUrl = checkStr(issues, body, 'image_url', { max: 600, required: false, defaultVal: '' }) ?? '';
+  const imageUrl = checkStr(issues, body, 'image_url', { max: 600, trim: true, required: false, defaultVal: '' }) ?? '';
   if (!isSafeUrl(imageUrl)) {
-    issues.push({ path: 'image_url', message: 'Invalid URL protocol' });
+    issues.push({ path: 'image_url', message: 'Invalid URL protocol (only https:// or /uploads/ allowed)' });
   }
+  const rawImgKey = checkStr(issues, body, 'image_key', { max: 80, trim: true, required: false, defaultVal: 'chetaibi_hero_baie', regex: IMAGE_KEY_RE });
   return result(issues, {
     title_ar: titleAr,
     title_fr: titleFr || titleAr,
@@ -198,7 +221,7 @@ export function validateItinerary(body) {
     distance_km: checkNum(issues, body, 'distance_km', { min: 0.1, max: 300 }),
     duration_minutes: checkNum(issues, body, 'duration_minutes', { min: 10, max: 2880, int: true }),
     difficulty: checkEnum(issues, body, 'difficulty', DIFFICULTIES),
-    image_key: checkStr(issues, body, 'image_key', { max: 80, required: false, defaultVal: 'chetaibi_hero_baie', regex: IMAGE_KEY_RE }),
+    image_key: rawImgKey || 'chetaibi_hero_baie',
     image_url: imageUrl,
     is_published: checkBool(issues, body, 'is_published', true),
     stops,
@@ -206,27 +229,32 @@ export function validateItinerary(body) {
 }
 
 export function validateEvent(body) {
-  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  if (!isPlainObject(body)) return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
   const issues = [];
+  const startsAt = checkOptionalDate(issues, body, 'starts_at');
+  const endsAt = checkOptionalDate(issues, body, 'ends_at');
+  if (startsAt && endsAt && endsAt.slice(0, 10) < startsAt.slice(0, 10)) {
+    issues.push({ path: 'ends_at', message: 'ends_at must be on or after starts_at' });
+  }
   return result(issues, {
-    title_ar: checkStr(issues, body, 'title_ar', { min: 3, max: 160 }),
-    title_fr: checkStr(issues, body, 'title_fr', { min: 3, max: 160 }),
-    body_ar: checkStr(issues, body, 'body_ar', { min: 5, max: 2000 }),
-    body_fr: checkStr(issues, body, 'body_fr', { min: 5, max: 2000 }),
+    title_ar: checkStr(issues, body, 'title_ar', { min: 3, max: 160, trim: true }),
+    title_fr: checkStr(issues, body, 'title_fr', { min: 3, max: 160, trim: true }),
+    body_ar: checkStr(issues, body, 'body_ar', { min: 5, max: 2000, trim: true }),
+    body_fr: checkStr(issues, body, 'body_fr', { min: 5, max: 2000, trim: true }),
     event_type: checkEnum(issues, body, 'event_type', EVENT_TYPES),
-    starts_at: body.starts_at == null ? null : checkStr(issues, body, 'starts_at', { max: 40, required: false, defaultVal: null }),
-    ends_at: body.ends_at == null ? null : checkStr(issues, body, 'ends_at', { max: 40, required: false, defaultVal: null }),
+    starts_at: startsAt,
+    ends_at: endsAt,
     is_published: checkBool(issues, body, 'is_published', true),
   });
 }
 
 export function validateEmergency(body) {
-  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  if (!isPlainObject(body)) return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
   const issues = [];
   return result(issues, {
-    label_ar: checkStr(issues, body, 'label_ar', { min: 2, max: 140 }),
-    label_fr: checkStr(issues, body, 'label_fr', { min: 2, max: 140 }),
-    number: checkStr(issues, body, 'number', { min: 2, max: 30, regex: PHONE_RE }),
+    label_ar: checkStr(issues, body, 'label_ar', { min: 2, max: 140, trim: true }),
+    label_fr: checkStr(issues, body, 'label_fr', { min: 2, max: 140, trim: true }),
+    number: checkStr(issues, body, 'number', { min: 2, max: 30, trim: true, regex: PHONE_RE }),
     category: checkEnum(issues, body, 'category', EMERGENCY_CATS),
     description_ar: checkStr(issues, body, 'description_ar', { max: 400, required: false, defaultVal: '' }),
     description_fr: checkStr(issues, body, 'description_fr', { max: 400, required: false, defaultVal: '' }),
@@ -235,7 +263,7 @@ export function validateEmergency(body) {
 }
 
 export function validateReviewCreate(body) {
-  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  if (!isPlainObject(body)) return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
   const issues = [];
   let clientUuid = undefined;
   if (body.client_uuid !== undefined && body.client_uuid !== null && body.client_uuid !== '') {
@@ -246,7 +274,7 @@ export function validateReviewCreate(body) {
     }
   }
   return result(issues, {
-    place_id: checkStr(issues, body, 'place_id', { min: 2, max: 64 }),
+    place_id: checkStr(issues, body, 'place_id', { min: 2, max: 64, trim: true }),
     author_name: checkStr(issues, body, 'author_name', { min: 2, max: 80, trim: true }),
     rating: checkNum(issues, body, 'rating', { min: 1, max: 5, int: true }),
     comment: checkStr(issues, body, 'comment', { min: 4, max: 1000, trim: true }),
@@ -255,7 +283,7 @@ export function validateReviewCreate(body) {
 }
 
 export function validateReportCreate(body) {
-  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  if (!isPlainObject(body)) return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
   const issues = [];
   let clientUuid = undefined;
   if (body.client_uuid !== undefined && body.client_uuid !== null && body.client_uuid !== '') {
@@ -265,7 +293,7 @@ export function validateReportCreate(body) {
       clientUuid = body.client_uuid;
     }
   }
-  const placeId = body.place_id == null || body.place_id === '' ? null : checkStr(issues, body, 'place_id', { min: 2, max: 64 });
+  const placeId = body.place_id == null || body.place_id === '' ? null : checkStr(issues, body, 'place_id', { min: 2, max: 64, trim: true });
   return result(issues, {
     report_type: checkEnum(issues, body, 'report_type', REPORT_TYPES),
     place_id: placeId,
@@ -279,7 +307,7 @@ export function validateReportCreate(body) {
 }
 
 export function validateLogin(body) {
-  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  if (!isPlainObject(body)) return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
   const issues = [];
   const email = checkStr(issues, body, 'email', { min: 5, max: 160, trim: true, regex: EMAIL_RE, msg: 'Valid email is required' });
   const password = checkStr(issues, body, 'password', { min: 6, max: 128 });
@@ -287,7 +315,7 @@ export function validateLogin(body) {
 }
 
 export function validateUserCreate(body) {
-  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  if (!isPlainObject(body)) return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
   const issues = [];
   return result(issues, {
     email: checkStr(issues, body, 'email', { min: 5, max: 160, trim: true, regex: EMAIL_RE }),
@@ -298,7 +326,7 @@ export function validateUserCreate(body) {
 }
 
 export function validateUserUpdate(body) {
-  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  if (!isPlainObject(body)) return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
   const issues = [];
   const out = {};
   if (body.full_name !== undefined) out.full_name = checkStr(issues, body, 'full_name', { min: 2, max: 100, trim: true });
@@ -312,13 +340,13 @@ export function validateUserUpdate(body) {
 }
 
 export function validateModeration(body) {
-  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  if (!isPlainObject(body)) return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
   const issues = [];
   return result(issues, { status: checkEnum(issues, body, 'status', REVIEW_STATUSES) });
 }
 
 export function validateReportStatus(body) {
-  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  if (!isPlainObject(body)) return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
   const issues = [];
   return result(issues, {
     status: checkEnum(issues, body, 'status', REPORT_STATUSES),
@@ -327,15 +355,15 @@ export function validateReportStatus(body) {
 }
 
 function checkSafeUrl(issues, body, key, required = false) {
-  const v = checkStr(issues, body, key, { min: required ? 1 : 0, max: 600, required, defaultVal: '' }) ?? '';
+  const v = checkStr(issues, body, key, { min: required ? 1 : 0, max: 600, trim: true, required, defaultVal: '' }) ?? '';
   if (!isSafeUrl(v)) {
-    issues.push({ path: key, message: 'Invalid URL protocol' });
+    issues.push({ path: key, message: 'Invalid URL protocol (only https:// or /uploads/ allowed)' });
   }
   return v;
 }
 
 export function validateMunicipality(body) {
-  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  if (!isPlainObject(body)) return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
   const issues = [];
   const servicesRaw = body.services ?? [];
   let services = [];
@@ -353,13 +381,13 @@ export function validateMunicipality(body) {
     description_fr: checkStr(issues, body, 'description_fr', { min: 10, max: 4000 }),
     address_ar: checkStr(issues, body, 'address_ar', { max: 250, required: false, defaultVal: '' }),
     address_fr: checkStr(issues, body, 'address_fr', { max: 250, required: false, defaultVal: '' }),
-    postal_code: checkStr(issues, body, 'postal_code', { max: 20, required: false, defaultVal: '23014' }),
+    postal_code: checkStr(issues, body, 'postal_code', { max: 20, trim: true, required: false, defaultVal: '23014' }),
     daira_ar: checkStr(issues, body, 'daira_ar', { max: 120, required: false, defaultVal: '' }),
     daira_fr: checkStr(issues, body, 'daira_fr', { max: 120, required: false, defaultVal: '' }),
     wilaya_ar: checkStr(issues, body, 'wilaya_ar', { max: 120, required: false, defaultVal: '' }),
     wilaya_fr: checkStr(issues, body, 'wilaya_fr', { max: 120, required: false, defaultVal: '' }),
-    phone: checkStr(issues, body, 'phone', { max: 40, required: false, defaultVal: '' }),
-    email: checkStr(issues, body, 'email', { max: 160, required: false, defaultVal: '' }),
+    phone: checkStr(issues, body, 'phone', { max: 40, trim: true, required: false, defaultVal: '', regex: PHONE_RE, msg: 'Invalid phone number' }),
+    email: checkStr(issues, body, 'email', { max: 160, trim: true, required: false, defaultVal: '', regex: EMAIL_RE, msg: 'Invalid email format' }),
     opening_hours_ar: checkStr(issues, body, 'opening_hours_ar', { max: 250, required: false, defaultVal: '' }),
     opening_hours_fr: checkStr(issues, body, 'opening_hours_fr', { max: 250, required: false, defaultVal: '' }),
     services,
@@ -370,7 +398,7 @@ export function validateMunicipality(body) {
 }
 
 export function validateMayor(body) {
-  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  if (!isPlainObject(body)) return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
   const issues = [];
   return result(issues, {
     name_ar: checkStr(issues, body, 'name_ar', { min: 2, max: 140, trim: true }),
@@ -387,7 +415,7 @@ export function validateMayor(body) {
 }
 
 export function validateHistoryEntry(body) {
-  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  if (!isPlainObject(body)) return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
   const issues = [];
   return result(issues, {
     era_label_ar: checkStr(issues, body, 'era_label_ar', { min: 2, max: 100, trim: true }),
@@ -404,7 +432,7 @@ export function validateHistoryEntry(body) {
 }
 
 export function validateArchivePhoto(body) {
-  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  if (!isPlainObject(body)) return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
   const issues = [];
   return result(issues, {
     title_ar: checkStr(issues, body, 'title_ar', { min: 2, max: 160, trim: true }),
@@ -420,9 +448,9 @@ export function validateArchivePhoto(body) {
 }
 
 export function validateThenAndNow(body) {
-  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  if (!isPlainObject(body)) return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
   const issues = [];
-  const placeId = body.place_id == null || body.place_id === '' ? null : checkStr(issues, body, 'place_id', { min: 2, max: 64 });
+  const placeId = body.place_id == null || body.place_id === '' ? null : checkStr(issues, body, 'place_id', { min: 2, max: 64, trim: true });
   return result(issues, {
     title_ar: checkStr(issues, body, 'title_ar', { min: 2, max: 160, trim: true }),
     title_fr: checkStr(issues, body, 'title_fr', { min: 2, max: 160, trim: true }),
@@ -438,12 +466,15 @@ export function validateThenAndNow(body) {
 }
 
 export function validateAnnouncement(body) {
-  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  if (!isPlainObject(body)) return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
   const issues = [];
   const titleAr = checkStr(issues, body, 'title_ar', { min: 2, max: 60, trim: true });
   const titleFr = checkStr(issues, body, 'title_fr', { max: 60, trim: true, required: false, defaultVal: '' });
-  const startsRaw = body.starts_at == null || String(body.starts_at).trim() === '' ? null : checkStr(issues, body, 'starts_at', { max: 40, trim: true, required: false, defaultVal: null });
-  const endsRaw = body.ends_at == null || String(body.ends_at).trim() === '' ? null : checkStr(issues, body, 'ends_at', { max: 40, trim: true, required: false, defaultVal: null });
+  const startsRaw = checkOptionalDate(issues, body, 'starts_at');
+  const endsRaw = checkOptionalDate(issues, body, 'ends_at');
+  if (startsRaw && endsRaw && endsRaw.slice(0, 10) < startsRaw.slice(0, 10)) {
+    issues.push({ path: 'ends_at', message: 'ends_at must be on or after starts_at' });
+  }
   return result(issues, {
     title_ar: titleAr,
     title_fr: titleFr || titleAr,
@@ -457,12 +488,13 @@ export function validateAnnouncement(body) {
 }
 
 export function validateDirectoryItem(body) {
-  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  if (!isPlainObject(body)) return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
   const issues = [];
   const nameAr = checkStr(issues, body, 'name_ar', { min: 2, max: 140, trim: true });
   const nameFr = checkStr(issues, body, 'name_fr', { max: 140, trim: true, required: false, defaultVal: '' });
   const descAr = checkStr(issues, body, 'description_ar', { max: 800, trim: true, required: false, defaultVal: '' });
   const descFr = checkStr(issues, body, 'description_fr', { max: 800, trim: true, required: false, defaultVal: '' });
+  const phone = checkStr(issues, body, 'phone', { max: 30, trim: true, required: false, defaultVal: '', regex: PHONE_RE, msg: 'Invalid phone number' }) ?? '';
   return result(issues, {
     name_ar: nameAr,
     name_fr: nameFr || nameAr,
@@ -470,7 +502,7 @@ export function validateDirectoryItem(body) {
     description_ar: descAr,
     description_fr: descFr || descAr,
     address_ar: checkStr(issues, body, 'address_ar', { max: 200, trim: true, required: false, defaultVal: '' }),
-    phone: body.phone == null || String(body.phone).trim() === '' ? '' : checkStr(issues, body, 'phone', { max: 30, trim: true, regex: PHONE_RE }),
+    phone,
     opening_hours_ar: checkStr(issues, body, 'opening_hours_ar', { max: 140, trim: true, required: false, defaultVal: '' }),
     latitude: checkNum(issues, body, 'latitude', { min: 36.0, max: 38.0, nullable: true, required: false }),
     longitude: checkNum(issues, body, 'longitude', { min: 6.0, max: 9.0, nullable: true, required: false }),
@@ -480,7 +512,7 @@ export function validateDirectoryItem(body) {
 }
 
 export function validateOnboardingSlide(body) {
-  if (!body || typeof body !== 'object') return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
+  if (!isPlainObject(body)) return { ok: false, issues: [{ path: 'body', message: 'Invalid JSON object' }] };
   const issues = [];
   const badgeAr = checkStr(issues, body, 'badge_ar', { max: 60, trim: true, required: false, defaultVal: '' });
   const badgeFr = checkStr(issues, body, 'badge_fr', { max: 60, trim: true, required: false, defaultVal: '' });
@@ -488,7 +520,8 @@ export function validateOnboardingSlide(body) {
   const titleFr = checkStr(issues, body, 'title_fr', { max: 120, trim: true, required: false, defaultVal: '' });
   const bodyAr = checkStr(issues, body, 'body_ar', { max: 400, trim: true, required: false, defaultVal: '' });
   const bodyFr = checkStr(issues, body, 'body_fr', { max: 400, trim: true, required: false, defaultVal: '' });
-  const accentRaw = body.accent_color || 'azure';
+  const rawImgKey = checkStr(issues, body, 'image_key', { max: 80, trim: true, required: false, defaultVal: 'chetaibi_hero_baie', regex: IMAGE_KEY_RE });
+  const accentColor = body.accent_color === undefined ? 'azure' : checkEnum(issues, body, 'accent_color', ONBOARDING_ACCENTS);
   return result(issues, {
     badge_ar: badgeAr,
     badge_fr: badgeFr || badgeAr,
@@ -497,8 +530,8 @@ export function validateOnboardingSlide(body) {
     body_ar: bodyAr,
     body_fr: bodyFr || bodyAr,
     image_url: checkSafeUrl(issues, body, 'image_url', false),
-    image_key: checkStr(issues, body, 'image_key', { max: 80, required: false, defaultVal: 'chetaibi_hero_baie', regex: IMAGE_KEY_RE }),
-    accent_color: ONBOARDING_ACCENTS.has(accentRaw) ? accentRaw : 'azure',
+    image_key: rawImgKey || 'chetaibi_hero_baie',
+    accent_color: accentColor,
     sort_order: checkNum(issues, body, 'sort_order', { min: 0, max: 100, int: true, required: false, defaultVal: 1 }),
     is_published: checkBool(issues, body, 'is_published', true),
   });

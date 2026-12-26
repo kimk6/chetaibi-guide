@@ -294,9 +294,7 @@ fun MapScreen(
                                     .weight(1f)
                                     .height(46.dp),
                                 onClick = {
-                                    val label = Uri.encode(cleanTitle)
-                                    val uri = Uri.parse("geo:${selected.latitude},${selected.longitude}?q=${selected.latitude},${selected.longitude}($label)")
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                                    dz.chetaibi.guide.ui.util.SafeIntents.openGeo(context, selected.latitude, selected.longitude, cleanTitle, s.isArabic)
                                 },
                             ) {
                                 Icon(Icons.Default.Navigation, contentDescription = null, modifier = Modifier.size(18.dp), tint = palette.primaryDark)

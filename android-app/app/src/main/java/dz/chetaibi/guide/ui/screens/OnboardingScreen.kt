@@ -93,7 +93,7 @@ fun OnboardingScreen(
             state = pagerState,
             modifier = Modifier.fillMaxSize(),
         ) { page ->
-            val slide = activeSlides[page]
+            val slide = activeSlides.getOrNull(page) ?: return@HorizontalPager
             Box(modifier = Modifier.fillMaxSize()) {
                 PlaceMediaImage(
                     imageUrl = slide.imageUrl,

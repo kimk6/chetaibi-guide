@@ -258,7 +258,7 @@ fun EmergencyScreen(
                             Text(if (s.isArabic) c.descriptionAr else c.descriptionFr, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Button(
-                            onClick = { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${c.number}"))) },
+                            onClick = { dz.chetaibi.guide.ui.util.SafeIntents.openDialer(context, c.number, s.isArabic) },
                             colors = ButtonDefaults.buttonColors(containerColor = DangerRed),
                             shape = RoundedCornerShape(10.dp),
                         ) {
@@ -317,6 +317,7 @@ fun ReportScreen(
     var title by remember { mutableStateOf("") }
     var details by remember { mutableStateOf("") }
     var contact by remember { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -364,13 +365,16 @@ fun ReportScreen(
                     )
                 }
             }
-            OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text(s.reportFieldTitle) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            OutlinedTextField(value = details, onValueChange = { details = it }, label = { Text(s.reportFieldDetails) }, modifier = Modifier.fillMaxWidth(), minLines = 4)
-            OutlinedTextField(value = contact, onValueChange = { contact = it }, label = { Text(s.reportFieldContact) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(value = title, onValueChange = { title = it.take(140) }, label = { Text(s.reportFieldTitle) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(value = details, onValueChange = { details = it.take(2000) }, label = { Text(s.reportFieldDetails) }, modifier = Modifier.fillMaxWidth(), minLines = 4)
+            OutlinedTextField(value = contact, onValueChange = { contact = it.take(120) }, label = { Text(s.reportFieldContact) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Button(
-                enabled = title.trim().length >= 3 && details.trim().length >= 6,
+                enabled = !sending && title.trim().length >= 3 && details.trim().length >= 6,
                 onClick = {
+                    if (sending) return@Button
+                    sending = true
                     onSubmitReport(reportType, title, details, contact) { live ->
+                        sending = false
                         message = if (live) s.sentModeration else s.queuedOffline
                         title = ""
                         details = ""
@@ -650,6 +654,7 @@ fun SettingsScreen(
                     OutlinedButton(
                         onClick = {
                             scope.launch {
+                                dz.chetaibi.guide.ui.components.clearImageMemoryCache()
                                 withContext(Dispatchers.IO) {
                                     File(context.cacheDir, "osmdroid").deleteRecursively()
                                     File(context.cacheDir, "place_images").deleteRecursively()

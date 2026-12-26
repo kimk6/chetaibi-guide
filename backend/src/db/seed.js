@@ -478,6 +478,9 @@ function seedDatabase(db, bootstrapAdmin) {
   runInTransaction(db, () => {
     const existingAdmin = db.prepare('SELECT id FROM users WHERE email = ?').get(bootstrapAdmin.email.toLowerCase());
     if (!existingAdmin) {
+      if (!bootstrapAdmin.password || bootstrapAdmin.password.length < 10) {
+        throw new Error('BOOTSTRAP_ADMIN_PASSWORD must be set (min 10 chars) before seeding a new admin account in production.');
+      }
       const hash = bcrypt.hashSync(bootstrapAdmin.password, 10);
       db.prepare(`
         INSERT INTO users (id, email, full_name, password_hash, role, is_active, created_at, updated_at)

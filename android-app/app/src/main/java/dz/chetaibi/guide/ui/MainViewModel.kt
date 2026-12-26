@@ -36,7 +36,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val darkMode: StateFlow<Boolean> = prefs.darkMode.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
     val colorTheme: StateFlow<String> = prefs.colorTheme.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "azure")
     val seenAnnouncementIds: StateFlow<Set<String>> = prefs.seenAnnouncementIds.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
-    val onboardingDone: StateFlow<Boolean> = prefs.onboardingDone.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+    val onboardingDone: StateFlow<Boolean?> = prefs.onboardingDone.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val categories: StateFlow<List<CategoryEntity>> = repo.categories.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val places: StateFlow<List<PlaceEntity>> = repo.places.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -123,6 +123,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun loadPlaceReviews(placeId: String) {
+        _liveReviews.value = emptyList()
         viewModelScope.launch {
             _liveReviews.value = repo.fetchLiveReviews(placeId)
         }

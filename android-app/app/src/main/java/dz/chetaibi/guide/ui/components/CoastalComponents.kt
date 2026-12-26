@@ -96,16 +96,92 @@ fun categoryIcon(iconKey: String): ImageVector = when (iconKey) {
     else -> Icons.Default.Place
 }
 
-private object ImageMemoryCache {
-    val lru = object : LruCache<String, Bitmap>(24) {}
+private const val MAX_IMAGE_BYTES = 10L * 1024L * 1024L
+private const val MAX_IMAGE_DIMENSION_PX = 1280
+private const val MAX_DISK_CACHE_BYTES = 60L * 1024L * 1024L
+
+internal object ImageMemoryCache {
+    private val maxKb = (Runtime.getRuntime().maxMemory() / 1024L / 8L).toInt().coerceIn(8 * 1024, 32 * 1024)
+    val lru = object : LruCache<String, Bitmap>(maxKb) {
+        override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
+    }
+}
+
+fun clearImageMemoryCache() {
+    ImageMemoryCache.lru.evictAll()
 }
 
 fun resolveRemoteImageUrl(serverApiBase: String, relativeOrAbsolute: String): String {
     val trimmed = relativeOrAbsolute.trim()
     if (trimmed.isEmpty()) return ""
-    if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) return trimmed
+    if (trimmed.startsWith("https://")) return trimmed
+    if (trimmed.startsWith("http://")) {
+        return try {
+            val host = URL(trimmed).host.lowercase()
+            if (host == "localhost" || host == "127.0.0.1" || host == "10.0.2.2") trimmed else ""
+        } catch (_: Exception) {
+            ""
+        }
+    }
+    if (trimmed.contains("..") || trimmed.contains("\\")) return ""
     val origin = serverApiBase.substringBefore("/api/").trimEnd('/')
+    if (!origin.startsWith("https://") && !origin.startsWith("http://localhost") && !origin.startsWith("http://127.0.0.1") && !origin.startsWith("http://10.0.2.2")) {
+        return ""
+    }
     return if (trimmed.startsWith("/")) "$origin$trimmed" else "$origin/$trimmed"
+}
+
+private fun decodeSampledBitmap(bytes: ByteArray, maxDim: Int = MAX_IMAGE_DIMENSION_PX): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (bounds.outWidth / sample > maxDim || bounds.outHeight / sample > maxDim) {
+        sample *= 2
+    }
+    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+}
+
+private fun decodeSampledFile(file: File, maxDim: Int = MAX_IMAGE_DIMENSION_PX): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.absolutePath, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (bounds.outWidth / sample > maxDim || bounds.outHeight / sample > maxDim) {
+        sample *= 2
+    }
+    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+    return BitmapFactory.decodeFile(file.absolutePath, opts)
+}
+
+private fun readStreamCapped(stream: java.io.InputStream, maxBytes: Long): ByteArray? {
+    val out = java.io.ByteArrayOutputStream()
+    val buf = ByteArray(16 * 1024)
+    var total = 0L
+    while (true) {
+        val n = stream.read(buf)
+        if (n <= 0) break
+        total += n
+        if (total > maxBytes) return null
+        out.write(buf, 0, n)
+    }
+    return out.toByteArray()
+}
+
+private fun pruneDiskCacheIfNeeded(cacheDir: File) {
+    try {
+        val files = cacheDir.listFiles() ?: return
+        var total = files.sumOf { it.length() }
+        if (total <= MAX_DISK_CACHE_BYTES) return
+        files.sortBy { it.lastModified() }
+        for (f in files) {
+            if (total <= MAX_DISK_CACHE_BYTES * 3 / 4) break
+            val len = f.length()
+            if (f.delete()) total -= len
+        }
+    } catch (_: Exception) {
+    }
 }
 
 /**
@@ -132,6 +208,7 @@ fun PlaceMediaImage(
     LaunchedEffect(resolvedUrl) {
         if (resolvedUrl.isEmpty() || bitmap != null) return@LaunchedEffect
         val loaded = withContext(Dispatchers.IO) {
+            var conn: HttpURLConnection? = null
             try {
                 val hash = MessageDigest.getInstance("SHA-256")
                     .digest(resolvedUrl.toByteArray())
@@ -139,22 +216,35 @@ fun PlaceMediaImage(
                     .take(24)
                 val cacheDir = File(context.cacheDir, "place_images").apply { mkdirs() }
                 val cachedFile = File(cacheDir, "$hash.img")
-                if (cachedFile.exists() && cachedFile.length() > 0) {
-                    BitmapFactory.decodeFile(cachedFile.absolutePath)
-                } else {
-                    val conn = (URL(resolvedUrl).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 5000
-                        readTimeout = 8000
-                        instanceFollowRedirects = true
-                    }
-                    if (conn.responseCode == 200) {
-                        val bytes = conn.inputStream.use { it.readBytes() }
-                        cachedFile.writeBytes(bytes)
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                    } else null
+                if (cachedFile.exists() && cachedFile.length() in 1..MAX_IMAGE_BYTES) {
+                    val decoded = decodeSampledFile(cachedFile)
+                    if (decoded != null) return@withContext decoded
+                    cachedFile.delete()
                 }
+                conn = (URL(resolvedUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 5000
+                    readTimeout = 8000
+                    instanceFollowRedirects = true
+                }
+                if (conn.responseCode == 200) {
+                    val contentLength = conn.contentLengthLong
+                    if (contentLength > MAX_IMAGE_BYTES) return@withContext null
+                    val finalUrl = conn.url?.toString() ?: resolvedUrl
+                    if (!finalUrl.startsWith("https://") && !resolvedUrl.startsWith("http://localhost") && !resolvedUrl.startsWith("http://127.0.0.1") && !resolvedUrl.startsWith("http://10.0.2.2")) {
+                        return@withContext null
+                    }
+                    val bytes = conn.inputStream.use { readStreamCapped(it, MAX_IMAGE_BYTES) } ?: return@withContext null
+                    val decoded = decodeSampledBitmap(bytes) ?: return@withContext null
+                    pruneDiskCacheIfNeeded(cacheDir)
+                    val tmpFile = File(cacheDir, "$hash.tmp")
+                    tmpFile.writeBytes(bytes)
+                    tmpFile.renameTo(cachedFile)
+                    decoded
+                } else null
             } catch (_: Exception) {
                 null
+            } finally {
+                conn?.disconnect()
             }
         }
         if (loaded != null) {

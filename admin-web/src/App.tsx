@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, type FormEvent } from 'react';
+import { useEffect, useRef, useState, useCallback, type FormEvent } from 'react';
 import {
   addPlaceMedia,
   apiRequest,
@@ -6,6 +6,7 @@ import {
   getToken,
   resolveMediaUrl,
   setToken,
+  setUnauthorizedHandler,
   updatePlaceLocation,
   uploadImage,
   uploadPlaceCover,
@@ -203,9 +204,22 @@ export default function App() {
     document.documentElement.dir = 'rtl';
   }, []);
 
+  const toastTimerRef = useRef<number | null>(null);
   const showToast = useCallback((kind: 'ok' | 'err', text: string) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
     setToast({ kind, text });
-    window.setTimeout(() => setToast(null), 5000);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 5000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    };
   }, []);
 
   const loadAllData = useCallback(async (currentUser: AdminUser) => {
@@ -252,6 +266,14 @@ export default function App() {
       setUsers(uRes.items);
       setAuditLogs(aRes.items);
     }
+  }, []);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setUser(null);
+      setLoginError('انتهت صلاحية الجلسة أو تم تغيير الصلاحيات. يرجى تسجيل الدخول مجدداً.');
+    });
+    return () => setUnauthorizedHandler(null);
   }, []);
 
   useEffect(() => {
@@ -909,9 +931,14 @@ export default function App() {
                                   type="button"
                                   className="btn btn-danger btn-sm"
                                   onClick={async () => {
-                                    await apiRequest(`/admin/events/${ev.id}`, { method: 'DELETE' });
-                                    await loadAllData(user);
-                                    showToast('ok', t.savedOk);
+                                    if (!window.confirm('هل أنت متأكد من حذف هذه الفعالية؟')) return;
+                                    try {
+                                      await apiRequest(`/admin/events/${ev.id}`, { method: 'DELETE' });
+                                      await loadAllData(user);
+                                      showToast('ok', t.savedOk);
+                                    } catch (err) {
+                                      showToast('err', err instanceof Error ? err.message : 'تعذر حذف الفعالية');
+                                    }
                                   }}
                                 >
                                   {t.delete}

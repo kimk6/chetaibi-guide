@@ -659,9 +659,8 @@ private fun MunicipalityOverviewContent(
                                 if (profile.latitude != null && profile.longitude != null) {
                                     Button(
                                         onClick = {
-                                            val label = Uri.encode(if (s.isArabic) profile.nameAr else profile.nameFr)
-                                            val uri = Uri.parse("geo:${profile.latitude},${profile.longitude}?q=${profile.latitude},${profile.longitude}($label)")
-                                            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                                            val label = if (s.isArabic) profile.nameAr else profile.nameFr
+                                            dz.chetaibi.guide.ui.util.SafeIntents.openGeo(context, profile.latitude, profile.longitude, label, s.isArabic)
                                         },
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = palette.primaryDark,
@@ -686,7 +685,7 @@ private fun MunicipalityOverviewContent(
                                 if (profile.email.isNotBlank()) {
                                     OutlinedButton(
                                         onClick = {
-                                            context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${profile.email}")))
+                                            dz.chetaibi.guide.ui.util.SafeIntents.openEmail(context, profile.email, s.isArabic)
                                         },
                                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                         shape = RoundedCornerShape(14.dp),
@@ -714,7 +713,7 @@ private fun MunicipalityOverviewContent(
                                 if (profile.phone.isNotBlank()) {
                                     OutlinedButton(
                                         onClick = {
-                                            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${profile.phone}")))
+                                            dz.chetaibi.guide.ui.util.SafeIntents.openDialer(context, profile.phone, s.isArabic)
                                         },
                                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                         shape = RoundedCornerShape(14.dp),

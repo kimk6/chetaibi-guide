@@ -35,7 +35,7 @@ class AppPreferences(private val context: Context) {
         if (raw.isBlank()) emptySet() else raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
     }
     val onboardingDone: Flow<Boolean> = context.dataStore.data.map { it[KEY_ONBOARDING_DONE] ?: false }
-    val lastSyncVersion: Flow<Int> = context.dataStore.data.map { it[KEY_LAST_SYNC_VERSION] ?: 1 }
+    val lastSyncVersion: Flow<Int> = context.dataStore.data.map { it[KEY_LAST_SYNC_VERSION] ?: 0 }
     val lastSyncTime: Flow<String> = context.dataStore.data.map { it[KEY_LAST_SYNC_TIME] ?: "" }
     val serverUrl: Flow<String> = context.dataStore.data.map {
         dz.chetaibi.guide.BuildConfig.API_BASE_URL
@@ -64,9 +64,10 @@ class AppPreferences(private val context: Context) {
     suspend fun markAnnouncementSeen(id: String) {
         context.dataStore.edit { prefs ->
             val current = (prefs[KEY_SEEN_ANNOUNCEMENTS] ?: "")
-                .split(",").map { it.trim() }.filter { it.isNotEmpty() }.toMutableSet()
+                .split(",").map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+            current.remove(id)
             current.add(id)
-            prefs[KEY_SEEN_ANNOUNCEMENTS] = current.take(120).joinToString(",")
+            prefs[KEY_SEEN_ANNOUNCEMENTS] = current.takeLast(120).joinToString(",")
         }
     }
 

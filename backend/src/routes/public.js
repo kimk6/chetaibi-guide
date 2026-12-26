@@ -94,8 +94,9 @@ function createPublicRouter(db) {
       clauses.push('p.is_featured = 1');
     }
     if (q && typeof q === 'string' && q.trim().length > 0) {
-      const like = `%${q.trim()}%`;
-      clauses.push('(p.name_ar LIKE ? OR p.name_fr LIKE ? OR p.summary_ar LIKE ? OR p.summary_fr LIKE ?)');
+      const escaped = q.trim().slice(0, 100).replace(/[\\%_]/g, '\\$&');
+      const like = `%${escaped}%`;
+      clauses.push("(p.name_ar LIKE ? ESCAPE '\\' OR p.name_fr LIKE ? ESCAPE '\\' OR p.summary_ar LIKE ? ESCAPE '\\' OR p.summary_fr LIKE ? ESCAPE '\\')");
       params.push(like, like, like, like);
     }
 

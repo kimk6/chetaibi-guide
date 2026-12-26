@@ -29,6 +29,8 @@ const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'http://localhost:5173,ht
   .map((s) => s.trim())
   .filter(Boolean);
 
+const bootstrapAdminPassword = process.env.BOOTSTRAP_ADMIN_PASSWORD || (nodeEnv === 'production' ? '' : 'ChangeMe@Chetaibi2026!');
+
 module.exports = {
   port: Number(process.env.PORT || 4000),
   nodeEnv,
@@ -39,7 +41,7 @@ module.exports = {
   allowedOrigins,
   bootstrapAdmin: {
     email: process.env.BOOTSTRAP_ADMIN_EMAIL || 'admin@chetaibi-guide.dz',
-    password: process.env.BOOTSTRAP_ADMIN_PASSWORD || 'ChangeMe@Chetaibi2026!',
+    password: bootstrapAdminPassword,
     fullName: process.env.BOOTSTRAP_ADMIN_NAME || 'مدير دليل شطايبي',
   },
 };

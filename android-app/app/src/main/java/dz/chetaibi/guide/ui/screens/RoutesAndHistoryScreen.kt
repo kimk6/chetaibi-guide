@@ -138,7 +138,7 @@ fun RoutesAndHistoryScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    StatusPill("${itn.distanceKm} ${s.kmUnit}", palette.primary.copy(alpha = 0.14f), palette.primaryDark)
+                                    StatusPill("${itn.distanceKm} ${s.kmUnit}", palette.primary.copy(alpha = 0.14f), MaterialTheme.colorScheme.primary)
                                     StatusPill("${itn.durationMinutes} ${s.minUnit}", palette.emerald.copy(alpha = 0.14f), palette.emerald)
                                     StatusPill("${stops.size} ${s.stopsLabel}", palette.accent.copy(alpha = 0.14f), palette.accent)
                                 }

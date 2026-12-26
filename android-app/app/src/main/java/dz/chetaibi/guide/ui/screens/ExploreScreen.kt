@@ -456,7 +456,7 @@ fun ExploreScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .springClickable(scaleDown = 0.94f) {
-                                                runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$num"))) }
+                                                dz.chetaibi.guide.ui.util.SafeIntents.openDialer(context, num, s.isArabic)
                                             },
                                     ) {
                                         Column(
@@ -667,7 +667,7 @@ private fun DirectoryItemCard(entry: DirectoryItemEntity, s: AppStrings) {
                                 modifier = Modifier
                                     .height(34.dp)
                                     .springClickable(scaleDown = 0.95f) {
-                                        runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${entry.phone.trim()}"))) }
+                                        dz.chetaibi.guide.ui.util.SafeIntents.openDialer(context, entry.phone, s.isArabic)
                                     },
                             ) {
                                 Row(
@@ -675,11 +675,11 @@ private fun DirectoryItemCard(entry: DirectoryItemEntity, s: AppStrings) {
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                                 ) {
-                                    Icon(Icons.Default.Call, contentDescription = null, tint = palette.primaryDark, modifier = Modifier.size(15.dp))
+                                    Icon(Icons.Default.Call, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
                                     Text(
                                         text = if (s.isArabic) "اتصال" else "Appeler",
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = palette.primaryDark,
+                                        color = MaterialTheme.colorScheme.primary,
                                         fontWeight = FontWeight.ExtraBold,
                                         maxLines = 1,
                                         softWrap = false,
@@ -688,7 +688,7 @@ private fun DirectoryItemCard(entry: DirectoryItemEntity, s: AppStrings) {
                                         Text(
                                             text = "· ${entry.phone}",
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = palette.primaryDark,
+                                            color = MaterialTheme.colorScheme.primary,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
                                             softWrap = false,
@@ -707,8 +707,7 @@ private fun DirectoryItemCard(entry: DirectoryItemEntity, s: AppStrings) {
                                 modifier = Modifier
                                     .height(34.dp)
                                     .springClickable(scaleDown = 0.95f) {
-                                        val uri = Uri.parse("geo:$lat,$lng?q=$lat,$lng(${Uri.encode(title)})")
-                                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                                        dz.chetaibi.guide.ui.util.SafeIntents.openGeo(context, lat, lng, title, s.isArabic)
                                     },
                             ) {
                                 Row(

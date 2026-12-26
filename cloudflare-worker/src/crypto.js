@@ -5,6 +5,9 @@ const TEXT_ENCODER = new TextEncoder();
 const TEXT_DECODER = new TextDecoder();
 const PBKDF2_ITERATIONS = 100000;
 const JWT_EXPIRES_SECONDS = 60 * 60 * 12; // 12 hours
+// Precomputed valid PBKDF2-SHA256 dummy hash (salt + 32-byte digest) for constant-work login checks
+const DUMMY_PASSWORD_HASH =
+  'pbkdf2$100000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
 
 function bytesToBase64Url(bytes) {
   let binary = '';
@@ -52,6 +55,9 @@ function constantTimeEqual(a, b) {
 }
 
 export async function hashPassword(password) {
+  if (typeof password !== 'string' || password.length === 0) {
+    throw new Error('Password must be a non-empty string.');
+  }
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const keyMaterial = await crypto.subtle.importKey(
     'raw',
@@ -69,7 +75,7 @@ export async function hashPassword(password) {
 }
 
 export async function verifyPassword(password, storedHash) {
-  if (!storedHash || typeof storedHash !== 'string') return false;
+  if (typeof password !== 'string' || !storedHash || typeof storedHash !== 'string') return false;
   const parts = storedHash.split('$');
   if (parts.length !== 4 || parts[0] !== 'pbkdf2') return false;
   const iterations = Number.parseInt(parts[1], 10);
@@ -82,6 +88,7 @@ export async function verifyPassword(password, storedHash) {
   } catch {
     return false;
   }
+  if (salt.length < 16 || expected.length !== 32) return false;
   const keyMaterial = await crypto.subtle.importKey(
     'raw',
     TEXT_ENCODER.encode(password),
@@ -95,6 +102,18 @@ export async function verifyPassword(password, storedHash) {
     expected.length * 8
   );
   return constantTimeEqual(new Uint8Array(bits), expected);
+}
+
+/**
+ * Runs a real PBKDF2 derivation against a dummy hash when an account doesn't exist
+ * or is inactive, preventing email enumeration via response timing.
+ */
+export async function burnDummyPasswordCheck(password) {
+  try {
+    await verifyPassword(typeof password === 'string' ? password : '', DUMMY_PASSWORD_HASH);
+  } catch {
+    // Ignore errors from dummy verification
+  }
 }
 
 async function importHmacKey(secret, usages) {
@@ -122,7 +141,8 @@ export async function signJwt(payload, secret, expiresInSeconds = JWT_EXPIRES_SE
 }
 
 export async function verifyJwt(token, secret) {
-  if (!secret || !token || typeof token !== 'string') return null;
+  if (!secret || secret.length < 32 || !token || typeof token !== 'string') return null;
+  if (token.length > 4096) return null;
   const parts = token.split('.');
   if (parts.length !== 3) return null;
   const [headerB64, payloadB64, sigB64] = parts;
@@ -132,7 +152,8 @@ export async function verifyJwt(token, secret) {
   } catch {
     return null;
   }
-  if (header?.alg !== 'HS256') return null;
+  if (!header || header.alg !== 'HS256') return null;
+  if (header.typ !== undefined && header.typ !== 'JWT') return null;
 
   let sigBytes;
   try {
@@ -155,8 +176,11 @@ export async function verifyJwt(token, secret) {
   } catch {
     return null;
   }
+  if (!payload || typeof payload !== 'object') return null;
   const now = Math.floor(Date.now() / 1000);
-  if (typeof payload.exp !== 'number' || payload.exp <= now) return null;
+  if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp) || payload.exp <= now) return null;
+  if (typeof payload.iat !== 'number' || !Number.isFinite(payload.iat) || payload.iat > now + 60) return null;
+  if (payload.exp - payload.iat > JWT_EXPIRES_SECONDS + 3600) return null;
   if (typeof payload.sub !== 'string' || !payload.sub) return null;
   return payload;
 }
