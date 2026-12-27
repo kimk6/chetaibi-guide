@@ -29,6 +29,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Collections
+import com.google.gson.Gson
+import com.google.gson.JsonArray
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.BeachAccess
 import androidx.compose.material.icons.filled.Landscape
@@ -363,6 +366,19 @@ fun SwimStatusBadge(status: String, s: AppStrings) {
     StatusPill(label, bg, fg)
 }
 
+private val sharedGson = Gson()
+
+fun detectBeachType(place: PlaceEntity): String? {
+    if (place.categoryId != "cat-beaches") return null
+    val text = "${place.nameAr} ${place.nameFr} ${place.summaryAr} ${place.summaryFr} ${place.descriptionAr} ${place.descriptionFr}".lowercase()
+    return when {
+        text.contains("رملي") || text.contains("رمال") || text.contains("sable") -> "sandy"
+        text.contains("صخري") || text.contains("صخور") || text.contains("rocheux") || text.contains("roche") -> "rocky"
+        text.contains("حصوي") || text.contains("حصى") || text.contains("galets") || text.contains("مختلط") || text.contains("mixte") -> "pebble"
+        else -> null
+    }
+}
+
 @Composable
 fun PlaceCard(
     place: PlaceEntity,
@@ -387,6 +403,17 @@ fun PlaceCard(
     }
     val isExcursion = place.id == "plc-cap-de-fer" || place.nameAr.contains("رحلة مجاورة")
     val inSwimSeason = dz.chetaibi.guide.ui.util.ChetaibiSeason.isSwimmingSeasonNow()
+    val mediaCount = remember(place.mediaJson) {
+        if (place.mediaJson.isBlank() || place.mediaJson.trim() == "[]") 0
+        else try {
+            sharedGson.fromJson(place.mediaJson, JsonArray::class.java)?.size() ?: 0
+        } catch (_: Exception) {
+            0
+        }
+    }
+    val beachType = remember(place.id, place.categoryId, place.nameAr, place.nameFr, place.summaryAr, place.summaryFr, place.descriptionAr, place.descriptionFr) {
+        detectBeachType(place)
+    }
 
     Card(
         modifier = modifier
@@ -500,6 +527,36 @@ fun PlaceCard(
                         }
                     }
                 }
+
+                // Bottom-End: Album count badge when multiple photos exist
+                if (mediaCount > 1) {
+                    Surface(
+                        color = Color(0xFF061E29).copy(alpha = 0.68f),
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(12.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Collections,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = mediaCount.toString(),
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
             }
 
             Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -519,6 +576,29 @@ fun PlaceCard(
                     if (inSwimSeason && place.swimmingStatus != "not_applicable") {
                         Spacer(Modifier.width(8.dp))
                         SwimStatusBadge(place.swimmingStatus, s)
+                    }
+                    if (place.categoryId == "cat-beaches" && beachType != null) {
+                        Spacer(Modifier.width(6.dp))
+                        val beachLabel = when (beachType) {
+                            "sandy" -> if (s.isArabic) "رملي" else "Sable"
+                            "rocky" -> if (s.isArabic) "صخري" else "Rocheux"
+                            "pebble" -> if (s.isArabic) "حصوي" else "Galets"
+                            else -> ""
+                        }
+                        if (beachLabel.isNotEmpty()) {
+                            Surface(
+                                color = palette.primary.copy(alpha = 0.12f),
+                                shape = RoundedCornerShape(999.dp),
+                            ) {
+                                Text(
+                                    text = beachLabel,
+                                    color = palette.primary,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                )
+                            }
+                        }
                     }
                 }
                 Text(
