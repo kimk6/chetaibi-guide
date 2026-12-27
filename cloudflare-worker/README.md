@@ -41,5 +41,4 @@ gradle assembleDebug -PAPI_BASE_URL=https://chetaibi-guide.abdelhakim-kassis.wor
 - لا ترفع أبداً `JWT_SECRET` أو كلمات المرور إلى Git.
 - لتدوير السر: `npx wrangler secret put JWT_SECRET`.
 - لتغيير كلمة سر المدير، يمكن فعل ذلك من لوحة التحكم (تبويب المستخدمين ← تحديث كلمة المرور).
-
-.
+'
