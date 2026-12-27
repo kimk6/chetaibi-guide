@@ -36,6 +36,59 @@ import { ItinerariesTab } from './components/ItinerariesTab';
 import { OnboardingTab } from './components/OnboardingTab';
 
 type Tab = 'dashboard' | 'onboarding' | 'announcements' | 'directory' | 'map' | 'places' | 'municipality' | 'mayors' | 'history' | 'then_now' | 'itineraries' | 'events' | 'emergency' | 'reviews' | 'reports' | 'users' | 'audit';
+type BeachSurface = '' | 'sandy' | 'rocky' | 'pebble';
+
+const VALID_TABS: readonly Tab[] = [
+  'dashboard',
+  'onboarding',
+  'announcements',
+  'directory',
+  'map',
+  'places',
+  'municipality',
+  'mayors',
+  'history',
+  'then_now',
+  'itineraries',
+  'events',
+  'emergency',
+  'reviews',
+  'reports',
+  'users',
+  'audit',
+];
+
+function readTabFromHash(): Tab {
+  if (typeof window === 'undefined') return 'dashboard';
+  const raw = window.location.hash.replace(/^#\/?/, '').trim() as Tab;
+  return VALID_TABS.includes(raw) ? raw : 'dashboard';
+}
+
+function detectBeachSurfaceFromText(text: string): BeachSurface {
+  const s = (text || '').toLowerCase();
+  if (!s) return '';
+  if (s.includes('حصوي') || s.includes('حصى') || s.includes('مختلط') || s.includes('galet') || s.includes('pebble')) {
+    return 'pebble';
+  }
+  if (s.includes('صخري') || s.includes('صخور') || s.includes('roche') || s.includes('rocky')) {
+    return 'rocky';
+  }
+  if (s.includes('رملي') || s.includes('رمال') || s.includes('sable') || s.includes('sandy')) {
+    return 'sandy';
+  }
+  return '';
+}
+
+function applyBeachSurfaceTag(summary: string, surface: BeachSurface): string {
+  const cleaned = summary
+    .replace(/\s*·?\s*(شاطئ\s+)?(رملي|صخري|حصوي(?:\s+ومختلط)?)\s*$/u, '')
+    .replace(/\s*\((?:شاطئ\s+)?(رملي|صخري|حصوي(?:\s+ومختلط)?)\)\s*/gu, ' ')
+    .trim();
+  if (!surface) return cleaned;
+  const label = surface === 'sandy' ? 'شاطئ رملي' : surface === 'rocky' ? 'شاطئ صخري' : 'شاطئ حصوي ومختلط';
+  if (detectBeachSurfaceFromText(cleaned) === surface) return cleaned;
+  return cleaned ? `${cleaned} · ${label}` : label;
+}
 
 interface Stats {
   sync: { global_version: number; last_changed_at: string };
@@ -156,7 +209,28 @@ export default function App() {
   const [loginError, setLoginError] = useState('');
   const [loginBusy, setLoginBusy] = useState(false);
 
-  const [tab, setTab] = useState<Tab>('dashboard');
+    const [tab, setTab] = useState<Tab>(() => readTabFromHash());
+  const [placeCatFilter, setPlaceCatFilter] = useState('all');
+  const [navSearch, setNavSearch] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+  const [beachSurface, setBeachSurface] = useState<BeachSurface>('');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (window.location.hash !== `#${tab}`) {
+      window.history.replaceState(null, '', `#${tab}`);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [tab]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onHashChange = () => {
+      setTab(readTabFromHash());
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [search, setSearch] = useState('');
@@ -323,6 +397,7 @@ export default function App() {
     setEditingPlaceId(null);
     setPlaceGallery([]);
     setModalError('');
+    setBeachSurface('');
     setPlaceForm(
       lat != null && lng != null
         ? emptyPlaceForm(String(lat), String(lng), true)
@@ -335,6 +410,7 @@ export default function App() {
     setEditingPlaceId(p.id);
     setPlaceGallery(p.media || []);
     setModalError('');
+    setBeachSurface(p.category_id === 'cat-beaches' ? detectBeachSurfaceFromText(`${p.summary_ar} ${p.description_ar}`) : '');
     setPlaceForm({
       category_id: p.category_id,
       slug: p.slug,
@@ -375,6 +451,7 @@ export default function App() {
         .replace(/^-|-$/g, '');
       const payload = {
         ...placeForm,
+        summary_ar: placeForm.category_id === 'cat-beaches' ? applyBeachSurfaceTag(placeForm.summary_ar, beachSurface) : placeForm.summary_ar,
         name_fr: placeForm.name_fr.trim().length >= 2 ? placeForm.name_fr.trim() : placeForm.name_ar.trim(),
         summary_fr: placeForm.summary_fr.trim().length >= 4 ? placeForm.summary_fr.trim() : placeForm.summary_ar.trim(),
         description_fr: placeForm.description_fr.trim().length >= 10 ? placeForm.description_fr.trim() : placeForm.description_ar.trim(),
@@ -657,30 +734,34 @@ export default function App() {
   const canEdit = user.role === 'super_admin' || user.role === 'editor';
   const isSuper = user.role === 'super_admin';
 
-  const navItems: { key: Tab; label: string; badge?: number; superOnly?: boolean }[] = [
-    { key: 'dashboard', label: t.navDashboard },
-    { key: 'onboarding', label: 'شاشة البداية', badge: onboardingSlides.length },
-    { key: 'announcements', label: 'إعلانات البلدية', badge: announcements.length },
-    { key: 'directory', label: 'دليل شطايبي', badge: directoryItems.length },
-    { key: 'map', label: t.navMap },
-    { key: 'places', label: t.navPlaces, badge: stats?.counts.pendingCheckPlaces || 0 },
-    { key: 'municipality', label: 'مقر البلدية' },
-    { key: 'mayors', label: 'رؤساء البلدية', badge: mayors.length },
-    { key: 'history', label: 'التاريخ والأرشيف' },
-    { key: 'then_now', label: 'بين الأمس واليوم', badge: thenAndNow.length },
-    { key: 'itineraries', label: t.navItineraries },
-    { key: 'events', label: t.navEvents },
-    { key: 'emergency', label: t.navEmergency },
-    { key: 'reviews', label: t.navReviews, badge: stats?.counts.pendingReviews || 0 },
-    { key: 'reports', label: t.navReports, badge: stats?.counts.openReports || 0 },
-    { key: 'users', label: t.navUsers, superOnly: true },
-    { key: 'audit', label: t.navAudit, superOnly: true },
+  const navGroups = ['عام', 'المحتوى والأماكن', 'البلدية والتراث', 'المجتمع والإدارة'];
+  const navItems: { key: Tab; label: string; icon: string; group: string; badge?: number; superOnly?: boolean }[] = [
+    { key: 'dashboard', label: t.navDashboard, icon: '📊', group: 'عام' },
+    { key: 'onboarding', label: 'شاشة البداية', icon: '✨', group: 'عام', badge: onboardingSlides.length },
+    { key: 'announcements', label: 'إعلانات البلدية', icon: '📢', group: 'عام', badge: announcements.length },
+    { key: 'map', label: t.navMap, icon: '🗺️', group: 'المحتوى والأماكن' },
+    { key: 'places', label: t.navPlaces, icon: '📍', group: 'المحتوى والأماكن', badge: stats?.counts.pendingCheckPlaces || 0 },
+    { key: 'directory', label: 'دليل شطايبي', icon: '📒', group: 'المحتوى والأماكن', badge: directoryItems.length },
+    { key: 'itineraries', label: t.navItineraries, icon: '🧭', group: 'المحتوى والأماكن' },
+    { key: 'events', label: t.navEvents, icon: '📅', group: 'المحتوى والأماكن' },
+    { key: 'municipality', label: 'مقر البلدية', icon: '🏛️', group: 'البلدية والتراث' },
+    { key: 'mayors', label: 'رؤساء البلدية', icon: '👤', group: 'البلدية والتراث', badge: mayors.length },
+    { key: 'history', label: 'التاريخ والأرشيف', icon: '📜', group: 'البلدية والتراث' },
+    { key: 'then_now', label: 'بين الأمس واليوم', icon: '🕰️', group: 'البلدية والتراث', badge: thenAndNow.length },
+    { key: 'emergency', label: t.navEmergency, icon: '🚨', group: 'المجتمع والإدارة' },
+    { key: 'reviews', label: t.navReviews, icon: '⭐', group: 'المجتمع والإدارة', badge: stats?.counts.pendingReviews || 0 },
+    { key: 'reports', label: t.navReports, icon: '🚩', group: 'المجتمع والإدارة', badge: stats?.counts.openReports || 0 },
+    { key: 'users', label: t.navUsers, icon: '👥', group: 'المجتمع والإدارة', superOnly: true },
+    { key: 'audit', label: t.navAudit, icon: '🛡️', group: 'المجتمع والإدارة', superOnly: true },
   ];
 
   const filteredPlaces = places.filter((p) => {
+    if (placeCatFilter === 'featured' && !p.is_featured) return false;
+    if (placeCatFilter === 'pending' && p.verification_status !== 'pending_field_check') return false;
+    if (placeCatFilter !== 'all' && placeCatFilter !== 'featured' && placeCatFilter !== 'pending' && p.category_id !== placeCatFilter) return false;
     const q = search.trim().toLowerCase();
     if (!q) return true;
-    return p.name_ar.toLowerCase().includes(q) || p.slug.toLowerCase().includes(q);
+    return p.name_ar.toLowerCase().includes(q) || p.name_fr.toLowerCase().includes(q) || p.slug.toLowerCase().includes(q);
   });
 
   const catName = (id: string) => {
@@ -700,22 +781,48 @@ export default function App() {
           </div>
         </div>
 
+        <div className="sidebar-search">
+          <input
+            type="search"
+            placeholder="بحث سريع في القائمة..."
+            value={navSearch}
+            onChange={(e) => setNavSearch(e.target.value)}
+            aria-label="بحث في القائمة الجانبية"
+          />
+        </div>
+
         <nav aria-label={t.brandSubtitle}>
-          <ul className="nav-list">
-            {navItems.filter((n) => !n.superOnly || isSuper).map((item) => (
-              <li key={item.key}>
-                <button
-                  type="button"
-                  className={`nav-btn ${tab === item.key ? 'active' : ''}`}
-                  aria-current={tab === item.key ? 'page' : undefined}
-                  onClick={() => { setTab(item.key); setDrawerOpen(false); }}
-                >
-                  <span>{item.label}</span>
-                  {item.badge ? <span className="nav-count">{item.badge}</span> : null}
-                </button>
-              </li>
-            ))}
-          </ul>
+          {navGroups.map((group) => {
+            const q = navSearch.trim().toLowerCase();
+            const groupItems = navItems.filter(
+              (n) =>
+                n.group === group &&
+                (!n.superOnly || isSuper) &&
+                (!q || n.label.toLowerCase().includes(q) || n.key.toLowerCase().includes(q))
+            );
+            if (groupItems.length === 0) return null;
+            return (
+              <div key={group} className="nav-group">
+                <div className="nav-group-title">{group}</div>
+                <ul className="nav-list">
+                  {groupItems.map((item) => (
+                    <li key={item.key}>
+                      <button
+                        type="button"
+                        className={`nav-btn ${tab === item.key ? 'active' : ''}`}
+                        aria-current={tab === item.key ? 'page' : undefined}
+                        onClick={() => { setTab(item.key); setDrawerOpen(false); }}
+                      >
+                        <span className="nav-icon" aria-hidden="true">{item.icon}</span>
+                        <span>{item.label}</span>
+                        {item.badge ? <span className="nav-count">{item.badge}</span> : null}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
         </nav>
 
         <div className="sidebar-footer">
@@ -752,10 +859,16 @@ export default function App() {
             <button
               type="button"
               className="btn btn-outline btn-sm topbar-refresh-btn"
-              onClick={() => void loadAllData(user).then(() => showToast('ok', 'تم تحديث البيانات'))}
+              disabled={refreshing}
+              onClick={() => {
+                setRefreshing(true);
+                void loadAllData(user)
+                  .then(() => showToast('ok', 'تم تحديث البيانات'))
+                  .finally(() => setRefreshing(false));
+              }}
               aria-label={t.refresh}
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <svg className={refreshing ? 'spin-icon' : undefined} width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" />
                 <polyline points="21 3 21 8 16 8" />
               </svg>
@@ -765,7 +878,19 @@ export default function App() {
         </header>
 
         <main className="content">
-          {toast && <div className={`toast ${toast.kind}`} role="status">{toast.text}</div>}
+          {toast && (
+            <div className={`toast floating-toast ${toast.kind}`} role="status">
+              <span>{toast.text}</span>
+              <button
+                type="button"
+                className="toast-close"
+                aria-label="إغلاق الإشعار"
+                onClick={() => setToast(null)}
+              >
+                ×
+              </button>
+            </div>
+          )}
 
           {tab === 'dashboard' && stats && (() => {
             const verifiedCount = stats.byVerification.find((v) => v.status === 'verified')?.count || 0;
@@ -942,6 +1067,42 @@ export default function App() {
                   )}
                 </div>
               </div>
+              <div className="filter-pills-bar" role="tablist" aria-label="تصفية الأماكن">
+                <button
+                  type="button"
+                  className={`filter-pill ${placeCatFilter === 'all' ? 'active' : ''}`}
+                  onClick={() => setPlaceCatFilter('all')}
+                >
+                  الكل ({places.length})
+                </button>
+                {categories.map((c) => {
+                  const count = places.filter((p) => p.category_id === c.id).length;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className={`filter-pill ${placeCatFilter === c.id ? 'active' : ''}`}
+                      onClick={() => setPlaceCatFilter(c.id)}
+                    >
+                      {lang === 'ar' ? c.name_ar : c.name_fr} ({count})
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  className={`filter-pill ${placeCatFilter === 'featured' ? 'active' : ''}`}
+                  onClick={() => setPlaceCatFilter('featured')}
+                >
+                  المميزة ({places.filter((p) => p.is_featured).length})
+                </button>
+                <button
+                  type="button"
+                  className={`filter-pill ${placeCatFilter === 'pending' ? 'active' : ''}`}
+                  onClick={() => setPlaceCatFilter('pending')}
+                >
+                  تحتاج مراجعة ({places.filter((p) => p.verification_status === 'pending_field_check').length})
+                </button>
+              </div>
               <div tabIndex={0} role="region" aria-labelledby="places-caption" className="table-wrapper">
                 <table className="data-table">
                   <caption id="places-caption">{t.navPlaces} ({filteredPlaces.length})</caption>
@@ -971,6 +1132,12 @@ export default function App() {
                           {p.media && p.media.length > 0 ? (
                             <span className="badge badge-teal" style={{ marginInlineStart: '0.45rem' }}>+{p.media.length}</span>
                           ) : null}
+                          {p.category_id === 'cat-beaches' && (() => {
+                            const sf = detectBeachSurfaceFromText(`${p.summary_ar} ${p.description_ar}`);
+                            if (!sf) return null;
+                            const label = sf === 'sandy' ? 'رملي' : sf === 'rocky' ? 'صخري' : 'حصوي';
+                            return <span className={`badge beach-surface-badge ${sf}`} style={{ marginInlineStart: '0.45rem' }}>{label}</span>;
+                          })()}
                         </th>
                         <td data-label={t.colCategory}>{catName(p.category_id)}</td>
                         <td data-label={t.colStatus}>
@@ -1338,6 +1505,29 @@ export default function App() {
         </main>
       </div>
 
+      <nav className="mobile-bottom-nav" aria-label="التنقل السريع">
+        <button type="button" className={tab === 'dashboard' ? 'active' : ''} onClick={() => setTab('dashboard')}>
+          <span aria-hidden="true">📊</span>
+          <span>الرئيسية</span>
+        </button>
+        <button type="button" className={tab === 'places' ? 'active' : ''} onClick={() => setTab('places')}>
+          <span aria-hidden="true">📍</span>
+          <span>الأماكن</span>
+        </button>
+        <button type="button" className={tab === 'map' ? 'active' : ''} onClick={() => setTab('map')}>
+          <span aria-hidden="true">🗺️</span>
+          <span>الخريطة</span>
+        </button>
+        <button type="button" className={tab === 'announcements' ? 'active' : ''} onClick={() => setTab('announcements')}>
+          <span aria-hidden="true">📢</span>
+          <span>الإعلانات</span>
+        </button>
+        <button type="button" className={drawerOpen ? 'active' : ''} onClick={() => setDrawerOpen((v) => !v)}>
+          <span aria-hidden="true">☰</span>
+          <span>المزيد</span>
+        </button>
+      </nav>
+
       {/* Place Create/Edit Modal with Real Image Preview, Gallery, and Leaflet Coordinate Picker */}
       <Modal
         open={placeModalOpen}
@@ -1457,6 +1647,17 @@ export default function App() {
               <option value="seasonal_update">{t.seasonal_update}</option>
             </select>
           </div>
+          {placeForm.category_id === 'cat-beaches' && (
+            <div className="form-field">
+              <label>طبيعة الشاطئ</label>
+              <select value={beachSurface} onChange={(e) => setBeachSurface(e.target.value as BeachSurface)}>
+                <option value="">غير محدد</option>
+                <option value="sandy">شاطئ رملي</option>
+                <option value="rocky">شاطئ صخري</option>
+                <option value="pebble">شاطئ حصوي ومختلط</option>
+              </select>
+            </div>
+          )}
           <div className="form-field">
             <label>{t.colSwim}</label>
             <select value={placeForm.swimming_status} onChange={(e) => setPlaceForm({ ...placeForm, swimming_status: e.target.value as 'allowed' | 'caution' | 'prohibited' | 'not_applicable' })}>
