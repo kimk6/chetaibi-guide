@@ -541,7 +541,7 @@ fun HomeScreen(
                     DuotoneMapIcon(
                         primary = palette.primary,
                         accent = palette.accent,
-                        modifier = Modifier.size(28.dp),
+                        modifier = Modifier.size(32.dp),
                     )
                 }
 
@@ -557,7 +557,7 @@ fun HomeScreen(
                     DuotoneDirectoryIcon(
                         primary = palette.primary,
                         accent = palette.secondary,
-                        modifier = Modifier.size(27.dp),
+                        modifier = Modifier.size(31.dp),
                     )
                 }
 
@@ -580,7 +580,7 @@ fun HomeScreen(
                     DuotoneAnnouncementsIcon(
                         primary = palette.primary,
                         accent = palette.accent,
-                        modifier = Modifier.size(28.dp),
+                        modifier = Modifier.size(32.dp),
                     )
                 }
 
@@ -596,7 +596,7 @@ fun HomeScreen(
                     DuotoneCitizenVoiceIcon(
                         primary = palette.emerald,
                         accent = palette.accent,
-                        modifier = Modifier.size(27.dp),
+                        modifier = Modifier.size(31.dp),
                     )
                 }
             }
@@ -707,80 +707,6 @@ fun HomeScreen(
                                         )
                                     ),
                             )
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp)
-                                    .align(Alignment.TopCenter),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Surface(
-                                        color = if (isExcursion) palette.secondary else Color(0xFF061E29).copy(alpha = 0.62f),
-                                        shape = RoundedCornerShape(999.dp),
-                                        border = if (!isExcursion) BorderStroke(0.5.dp, Color.White.copy(alpha = 0.28f)) else null,
-                                    ) {
-                                        Text(
-                                            text = if (isExcursion) {
-                                                if (s.isArabic) "رحلة مجاورة" else "Excursion"
-                                            } else {
-                                                if (s.isArabic) "مميّز" else "Phare"
-                                            },
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = if (isExcursion) Color(0xFF14213D) else Color.White,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                        )
-                                    }
-                                    if (extraMediaCount > 1) {
-                                        Surface(
-                                            color = Color(0xFF061E29).copy(alpha = 0.62f),
-                                            shape = RoundedCornerShape(999.dp),
-                                            border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.28f)),
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                            ) {
-                                                Icon(
-                                                    Icons.Default.Collections,
-                                                    contentDescription = null,
-                                                    tint = Color.White,
-                                                    modifier = Modifier.size(12.dp),
-                                                )
-                                                Text(
-                                                    text = "$extraMediaCount",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = Color.White,
-                                                    fontWeight = FontWeight.Bold,
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .springClickable(scaleDown = 0.84f, pressAlpha = 0.86f) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onToggleFavorite(place.id) }
-                                        .clip(CircleShape)
-                                        .background(Color(0xFF061E29).copy(alpha = 0.44f)),
-                                ) {
-                                    Icon(
-                                        imageVector = if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                        contentDescription = null,
-                                        tint = if (fav) palette.accent else Color.White,
-                                        modifier = Modifier.size(19.dp).graphicsLayer { scaleX = favScale; scaleY = favScale },
-                                    )
-                                }
-                            }
 
                             Column(
                                 modifier = Modifier
@@ -997,11 +923,11 @@ private fun SquircleShortcutItem(
     modifier: Modifier = Modifier,
     iconContent: @Composable () -> Unit,
 ) {
-    val bgTop = if (isDark) accent.copy(alpha = 0.24f) else accent.copy(alpha = 0.13f)
-    val bgBottom = if (isDark) MaterialTheme.colorScheme.surface else Color.White
-    val borderColor = if (badgeCount > 0) accent.copy(alpha = 0.55f)
-        else if (isDark) Color.White.copy(alpha = 0.10f)
-        else accent.copy(alpha = 0.20f)
+    val bgTop = if (isDark) accent.copy(alpha = 0.34f) else accent.copy(alpha = 0.22f)
+    val bgBottom = if (isDark) accent.copy(alpha = 0.16f) else accent.copy(alpha = 0.08f)
+    val borderColor = if (badgeCount > 0) accent.copy(alpha = 0.72f)
+        else if (isDark) accent.copy(alpha = 0.34f)
+        else accent.copy(alpha = 0.38f)
 
     Column(
         modifier = modifier
@@ -1016,14 +942,14 @@ private fun SquircleShortcutItem(
                 modifier = Modifier
                     .size(tileSize)
                     .shadow(
-                        elevation = if (isDark) 0.dp else 4.dp,
+                        elevation = if (isDark) 0.dp else 6.dp,
                         shape = RoundedCornerShape(19.dp),
-                        ambientColor = accent.copy(alpha = 0.18f),
-                        spotColor = accent.copy(alpha = 0.20f),
+                        ambientColor = accent.copy(alpha = 0.28f),
+                        spotColor = accent.copy(alpha = 0.32f),
                     )
                     .clip(RoundedCornerShape(19.dp))
                     .background(Brush.verticalGradient(listOf(bgTop, bgBottom)))
-                    .border(1.dp, borderColor, RoundedCornerShape(19.dp)),
+                    .border(1.5.dp, borderColor, RoundedCornerShape(19.dp)),
             ) {
                 iconContent()
             }
