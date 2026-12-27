@@ -1,5 +1,6 @@
 package dz.chetaibi.guide.ui.components
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
@@ -99,11 +100,11 @@ fun categoryIcon(iconKey: String): ImageVector = when (iconKey) {
 }
 
 private const val MAX_IMAGE_BYTES = 10L * 1024L * 1024L
-private const val MAX_IMAGE_DIMENSION_PX = 1280
+private const val MAX_IMAGE_DIMENSION_PX = 960
 private const val MAX_DISK_CACHE_BYTES = 60L * 1024L * 1024L
 
 internal object ImageMemoryCache {
-    private val maxKb = (Runtime.getRuntime().maxMemory() / 1024L / 8L).toInt().coerceIn(8 * 1024, 32 * 1024)
+    private val maxKb = (Runtime.getRuntime().maxMemory() / 1024L / 6L).toInt().coerceIn(16 * 1024, 48 * 1024)
     val lru = object : LruCache<String, Bitmap>(maxKb) {
         override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
     }
@@ -185,6 +186,81 @@ private fun pruneDiskCacheIfNeeded(cacheDir: File) {
     } catch (_: Exception) {
     }
 }
+private fun cachedImageFileFor(context: Context, resolvedUrl: String): File {
+    val hash = MessageDigest.getInstance("SHA-256").digest(resolvedUrl.toByteArray()).joinToString("") { "%02x".format(it) }.take(24)
+    val cacheDir = File(context.cacheDir, "place_images").apply { mkdirs() }
+    return File(cacheDir, "$hash.img")
+}
+
+private fun decodeFromDiskCache(context: Context, resolvedUrl: String): Bitmap? {
+    return try {
+        val cachedFile = cachedImageFileFor(context, resolvedUrl)
+        if (cachedFile.exists() && cachedFile.length() in 1..MAX_IMAGE_BYTES) {
+            val decoded = decodeSampledFile(cachedFile)
+            if (decoded != null) return decoded
+            cachedFile.delete()
+        }
+        null
+    } catch (_: Exception) {
+        null
+    }
+}
+
+private fun fetchAndCacheRemoteImage(context: Context, resolvedUrl: String): Bitmap? {
+    var conn: HttpURLConnection? = null
+    return try {
+        val cachedFile = cachedImageFileFor(context, resolvedUrl)
+        val cacheDir = cachedFile.parentFile ?: File(context.cacheDir, "place_images").apply { mkdirs() }
+        conn = (URL(resolvedUrl).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 5000
+            readTimeout = 8000
+            instanceFollowRedirects = true
+        }
+        if (conn.responseCode == 200) {
+            val contentLength = conn.contentLengthLong
+            if (contentLength > MAX_IMAGE_BYTES) return null
+            val finalUrl = conn.url?.toString() ?: resolvedUrl
+            val finalHost = try { URL(finalUrl).host.lowercase() } catch (_: Exception) { "" }
+            if (!finalUrl.startsWith("https://") && finalHost !in setOf("localhost", "127.0.0.1", "10.0.2.2")) {
+                return null
+            }
+            val bytes = conn.inputStream.use { readStreamCapped(it, MAX_IMAGE_BYTES) } ?: return null
+            val decoded = decodeSampledBitmap(bytes) ?: return null
+            pruneDiskCacheIfNeeded(cacheDir)
+            val tmpFile = File(cacheDir, "${cachedFile.nameWithoutExtension}.tmp")
+            tmpFile.writeBytes(bytes)
+            tmpFile.renameTo(cachedFile)
+            decoded
+        } else null
+    } catch (_: Exception) {
+        null
+    } finally {
+        conn?.disconnect()
+    }
+}
+
+suspend fun preloadPlaceImages(context: Context, serverApiBase: String, imageUrls: List<String>) {
+    withContext(Dispatchers.IO) {
+        val resolved = imageUrls.map { resolveRemoteImageUrl(serverApiBase, it) }.filter { it.isNotEmpty() }.distinct()
+        val uncached = mutableListOf<String>()
+        for (url in resolved.take(18)) {
+            if (ImageMemoryCache.lru.get(url) != null) continue
+            val fromDisk = decodeFromDiskCache(context, url)
+            if (fromDisk != null) {
+                ImageMemoryCache.lru.put(url, fromDisk)
+            } else {
+                uncached.add(url)
+            }
+        }
+        for (url in uncached.take(10)) {
+            if (ImageMemoryCache.lru.get(url) != null) continue
+            val fetched = fetchAndCacheRemoteImage(context, url)
+            if (fetched != null) {
+                ImageMemoryCache.lru.put(url, fetched)
+            }
+        }
+    }
+}
 
 /**
  * Loads admin-uploaded photos (/uploads/...) asynchronously with memory + disk caching
@@ -206,61 +282,32 @@ fun PlaceMediaImage(
     var bitmap by remember(resolvedUrl) {
         mutableStateOf(if (resolvedUrl.isNotEmpty()) ImageMemoryCache.lru.get(resolvedUrl) else null)
     }
-
+    var instantDisplay by remember(resolvedUrl) { mutableStateOf(bitmap != null) }
+    
     LaunchedEffect(resolvedUrl) {
         if (resolvedUrl.isEmpty() || bitmap != null) return@LaunchedEffect
-        val loaded = withContext(Dispatchers.IO) {
-            var conn: HttpURLConnection? = null
-            try {
-                val hash = MessageDigest.getInstance("SHA-256")
-                    .digest(resolvedUrl.toByteArray())
-                    .joinToString("") { "%02x".format(it) }
-                    .take(24)
-                val cacheDir = File(context.cacheDir, "place_images").apply { mkdirs() }
-                val cachedFile = File(cacheDir, "$hash.img")
-                if (cachedFile.exists() && cachedFile.length() in 1..MAX_IMAGE_BYTES) {
-                    val decoded = decodeSampledFile(cachedFile)
-                    if (decoded != null) return@withContext decoded
-                    cachedFile.delete()
-                }
-                conn = (URL(resolvedUrl).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 5000
-                    readTimeout = 8000
-                    instanceFollowRedirects = true
-                }
-                if (conn.responseCode == 200) {
-                    val contentLength = conn.contentLengthLong
-                    if (contentLength > MAX_IMAGE_BYTES) return@withContext null
-                    val finalUrl = conn.url?.toString() ?: resolvedUrl
-                    if (!finalUrl.startsWith("https://") && !resolvedUrl.startsWith("http://localhost") && !resolvedUrl.startsWith("http://127.0.0.1") && !resolvedUrl.startsWith("http://10.0.2.2")) {
-                        return@withContext null
-                    }
-                    val bytes = conn.inputStream.use { readStreamCapped(it, MAX_IMAGE_BYTES) } ?: return@withContext null
-                    val decoded = decodeSampledBitmap(bytes) ?: return@withContext null
-                    pruneDiskCacheIfNeeded(cacheDir)
-                    val tmpFile = File(cacheDir, "$hash.tmp")
-                    tmpFile.writeBytes(bytes)
-                    tmpFile.renameTo(cachedFile)
-                    decoded
-                } else null
-            } catch (_: Exception) {
-                null
-            } finally {
-                conn?.disconnect()
-            }
+              val fromDisk = withContext(Dispatchers.IO) { decodeFromDiskCache(context, resolvedUrl) }
+        if (fromDisk != null) {
+            instantDisplay = true
+            ImageMemoryCache.lru.put(resolvedUrl, fromDisk)
+            bitmap = fromDisk
+            return@LaunchedEffect
         }
+        val loaded = withContext(Dispatchers.IO) { fetchAndCacheRemoteImage(context, resolvedUrl) }
         if (loaded != null) {
             ImageMemoryCache.lru.put(resolvedUrl, loaded)
             bitmap = loaded
         }
+    
     }
 
-    val imageAlpha by animateFloatAsState(
+    val animatedAlpha by animateFloatAsState(
         targetValue = if (bitmap != null) 1f else 0f,
-        animationSpec = tween(durationMillis = 380, easing = LinearEasing),
+        animationSpec = tween(durationMillis = if (instantDisplay) 0 else 150, easing = LinearEasing),
         label = "placeImageAlpha",
     )
-
+    val imageAlpha = if (instantDisplay && bitmap != null) 1f else animatedAlpha
+    
     Box(modifier = modifier) {
         if (bitmap == null || imageAlpha < 1f) {
             val shimmerTransition = rememberInfiniteTransition(label = "placeShimmer")
