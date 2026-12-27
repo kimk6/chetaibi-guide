@@ -1,0 +1,38 @@
+name: Build Admin Web for Cloudflare
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'admin-web/**'
+
+permissions:
+  contents: write
+
+jobs:
+  build-admin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Build admin-web
+        working-directory: admin-web
+        run: |
+          npm ci
+          npm run build
+      - name: Sync built assets to cloudflare-worker/public
+        run: |
+          rm -rf cloudflare-worker/public/assets
+          cp -r admin-web/dist/* cloudflare-worker/public/
+      - name: Commit updated public assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add cloudflare-worker/public
+          if ! git diff --cached --quiet; then
+            git commit -m "Build admin-web static assets for Cloudflare"
+            git push
+          fi
