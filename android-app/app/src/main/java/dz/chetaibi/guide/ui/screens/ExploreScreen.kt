@@ -53,6 +53,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import dz.chetaibi.guide.ui.components.detectBeachType
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -142,17 +145,22 @@ fun ExploreScreen(
     var sortMode by remember { mutableIntStateOf(0) } // 0 featured, 1 nearest, 2 top rated
     var sortMenuOpen by remember { mutableStateOf(false) }
     var selectedDirCat by remember { mutableStateOf("all") }
+    var selectedBeachType by rememberSaveable { mutableStateOf("all") }
+    LaunchedEffect(selectedCatId) {
+        selectedBeachType = "all"
+    }
 
-    val filteredPlaces = remember(places, query, selectedCatId, sortMode) {
+    val filteredPlaces = remember(places, query, selectedCatId, selectedBeachType, sortMode) {
         val q = query.trim().lowercase()
         val list = places.filter { p ->
             val matchCat = selectedCatId == "all" || p.categoryId == selectedCatId
+            val matchBeachType = selectedCatId != "cat-beaches" || selectedBeachType == "all" || detectBeachType(p) == selectedBeachType
             val matchQuery = q.isEmpty() ||
                 p.nameAr.lowercase().contains(q) ||
                 p.nameFr.lowercase().contains(q) ||
                 p.summaryAr.lowercase().contains(q) ||
                 p.summaryFr.lowercase().contains(q)
-            matchCat && matchQuery
+            matchCat && matchQuery && matchBeachType
         }
         when (sortMode) {
             1 -> list.sortedBy {
@@ -374,6 +382,36 @@ fun ExploreScreen(
                             onClick = { selectedCatId = cat.id },
                         )
                     }
+                if (selectedCatId == "cat-beaches") {
+                    val beachOptions = if (s.isArabic) {
+                        listOf(
+                            "all" to "الكل",
+                            "sandy" to "رملي",
+                            "rocky" to "صخري",
+                            "pebble" to "حصوي/مختلط",
+                        )
+                    } else {
+                        listOf(
+                            "all" to "Tous",
+                            "sandy" to "Sable",
+                            "rocky" to "Rocheux",
+                            "pebble" to "Galets",
+                        )
+                    }
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(beachOptions, key = { it.first }) { (typeKey, label) ->
+                            SoftPillChip(
+                                label = label,
+                                active = selectedBeachType == typeKey,
+                                accent = palette.primary,
+                                onClick = { selectedBeachType = typeKey },
+                            )
+                        }
+                    }
+                }
                 }
             } else {
                 LazyRow(
