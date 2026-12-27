@@ -381,7 +381,7 @@ fun ExploreScreen(
                             accent = palette.primary,
                             onClick = { selectedCatId = cat.id },
                         )
-                    }
+                    }}
                 if (selectedCatId == "cat-beaches") {
                     val beachOptions = if (s.isArabic) {
                         listOf(
@@ -412,7 +412,7 @@ fun ExploreScreen(
                         }
                     }
                 }
-                }
+                // }
             } else {
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
