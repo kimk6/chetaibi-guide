@@ -3,6 +3,15 @@ package dz.chetaibi.guide.ui.components
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -243,27 +252,57 @@ fun PlaceMediaImage(
         }
     }
 
-    if (bitmap != null) {
-        Image(
-            bitmap = bitmap!!.asImageBitmap(),
-            contentDescription = contentDescription,
-            contentScale = contentScale,
-            modifier = modifier,
-        )
-    } else {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = modifier.background(
-                Brush.linearGradient(
-                    listOf(Color(0xFF0A4D5C), Color(0xFF0E6F7F), Color(0xFF1A4B56))
+    val imageAlpha by animateFloatAsState(
+        targetValue = if (bitmap != null) 1f else 0f,
+        animationSpec = tween(durationMillis = 380, easing = LinearEasing),
+        label = "placeImageAlpha",
+    )
+
+    Box(modifier = modifier) {
+        if (bitmap == null || imageAlpha < 1f) {
+            val shimmerTransition = rememberInfiniteTransition(label = "placeShimmer")
+            val translateAnim by shimmerTransition.animateFloat(
+                initialValue = -400f,
+                targetValue = 1200f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 1250, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart,
+                ),
+                label = "placeShimmerOffset",
+            )
+            val shimmerBrush = Brush.linearGradient(
+                colors = listOf(
+                    Color(0xFF0A4D5C),
+                    Color(0xFF157688),
+                    Color(0xFF2897A8),
+                    Color(0xFF157688),
+                    Color(0xFF0A4D5C),
+                ),
+                start = Offset(translateAnim, 0f),
+                end = Offset(translateAnim + 420f, 320f),
+            )
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(shimmerBrush),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Landscape,
+                    contentDescription = contentDescription,
+                    tint = Color.White.copy(alpha = 0.24f),
+                    modifier = Modifier.size(34.dp),
                 )
-            ),
-        ) {
-            Icon(
-                imageVector = Icons.Default.Landscape,
+            }
+        }
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap!!.asImageBitmap(),
                 contentDescription = contentDescription,
-                tint = Color.White.copy(alpha = 0.28f),
-                modifier = Modifier.size(34.dp),
+                contentScale = contentScale,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = imageAlpha },
             )
         }
     }
