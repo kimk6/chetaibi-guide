@@ -17,6 +17,7 @@ import dz.chetaibi.guide.data.local.ThenAndNowEntity
 import dz.chetaibi.guide.data.remote.PublicReviewDto
 import dz.chetaibi.guide.data.remote.WeatherResponseDto
 import dz.chetaibi.guide.data.sync.SyncWorker
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -64,6 +65,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _heroTypewriterDone.value = true
     }
 
+    private var reviewsJob: Job? = null
+
     private val _liveReviews = MutableStateFlow<List<PublicReviewDto>>(emptyList())
     val liveReviews: StateFlow<List<PublicReviewDto>> = _liveReviews.asStateFlow()
 
@@ -85,6 +88,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun refreshWeather() {
+        if (_weatherLoading.value) return
         viewModelScope.launch {
             _weatherLoading.value = true
             try {
@@ -123,8 +127,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun loadPlaceReviews(placeId: String) {
+        reviewsJob?.cancel()
         _liveReviews.value = emptyList()
-        viewModelScope.launch {
+        reviewsJob = viewModelScope.launch {
             _liveReviews.value = repo.fetchLiveReviews(placeId)
         }
     }
