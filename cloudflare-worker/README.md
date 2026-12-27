@@ -42,3 +42,4 @@ gradle assembleDebug -PAPI_BASE_URL=https://chetaibi-guide.abdelhakim-kassis.wor
 - لتدوير السر: `npx wrangler secret put JWT_SECRET`.
 - لتغيير كلمة سر المدير، يمكن فعل ذلك من لوحة التحكم (تبويب المستخدمين ← تحديث كلمة المرور).
 
+.
