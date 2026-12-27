@@ -6,6 +6,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -28,6 +31,17 @@ jobs:
       - name: Build Debug APK
         working-directory: android-app
         run: gradle assembleDebug
+
+      - name: Publish APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp android-app/app/build/outputs/apk/debug/*.apk chetaibi-guide.apk
+          if gh release view latest-preview >/dev/null 2>&1; then
+            gh release upload latest-preview chetaibi-guide.apk --clobber
+          else
+            gh release create latest-preview chetaibi-guide.apk --title "دليل شطايبي — أحدث نسخة" --notes "أحدث نسخة جاهزة للتجربة من تطبيق دليل شطايبي."
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
