@@ -6,6 +6,7 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
@@ -72,6 +73,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -86,6 +89,9 @@ import dz.chetaibi.guide.data.local.EventEntity
 import dz.chetaibi.guide.data.local.MunicipalityProfileEntity
 import dz.chetaibi.guide.data.local.PlaceEntity
 import dz.chetaibi.guide.data.local.ThenAndNowEntity
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
+import dz.chetaibi.guide.data.remote.PlaceMediaDto
 import dz.chetaibi.guide.data.remote.WeatherResponseDto
 import dz.chetaibi.guide.ui.components.AnimatedWeatherGraphic
 import dz.chetaibi.guide.ui.components.AnnouncementPosterDialog
@@ -104,7 +110,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.roundToInt
+import kotlin.math.absoluteValue
 import kotlin.math.sin
+
+private val homeMediaGson = Gson()
+private val homeMediaListType = object : TypeToken<List<PlaceMediaDto>>() {}.type
 
 @Composable
 fun HomeScreen(
@@ -143,6 +153,9 @@ fun HomeScreen(
     val canvasBg = MaterialTheme.colorScheme.background
     val isDark = canvasBg.luminance() < 0.5f
     val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val topGlassBg = Color(0xFF031722).copy(alpha = 0.56f)
+    val topGlassBorder = BorderStroke(1.dp, Color.White.copy(alpha = 0.30f))
 
     // Hero is always visible at the top of the fixed Home screen -> keep status bar icons white
     LaunchedEffect(Unit) {
@@ -296,10 +309,11 @@ fun HomeScreen(
                         .matchParentSize()
                         .background(
                             Brush.verticalGradient(
-                                0.0f to Color(0xFF041C27).copy(alpha = 0.44f),
-                                0.36f to Color(0xFF041C27).copy(alpha = 0.18f),
-                                0.72f to Color(0xFF041C27).copy(alpha = 0.40f),
-                                1.0f to Color(0xFF041C27).copy(alpha = 0.54f),
+                                0.0f to Color(0xFF031722).copy(alpha = 0.52f),
+                                0.32f to Color(0xFF031722).copy(alpha = 0.36f),
+                                0.56f to Color(0xFF031722).copy(alpha = 0.50f),
+                                0.78f to Color(0xFF031722).copy(alpha = 0.58f),
+                                1.0f to Color(0xFF031722).copy(alpha = 0.68f),
                             )
                         ),
                 )
@@ -315,9 +329,9 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Surface(
-                        color = Color(0xFF041C27).copy(alpha = 0.44f),
+                        color = topGlassBg,
                         shape = RoundedCornerShape(999.dp),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                        border = topGlassBorder,
                         modifier = Modifier
                             .height(40.dp)
                             .springClickable(scaleDown = 0.92f, pressAlpha = 0.84f, onClick = onOpenWeather),
@@ -358,9 +372,9 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Surface(
-                            color = Color(0xFF041C27).copy(alpha = 0.44f),
+                            color = topGlassBg,
                             shape = CircleShape,
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                            border = topGlassBorder,
                             modifier = Modifier
                                 .size(40.dp)
                                 .springClickable(scaleDown = 0.88f, pressAlpha = 0.82f, onClick = onOpenExploreSearch),
@@ -377,9 +391,9 @@ fun HomeScreen(
 
                         Box {
                             Surface(
-                                color = Color(0xFF041C27).copy(alpha = 0.44f),
+                                color = topGlassBg,
                                 shape = CircleShape,
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                                border = topGlassBorder,
                                 modifier = Modifier
                                     .size(40.dp)
                                     .springClickable(scaleDown = 0.88f, pressAlpha = 0.82f, onClick = onOpenNotifications),
@@ -634,6 +648,10 @@ fun HomeScreen(
                     ) { pageIdx ->
                         val place = featured[pageIdx]
                         val fav = favoriteIds.contains(place.id)
+                        val pageOffset = ((pagerState.currentPage - pageIdx) + pagerState.currentPageOffsetFraction).absoluteValue.coerceIn(0f, 1f)
+                        val cardScale = 1f - (0.055f * pageOffset)
+                        val cardAlpha = 1f - (0.16f * pageOffset)
+                        val favScale by animateFloatAsState(targetValue = if (fav) 1.16f else 1f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium), label = "homeFavPulse")
                         val rawName = if (s.isArabic) place.nameAr else place.nameFr
                         val isExcursion = place.id == "plc-cap-de-fer" ||
                             rawName.contains("رحلة مجاورة") ||
@@ -650,8 +668,8 @@ fun HomeScreen(
                             val urls = mutableSetOf<String>()
                             if (place.imageUrl.isNotBlank()) urls.add(place.imageUrl.trim())
                             try {
-                                val type = object : com.google.gson.reflect.TypeToken<List<dz.chetaibi.guide.data.remote.PlaceMediaDto>>() {}.type
-                                val media: List<dz.chetaibi.guide.data.remote.PlaceMediaDto>? = com.google.gson.Gson().fromJson(place.mediaJson, type)
+                                // Shared homeMediaGson & homeMediaListType defined at file level for smooth paging
+                                val media: List<PlaceMediaDto>? = homeMediaGson.fromJson(place.mediaJson, homeMediaListType)
                                 media?.forEach { if (it.url.isNotBlank()) urls.add(it.url.trim()) }
                             } catch (_: Exception) {}
                             urls.size
@@ -660,6 +678,7 @@ fun HomeScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
+                                .graphicsLayer { scaleX = cardScale; scaleY = cardScale; alpha = cardAlpha }
                                 .springClickable(scaleDown = 0.97f, pressAlpha = 1f) { onOpenPlace(place.id) }
                                 .shadow(
                                     elevation = if (isDark) 0.dp else 7.dp,
@@ -681,9 +700,10 @@ fun HomeScreen(
                                     .fillMaxSize()
                                     .background(
                                         Brush.verticalGradient(
-                                            0.0f to Color.Black.copy(alpha = 0.14f),
-                                            0.42f to Color.Transparent,
-                                            1.0f to Color(0xFF051822).copy(alpha = 0.88f),
+                                            0.0f to Color(0xFF03141E).copy(alpha = 0.24f),
+                                            0.36f to Color.Transparent,
+                                            0.68f to Color(0xFF03141E).copy(alpha = 0.56f),
+                                            1.0f to Color(0xFF03141E).copy(alpha = 0.94f),
                                         )
                                     ),
                             )
@@ -749,7 +769,7 @@ fun HomeScreen(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier
                                         .size(36.dp)
-                                        .springClickable(scaleDown = 0.84f, pressAlpha = 0.86f) { onToggleFavorite(place.id) }
+                                        .springClickable(scaleDown = 0.84f, pressAlpha = 0.86f) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onToggleFavorite(place.id) }
                                         .clip(CircleShape)
                                         .background(Color(0xFF061E29).copy(alpha = 0.44f)),
                                 ) {
@@ -757,7 +777,7 @@ fun HomeScreen(
                                         imageVector = if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                         contentDescription = null,
                                         tint = if (fav) palette.accent else Color.White,
-                                        modifier = Modifier.size(19.dp),
+                                        modifier = Modifier.size(19.dp).graphicsLayer { scaleX = favScale; scaleY = favScale },
                                     )
                                 }
                             }
@@ -796,7 +816,11 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            featured.forEachIndexed { idx, _ ->
+                            val maxVisibleDots = 5
+                            val totalPages = featured.size
+                            val windowStart = if (totalPages <= maxVisibleDots) 0 else (pagerState.currentPage - maxVisibleDots / 2).coerceIn(0, totalPages - maxVisibleDots)
+                            val windowEnd = (windowStart + maxVisibleDots).coerceAtMost(totalPages)
+                            for (idx in windowStart until windowEnd) {
                                 val active = pagerState.currentPage == idx
                                 val dotW by animateDpAsState(
                                     targetValue = if (active) 24.dp else 7.dp,
