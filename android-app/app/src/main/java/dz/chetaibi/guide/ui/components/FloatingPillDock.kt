@@ -26,6 +26,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -51,11 +53,12 @@ fun FloatingPillDock(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalChetaibiPalette.current
+    val haptic = LocalHapticFeedback.current
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -70,7 +73,7 @@ fun FloatingPillDock(
                 )
                 .clip(RoundedCornerShape(999.dp))
                 .background(palette.dockBg.copy(alpha = 1f))
-                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(999.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
                 .padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
@@ -96,19 +99,19 @@ fun FloatingPillDock(
                 if (selected) {
                     Row(
                         modifier = Modifier
-                            .height(50.dp)
+                            .height(46.dp)
                             .springClickable(scaleDown = 0.92f, pressAlpha = 0.90f) { onSelect(item.route) }
-                            .clip(RoundedCornerShape(999.dp))
+                            .clip(RoundedCornerShape(24.dp))
                             .background(bgColor)
-                            .padding(horizontal = 16.dp),
+                            .padding(horizontal = 13.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         Icon(
                             imageVector = item.icon,
                             contentDescription = item.label,
                             tint = fgColor,
-                            modifier = Modifier.size(21.dp),
+                            modifier = Modifier.size(20.dp),
                         )
                         Text(
                             text = item.label,
@@ -124,7 +127,10 @@ fun FloatingPillDock(
                     Column(
                         modifier = Modifier
                             .height(52.dp)
-                            .springClickable(scaleDown = 0.90f, pressAlpha = 0.78f) { onSelect(item.route) }
+                            .springClickable(scaleDown = 0.90f, pressAlpha = 0.78f) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelect(item.route)
+                            }
                             .clip(RoundedCornerShape(18.dp))
                             .padding(horizontal = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
