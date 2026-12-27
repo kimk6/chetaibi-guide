@@ -17,6 +17,9 @@ import dz.chetaibi.guide.data.local.ThenAndNowEntity
 import dz.chetaibi.guide.data.remote.PublicReviewDto
 import dz.chetaibi.guide.data.remote.WeatherResponseDto
 import dz.chetaibi.guide.data.sync.SyncWorker
+import dz.chetaibi.guide.ui.components.preloadPlaceImages
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -77,6 +80,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val weatherLoading: StateFlow<Boolean> = _weatherLoading.asStateFlow()
 
     init {
+        viewModelScope.launch(Dispatchers.IO) {
+            repo.places.collectLatest { list ->
+                if (list.isEmpty()) return@collectLatest
+                val beachesWithPhoto = list.filter { it.categoryId == "cat-beaches" && it.imageUrl.isNotBlank() }
+                val heroUrl = if (beachesWithPhoto.isNotEmpty()) {
+                    listOf(beachesWithPhoto[heroBeachSeed % beachesWithPhoto.size].imageUrl)
+                } else emptyList()
+                val featuredUrls = list.filter { it.isFeatured && it.imageUrl.isNotBlank() }.map { it.imageUrl }
+                val otherUrls = list.filter { !it.isFeatured && it.imageUrl.isNotBlank() }.map { it.imageUrl }
+                preloadPlaceImages(app, internalMediaBase, heroUrl + featuredUrls + otherUrls)
+            }
+        }
         viewModelScope.launch {
             repo.ensureSeeded()
             // Show last cached Chétaïbi weather immediately, then refresh live in background
