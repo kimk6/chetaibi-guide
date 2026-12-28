@@ -105,7 +105,7 @@ fun categoryIcon(iconKey: String): ImageVector = when (iconKey) {
 
 private const val MAX_IMAGE_BYTES = 10L * 1024L * 1024L
 private const val MAX_IMAGE_DIMENSION_PX = 960
-private const val MAX_DISK_CACHE_BYTES = 60L * 1024L * 1024L
+private const val MAX_DISK_CACHE_BYTES = 120L * 1024L * 1024L
 
 internal object ImageMemoryCache {
     private val maxKb = (Runtime.getRuntime().maxMemory() / 1024L / 6L).toInt().coerceIn(16 * 1024, 48 * 1024)
@@ -232,7 +232,13 @@ private fun fetchAndCacheRemoteImage(context: Context, resolvedUrl: String): Bit
             val decoded = decodeSampledBitmap(bytes) ?: return null
             pruneDiskCacheIfNeeded(cacheDir)
             val tmpFile = File(cacheDir, "${cachedFile.nameWithoutExtension}.tmp")
-            tmpFile.writeBytes(bytes)
+            val bytesToStore = if (bytes.size > 350 * 1024) {
+                val compressedOut = java.io.ByteArrayOutputStream()
+                if (decoded.compress(Bitmap.CompressFormat.JPEG, 82, compressedOut)) {
+                    compressedOut.toByteArray()
+                } else bytes
+            } else bytes
+            tmpFile.writeBytes(bytesToStore)
             tmpFile.renameTo(cachedFile)
             decoded
         } else null
@@ -247,7 +253,7 @@ suspend fun preloadPlaceImages(context: Context, serverApiBase: String, imageUrl
     withContext(Dispatchers.IO) {
         val resolved = imageUrls.map { resolveRemoteImageUrl(serverApiBase, it) }.filter { it.isNotEmpty() }.distinct()
         val uncached = mutableListOf<String>()
-        for (url in resolved.take(18)) {
+        for (url in resolved.take(28)) {
             if (ImageMemoryCache.lru.get(url) != null) continue
             val fromDisk = decodeFromDiskCache(context, url)
             if (fromDisk != null) {
@@ -257,7 +263,7 @@ suspend fun preloadPlaceImages(context: Context, serverApiBase: String, imageUrl
             }
         }
         coroutineScope {
-            uncached.take(12).map { url ->
+            uncached.take(18).map { url ->
                 async(Dispatchers.IO) {
                     if (ImageMemoryCache.lru.get(url) == null) {
                         val fetched = fetchAndCacheRemoteImage(context, url)
@@ -288,37 +294,53 @@ fun PlaceMediaImage(
     val resolvedUrl = remember(imageUrl, serverApiBase) {
         resolveRemoteImageUrl(serverApiBase, imageUrl)
     }
-    var bitmap by remember(resolvedUrl) {
+    var currentBitmap by remember {
         mutableStateOf(if (resolvedUrl.isNotEmpty()) ImageMemoryCache.lru.get(resolvedUrl) else null)
     }
-    var instantDisplay by remember(resolvedUrl) { mutableStateOf(bitmap != null) }
-    
-    LaunchedEffect(resolvedUrl) {
-        if (resolvedUrl.isEmpty() || bitmap != null) return@LaunchedEffect
-              val fromDisk = withContext(Dispatchers.IO) { decodeFromDiskCache(context, resolvedUrl) }
-        if (fromDisk != null) {
-            instantDisplay = true
-            ImageMemoryCache.lru.put(resolvedUrl, fromDisk)
-            bitmap = fromDisk
-            return@LaunchedEffect
-        }
-        val loaded = withContext(Dispatchers.IO) { fetchAndCacheRemoteImage(context, resolvedUrl) }
-        if (loaded != null) {
-            ImageMemoryCache.lru.put(resolvedUrl, loaded)
-            bitmap = loaded
-        }
-    
+    var previousBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    val crossfadeAlpha = remember {
+        androidx.compose.animation.core.Animatable(if (currentBitmap != null) 1f else 0f)
     }
 
-    val animatedAlpha by animateFloatAsState(
-        targetValue = if (bitmap != null) 1f else 0f,
-        animationSpec = tween(durationMillis = if (instantDisplay) 0 else 150, easing = LinearEasing),
-        label = "placeImageAlpha",
-    )
-    val imageAlpha = if (instantDisplay && bitmap != null) 1f else animatedAlpha
+    LaunchedEffect(resolvedUrl) {
+        if (resolvedUrl.isEmpty()) return@LaunchedEffect
+        val cached = ImageMemoryCache.lru.get(resolvedUrl)
+        val nextBmp = cached
+            ?: withContext(Dispatchers.IO) { decodeFromDiskCache(context, resolvedUrl) }?.also {
+                ImageMemoryCache.lru.put(resolvedUrl, it)
+            }
+            ?: withContext(Dispatchers.IO) { fetchAndCacheRemoteImage(context, resolvedUrl) }?.also {
+                ImageMemoryCache.lru.put(resolvedUrl, it)
+            }
+        if (nextBmp != null && nextBmp !== currentBitmap) {
+            if (currentBitmap != null) {
+                previousBitmap = currentBitmap
+                currentBitmap = nextBmp
+                crossfadeAlpha.snapTo(0f)
+                crossfadeAlpha.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 260, easing = LinearEasing),
+                )
+                previousBitmap = null
+            } else {
+                currentBitmap = nextBmp
+                if (cached != null) {
+                    crossfadeAlpha.snapTo(1f)
+                } else {
+                    crossfadeAlpha.snapTo(0f)
+                    crossfadeAlpha.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(durationMillis = 180, easing = LinearEasing),
+                    )
+                }
+            }
+        }
+    }
+
+    val imageAlpha = crossfadeAlpha.value
     
     Box(modifier = modifier) {
-        if (bitmap == null || imageAlpha < 1f) {
+        if (currentBitmap == null && previousBitmap == null) {
             val shimmerTransition = rememberInfiniteTransition(label = "placeShimmer")
             val translateAnim by shimmerTransition.animateFloat(
                 initialValue = -400f,
@@ -354,9 +376,17 @@ fun PlaceMediaImage(
                 )
             }
         }
-        if (bitmap != null) {
+        if (previousBitmap != null && imageAlpha < 1f) {
             Image(
-                bitmap = bitmap!!.asImageBitmap(),
+                bitmap = previousBitmap!!.asImageBitmap(),
+                contentDescription = contentDescription,
+                contentScale = contentScale,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        if (currentBitmap != null) {
+            Image(
+                bitmap = currentBitmap!!.asImageBitmap(),
                 contentDescription = contentDescription,
                 contentScale = contentScale,
                 modifier = Modifier
