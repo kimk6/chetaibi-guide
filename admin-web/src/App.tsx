@@ -1525,24 +1525,24 @@ export default function App() {
       </div>
 
       <nav className="mobile-bottom-nav" aria-label="التنقل السريع">
-        <button type="button" className={tab === 'dashboard' ? 'active' : ''} onClick={() => setTab('dashboard')}>
+        <button type="button" className={tab === 'dashboard' ? 'mob-nav-btn active' : 'mob-nav-btn'} onClick={() => setTab('dashboard')}>
           <NavIcon name="dashboard" />
           <span>الرئيسية</span>
         </button>
-        <button type="button" className={tab === 'places' ? 'active' : ''} onClick={() => setTab('places')}>
+        <button type="button" className={tab === 'places' ? 'mob-nav-btn active' : 'mob-nav-btn'} onClick={() => setTab('places')}>
           <NavIcon name="places" />
           <span>الأماكن</span>
         </button>
-        <button type="button" className={tab === 'map' ? 'active' : ''} onClick={() => setTab('map')}>
-          <span aria-hidden="true">🗺️</span>
+        <button type="button" className={tab === 'map' ? 'mob-nav-btn active' : 'mob-nav-btn'} onClick={() => setTab('map')}>
+          <NavIcon name="map" />
           <span>الخريطة</span>
         </button>
-        <button type="button" className={tab === 'announcements' ? 'active' : ''} onClick={() => setTab('announcements')}>
-          <span aria-hidden="true">📢</span>
+        <button type="button" className={tab === 'announcements' ? 'mob-nav-btn active' : 'mob-nav-btn'} onClick={() => setTab('announcements')}>
+          <NavIcon name="announcements" />
           <span>الإعلانات</span>
         </button>
-        <button type="button" className={drawerOpen ? 'active' : ''} onClick={() => setDrawerOpen((v) => !v)}>
-          <span aria-hidden="true">☰</span>
+        <button type="button" className={drawerOpen ? 'mob-nav-btn active' : 'mob-nav-btn'} onClick={() => setDrawerOpen((v) => !v)}>
+          <NavIcon name="menu" />
           <span>المزيد</span>
         </button>
       </nav>
@@ -1633,7 +1633,7 @@ export default function App() {
           </div>
 
           <div className="form-field"><label>{t.fieldNameAr}</label><input required value={placeForm.name_ar} onChange={(e) => setPlaceForm({ ...placeForm, name_ar: e.target.value })} /></div>
-          <div className="form-field"><label>{t.fieldSlug}</label><input className="ltr" required pattern="[a-z0-9-]+" value={placeForm.slug} onChange={(e) => setPlaceForm({ ...placeForm, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, '-') })} /></div>
+
           <div className="form-field">
             <label>{t.colCategory}</label>
             <select value={placeForm.category_id} onChange={(e) => setPlaceForm({ ...placeForm, category_id: e.target.value })}>
@@ -1694,13 +1694,8 @@ export default function App() {
               <option value="rugged">{t.rugged}</option>
             </select>
           </div>
-          <div className="form-field">
-            <label>{t.fieldImageKey}</label>
-            <select className="ltr" value={placeForm.image_key} onChange={(e) => setPlaceForm({ ...placeForm, image_key: e.target.value })}>
-              {IMAGE_KEYS.map((k) => <option key={k} value={k}>{k}</option>)}
-            </select>
-          </div>
-          <div className="form-field full"><label>{t.fieldSource}</label><input value={placeForm.source_note} onChange={(e) => setPlaceForm({ ...placeForm, source_note: e.target.value })} /></div>
+
+
           <div className="checkbox-row">
             <label><input type="checkbox" checked={placeForm.coordinates_verified} onChange={(e) => setPlaceForm({ ...placeForm, coordinates_verified: e.target.checked })} /> {t.fieldCoordsVerified}</label>
             <label><input type="checkbox" checked={placeForm.is_featured} onChange={(e) => setPlaceForm({ ...placeForm, is_featured: e.target.checked })} /> {t.fieldFeatured}</label>
