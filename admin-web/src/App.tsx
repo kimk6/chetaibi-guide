@@ -1118,7 +1118,7 @@ export default function App() {
                   className={`filter-pill ${placeCatFilter === 'featured' ? 'active' : ''}`}
                   onClick={() => setPlaceCatFilter('featured')}
                 >
-                  المميزة ({places.filter((p) => p.is_featured).length})
+                  أبرز الوجهات ({places.filter((p) => p.is_featured).length}/5)
                 </button>
                 <button
                   type="button"
@@ -1698,7 +1698,22 @@ export default function App() {
 
           <div className="checkbox-row">
             <label><input type="checkbox" checked={placeForm.coordinates_verified} onChange={(e) => setPlaceForm({ ...placeForm, coordinates_verified: e.target.checked })} /> {t.fieldCoordsVerified}</label>
-            <label><input type="checkbox" checked={placeForm.is_featured} onChange={(e) => setPlaceForm({ ...placeForm, is_featured: e.target.checked })} /> {t.fieldFeatured}</label>
+            <label>
+              <input
+                type="checkbox"
+                checked={placeForm.is_featured}
+                onChange={(e) => {
+                  const want = e.target.checked;
+                  const currentFeatured = places.filter((p) => p.is_featured && p.id !== editingPlaceId).length;
+                  if (want && currentFeatured >= 5) {
+                    showToast('err', 'يمكن اختيار 5 وجهات فقط لقسم «أبرز الوجهات» في الشاشة الرئيسية. ألغِ تمييز وجهة أخرى أولاً.');
+                    return;
+                  }
+                  setPlaceForm({ ...placeForm, is_featured: want });
+                }}
+              />{' '}
+              {t.fieldFeatured} (حد أقصى 5 للرئيسية)
+            </label>
             <label><input type="checkbox" checked={placeForm.is_published} onChange={(e) => setPlaceForm({ ...placeForm, is_published: e.target.checked })} /> {t.fieldPublished}</label>
           </div>
           <div className="form-footer full">
