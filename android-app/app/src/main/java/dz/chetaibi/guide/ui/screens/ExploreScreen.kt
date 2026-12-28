@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Mosque
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Sailing
@@ -43,6 +44,7 @@ import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -134,6 +136,7 @@ fun ExploreScreen(
     s: AppStrings,
     onOpenPlace: (String) -> Unit,
     onToggleFavorite: (String) -> Unit,
+    onOpenMap: () -> Unit = {},
 ) {
     val palette = LocalChetaibiPalette.current
     val context = LocalContext.current
@@ -357,6 +360,23 @@ fun ExploreScreen(
                             }
                         }
                     }
+                    Surface(
+                        color = palette.primary.copy(alpha = 0.12f),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, palette.primary.copy(alpha = 0.28f)),
+                        modifier = Modifier
+                            .size(46.dp)
+                            .springClickable(scaleDown = 0.92f, onClick = onOpenMap),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.Map,
+                                contentDescription = if (s.isArabic) "الخريطة" else "Carte",
+                                tint = palette.primary,
+                                modifier = Modifier.size(21.dp),
+                            )
+                        }
+                    }
                 }
             }
 
@@ -429,6 +449,11 @@ fun ExploreScreen(
                 }
             }
         }
+
+        HorizontalDivider(
+            thickness = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f),
+        )
 
         // Content lists
         if (activeTab == 0) {
@@ -632,7 +657,7 @@ private fun DirectoryItemCard(entry: DirectoryItemEntity, s: AppStrings) {
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
@@ -679,18 +704,34 @@ private fun DirectoryItemCard(entry: DirectoryItemEntity, s: AppStrings) {
                     }
                 }
                 if (entry.openingHoursAr.isNotBlank()) {
+                    val isAlwaysOpen = entry.openingHoursAr.contains("24/24") || entry.openingHoursAr.contains("24h")
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Icon(Icons.Default.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(13.dp))
+                        Icon(Icons.Default.Schedule, contentDescription = null, tint = if (isAlwaysOpen) Color(0xFF16A34A) else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(13.dp))
                         Text(
                             text = entry.openingHoursAr,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (isAlwaysOpen) Color(0xFF15803D) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = if (isAlwaysOpen) FontWeight.Bold else FontWeight.Normal,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        if (isAlwaysOpen) {
+                            Surface(
+                                color = Color(0xFF16A34A).copy(alpha = 0.12f),
+                                shape = RoundedCornerShape(999.dp),
+                            ) {
+                                Text(
+                                    text = if (s.isArabic) "مفتوح الآن" else "Ouvert",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                                    color = Color(0xFF15803D),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -726,7 +767,7 @@ private fun DirectoryItemCard(entry: DirectoryItemEntity, s: AppStrings) {
                                     )
                                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                         Text(
-                                            text = "· ${entry.phone}",
+                                            text = entry.phone,
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.primary,
                                             fontWeight = FontWeight.Bold,
