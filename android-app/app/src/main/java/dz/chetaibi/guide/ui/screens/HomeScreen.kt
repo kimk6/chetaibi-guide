@@ -163,8 +163,8 @@ fun HomeScreen(
     }
 
     val featured = remember(places) {
-        val list = places.filter { it.isFeatured }
-        if (list.isNotEmpty()) list else places.take(6)
+       val list = places.filter { it.isFeatured }.take(5)
+if (list.isNotEmpty()) list else places.take(5)
     }
 
     // Strictly real uploaded beaches ONLY for random Hero background
@@ -284,7 +284,7 @@ fun HomeScreen(
         // Only exceptionally tiny split-screen windows (< 580dp) allow fallback scrolling.
         val screenH = maxHeight
         val isCompactFallback = screenH < 580.dp
-        val heroHeight: Dp = (screenH * 0.40f).coerceIn(250.dp, 360.dp)
+       val heroHeight: Dp = (screenH * 0.33f).coerceIn(215.dp, 295.dp)
         val waveHeight = 46.dp
         val cardSpacing = if (screenH < 720.dp) 10.dp else 14.dp
         val shortcutTileSize = if (screenH < 720.dp) 50.dp else 56.dp
@@ -309,11 +309,9 @@ fun HomeScreen(
                         .matchParentSize()
                         .background(
                             Brush.verticalGradient(
-                                0.0f to Color(0xFF031722).copy(alpha = 0.52f),
-                                0.32f to Color(0xFF031722).copy(alpha = 0.36f),
-                                0.56f to Color(0xFF031722).copy(alpha = 0.50f),
-                                0.78f to Color(0xFF031722).copy(alpha = 0.58f),
-                                1.0f to Color(0xFF031722).copy(alpha = 0.68f),
+                               0.0f to Color(0xFF031722).copy(alpha = 0.34f),
+0.28f to Color.Transparent,
+1.0f to Color.Transparent,
                             )
                         ),
                 )
