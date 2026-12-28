@@ -9,6 +9,9 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -102,12 +105,26 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private data class HeroNoticeItem(
-    val badge: String,
-    val badgeColor: Color,
-    val badgeTextColor: Color,
+    val dotColor: Color,
     val title: String,
     val onClick: () -> Unit,
 )
+
+private fun isGenericShortAnnouncementTitle(raw: String): Boolean {
+    val normalized = raw.trim()
+        .replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
+        .replace("ة", "ه").replace("ى", "ي")
+        .lowercase()
+    if (normalized.isEmpty()) return true
+    val words = normalized.split(Regex("\\s+")).filter { it.isNotBlank() }
+    val genericSingles = setOf(
+        "اعلان", "اعلانات", "استشاره", "مزايده", "مناقصه", "دعوه", "بلاغ", "تنويه", "توضيح",
+        "annonce", "avis", "consultation", "appel",
+    )
+    if (words.size == 1 && words[0] in genericSingles) return true
+    if (words.size == 2 && words[0] in genericSingles && words[1] in setOf("هام", "عاجل", "جديد", "بلدي", "رسمي", "مفتوحه", "رقم")) return true
+    return false
+}
 
 @Composable
 fun HomeScreen(
@@ -121,6 +138,7 @@ fun HomeScreen(
     weather: WeatherResponseDto?,
     weatherLoading: Boolean,
     heroMoodImages: List<HeroMoodImageDto> = emptyList(),
+    heroReady: Boolean = true,
     favoriteIds: List<String>,
     serverApiBase: String,
     heroBeachSeed: Int,
@@ -257,34 +275,74 @@ fun HomeScreen(
         if (bmsAlertActive) {
             list.add(
                 HeroNoticeItem(
-                    badge = if (s.isArabic) "تنبيه جوي" else "Alerte",
-                    badgeColor = Color(0xFFF59E0B),
-                    badgeTextColor = Color(0xFF1F1300),
+                    dotColor = Color(0xFFF59E0B),
                     title = if (adminAlertEvent != null) {
                         if (s.isArabic) adminAlertEvent.titleAr else adminAlertEvent.titleFr.ifBlank { adminAlertEvent.titleAr }
                     } else {
-                        if (s.isArabic) "رياح قوية وأمواج عالية على الساحل" else "Vents forts et mer agitée sur la côte"
+                        if (s.isArabic) "تنبيه جوي · رياح قوية وأمواج عالية على الساحل" else "Alerte météo · Vents forts et mer agitée"
                     },
                     onClick = onOpenWeather,
                 )
             )
         }
-        weeklyAnnouncements.take(3).forEachIndexed { idx, ann ->
+        val genericAnns = mutableListOf<AnnouncementEntity>()
+        val descriptiveAnns = mutableListOf<Pair<Int, AnnouncementEntity>>()
+        weeklyAnnouncements.forEachIndexed { idx, ann ->
             val t = if (s.isArabic) ann.titleAr else ann.titleFr.ifBlank { ann.titleAr }
-            if (t.isNotBlank()) {
-                list.add(
-                    HeroNoticeItem(
-                        badge = if (s.isArabic) "إعلان جديد" else "Annonce",
-                        badgeColor = Color(0xFFF97316),
-                        badgeTextColor = Color.White,
-                        title = t,
-                        onClick = {
-                            posterDialogList = weeklyAnnouncements
-                            posterIndex = idx
-                        },
-                    )
-                )
+            if (isGenericShortAnnouncementTitle(t)) {
+                genericAnns.add(ann)
+            } else if (t.isNotBlank()) {
+                descriptiveAnns.add(idx to ann)
             }
+        }
+        if (genericAnns.isNotEmpty()) {
+            val allConsultations = genericAnns.all {
+                it.titleAr.contains("استشار") || it.titleFr.contains("consultation", ignoreCase = true)
+            }
+            val phrasedTitle = if (s.isArabic) {
+                if (allConsultations) {
+                    if (genericAnns.size == 1) "استشارة جديدة من البلدية · اضغط للتفاصيل"
+                    else "${genericAnns.size} استشارات جديدة من البلدية · اضغط للتفاصيل"
+                } else {
+                    when (genericAnns.size) {
+                        1 -> "إعلان رسمي جديد من البلدية · اضغط للاطلاع"
+                        2 -> "إعلانان جديدان من البلدية · اضغط للاطلاع"
+                        else -> "${genericAnns.size} إعلانات جديدة من البلدية · اضغط للاطلاع"
+                    }
+                }
+            } else {
+                if (allConsultations) {
+                    if (genericAnns.size == 1) "Nouvelle consultation municipale · Voir les détails"
+                    else "${genericAnns.size} nouvelles consultations · Voir les détails"
+                } else {
+                    if (genericAnns.size == 1) "Nouvelle annonce municipale · Voir les détails"
+                    else "${genericAnns.size} nouvelles annonces · Voir les détails"
+                }
+            }
+            val firstIdx = weeklyAnnouncements.indexOf(genericAnns.first()).coerceAtLeast(0)
+            list.add(
+                HeroNoticeItem(
+                    dotColor = Color(0xFFF97316),
+                    title = phrasedTitle,
+                    onClick = {
+                        posterDialogList = weeklyAnnouncements
+                        posterIndex = firstIdx
+                    },
+                )
+            )
+        }
+        descriptiveAnns.take(3).forEach { (idx, ann) ->
+            val t = if (s.isArabic) ann.titleAr else ann.titleFr.ifBlank { ann.titleAr }
+            list.add(
+                HeroNoticeItem(
+                    dotColor = Color(0xFFF97316),
+                    title = t,
+                    onClick = {
+                        posterDialogList = weeklyAnnouncements
+                        posterIndex = idx
+                    },
+                )
+            )
         }
         activeEvents
             .filter { it.id != adminAlertEvent?.id }
@@ -294,9 +352,7 @@ fun HomeScreen(
                 if (t.isNotBlank()) {
                     list.add(
                         HeroNoticeItem(
-                            badge = if (s.isArabic) "ملاحظة" else "Info",
-                            badgeColor = Color(0xFF0EA5E9),
-                            badgeTextColor = Color.White,
+                            dotColor = Color(0xFF38BDF8),
                             title = t,
                             onClick = onOpenNotifications,
                         )
@@ -310,7 +366,7 @@ fun HomeScreen(
     LaunchedEffect(heroNotices.size) {
         if (heroNotices.size > 1) {
             while (true) {
-                delay(4800)
+                delay(3650)
                 noticeIndex = (noticeIndex + 1) % heroNotices.size
             }
         }
@@ -339,11 +395,12 @@ fun HomeScreen(
     ) {
         val screenW = maxWidth
         val screenH = maxHeight
-        val isCompactFallback = screenH < 610.dp
-        val heroHeight: Dp = (screenH * 0.285f).coerceIn(205.dp, 260.dp)
-        val waveHeight = 32.dp
+        val isCompactFallback = screenH < 640.dp
+        val heroHeight: Dp = (screenH * 0.355f).coerceIn(255.dp, 320.dp)
+        val waveHeight = 38.dp
         val shortcutTileSize = if (screenH < 720.dp) 48.dp else 54.dp
         val featuredCardWidth: Dp = ((screenW - 40.dp - 12.dp) / 2.12f).coerceIn(148.dp, 212.dp)
+        val featuredCardHeight: Dp = (screenH * 0.205f).coerceIn(145.dp, 178.dp)
 
         val mainContent: @Composable ColumnScope.() -> Unit = {
             Box(
@@ -352,6 +409,7 @@ fun HomeScreen(
                     .height(heroHeight)
                     .background(Brush.linearGradient(palette.heroGradient)),
             ) {
+                if (heroReady) {
                 PlaceMediaImage(
                     imageUrl = selectedHeroVisual.first,
                     fallbackKey = selectedHeroVisual.second,
@@ -359,17 +417,18 @@ fun HomeScreen(
                     contentDescription = if (s.isArabic) "دليل شطايبي" else "Guide Chétaïbi",
                     modifier = Modifier.fillMaxSize(),
                 )
+                }
 
                 Box(
                     modifier = Modifier
                         .matchParentSize()
                         .background(
                             Brush.verticalGradient(
-                                0.0f to Color(0xFF031D2B).copy(alpha = 0.72f),
-                                0.34f to Color(0xFF042636).copy(alpha = 0.30f),
-                                0.56f to Color.Transparent,
-                                0.80f to Color(0xFF031722).copy(alpha = 0.34f),
-                                1.0f to Color(0xFF031722).copy(alpha = 0.62f),
+                                0.0f to Color(0xFF031D2B).copy(alpha = 0.68f),
+                                0.30f to Color(0xFF042636).copy(alpha = 0.22f),
+                                0.54f to Color.Transparent,
+                                0.72f to Color(0xFF031722).copy(alpha = 0.32f),
+                                1.0f to Color(0xFF031722).copy(alpha = 0.72f),
                             )
                         ),
                 )
@@ -412,29 +471,29 @@ fun HomeScreen(
                     }
 
                     Surface(
-                        color = Color(0xFF031722).copy(alpha = 0.58f),
+                        color = Color(0xFF031722).copy(alpha = 0.36f),
                         shape = RoundedCornerShape(999.dp),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.34f)),
+                        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.32f)),
                         modifier = Modifier
-                            .height(42.dp)
+                            .height(36.dp)
                             .springClickable(scaleDown = 0.92f, pressAlpha = 0.86f, onClick = onOpenWeather),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp),
+                            modifier = Modifier.padding(horizontal = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
                             AnimatedWeatherGraphic(
                                 code = weather?.current?.weatherCode ?: 1,
                                 isDay = weather?.current?.isDay ?: true,
                                 isLightCard = false,
-                                modifier = Modifier.size(26.dp),
+                                modifier = Modifier.size(22.dp),
                             )
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                 Text(
                                     text = weather?.current?.temperature?.let { "${it.roundToInt()}°" }
                                         ?: if (weatherLoading) "…" else "—°",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
+                                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp),
                                     color = Color.White,
                                     fontWeight = FontWeight.ExtraBold,
                                     maxLines = 1,
@@ -452,63 +511,51 @@ fun HomeScreen(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .padding(start = 20.dp, end = 20.dp, bottom = waveHeight + 8.dp),
+                            .padding(start = 22.dp, end = 22.dp, bottom = waveHeight + 6.dp)
+                            .springClickable(scaleDown = 0.97f, pressAlpha = 0.85f) {
+                                currentNotice.onClick()
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Surface(
-                            color = Color(0xFF031722).copy(alpha = 0.66f),
-                            shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.26f)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .springClickable(scaleDown = 0.97f, pressAlpha = 0.92f) { currentNotice.onClick() },
-                        ) {
-                            AnimatedContent(
-                                targetState = currentNotice,
-                                transitionSpec = { fadeIn(tween(320)) togetherWith fadeOut(tween(240)) },
-                                label = "heroNoticeSwap",
-                            ) { item ->
-                                Row(
+                        AnimatedContent(
+                            targetState = currentNotice,
+                            transitionSpec = {
+                                (slideInVertically(
+                                    animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+                                    initialOffsetY = { fullHeight -> fullHeight + 56 },
+                                ) + fadeIn(animationSpec = tween(durationMillis = 520, easing = LinearEasing))) togetherWith
+                                    (fadeOut(animationSpec = tween(durationMillis = 420, easing = LinearEasing)) +
+                                        slideOutVertically(
+                                            animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+                                            targetOffsetY = { fullHeight -> -(fullHeight / 3) },
+                                        ))
+                            },
+                            label = "heroRisingNotice",
+                        ) { item ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Surface(color = item.badgeColor, shape = RoundedCornerShape(999.dp)) {
-                                        Text(
-                                            text = item.badge,
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                            color = item.badgeTextColor,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            maxLines = 1,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                        )
-                                    }
-                                    Text(
-                                        text = item.title,
-                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Bold),
-                                        color = Color.White,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    if (heroNotices.size > 1) {
-                                        Text(
-                                            text = "${safeIdx + 1}/${heroNotices.size}",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                            color = Color.White.copy(alpha = 0.72f),
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                    }
-                                    Icon(
-                                        imageVector = if (s.isArabic) Icons.AutoMirrored.Filled.KeyboardArrowLeft
-                                        else Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                        contentDescription = null,
-                                        tint = Color.White.copy(alpha = 0.85f),
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(item.dotColor),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = item.title,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        shadow = heroTextShadow,
+                                    ),
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                )
                             }
                         }
                     }
@@ -527,40 +574,7 @@ fun HomeScreen(
                 )
             }
 
-            Surface(
-                color = if (isDark) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(16.dp),
-                shadowElevation = if (isDark) 0.dp else 3.dp,
-                border = BorderStroke(
-                    1.dp,
-                    if (isDark) Color.White.copy(alpha = 0.12f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = if (screenH < 720.dp) 12.dp else 14.dp)
-                    .height(46.dp)
-                    .springClickable(scaleDown = 0.98f, pressAlpha = 0.90f, onClick = onOpenExploreSearch),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = null,
-                        tint = palette.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Text(
-                        text = if (s.isArabic) "ابحث عن شاطئ، معلم أو خدمة..." else "Rechercher une plage, un lieu ou service...",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.80f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+            Spacer(modifier = Modifier.height(10.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -623,12 +637,45 @@ fun HomeScreen(
                 }
             }
 
+            Surface(
+                color = if (isDark) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(16.dp),
+                shadowElevation = if (isDark) 0.dp else 3.dp,
+                border = BorderStroke(
+                    1.dp,
+                    if (isDark) Color.White.copy(alpha = 0.12f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 14.dp)
+                    .height(46.dp)
+                    .springClickable(scaleDown = 0.98f, pressAlpha = 0.90f, onClick = onOpenExploreSearch),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = null,
+                        tint = palette.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = if (s.isArabic) "ابحث عن شاطئ، معلم أو خدمة..." else "Rechercher une plage, un lieu ou service...",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.80f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.height(if (screenH < 720.dp) 12.dp else 16.dp))
 
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .let { mod -> if (isCompactFallback) mod.height(230.dp) else mod.weight(1f) },
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(
@@ -657,7 +704,7 @@ fun HomeScreen(
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxWidth().weight(1f).heightIn(min = 165.dp),
+                        modifier = Modifier.fillMaxWidth().height(featuredCardHeight),
                     ) {
                         itemsIndexed(featured, key = { _, p -> p.id }) { _, place ->
                             val cleanName = (if (s.isArabic) place.nameAr else place.nameFr)
@@ -678,7 +725,8 @@ fun HomeScreen(
                                     )
                                     .clip(RoundedCornerShape(20.dp)),
                             ) {
-                                PlaceMediaImage(
+                                if (heroReady) {
+                PlaceMediaImage(
                                     imageUrl = place.imageUrl,
                                     fallbackKey = place.imageKey,
                                     serverApiBase = serverApiBase,
@@ -835,6 +883,7 @@ private fun GentleCoastalWavesDivider(
                     crestTintB.copy(alpha = if (isDark) 0.46f else 0.40f),
                     crestTintA.copy(alpha = 0.06f),
                 )
+                }
             ),
             style = Stroke(width = 2.2f, cap = StrokeCap.Round),
         )
