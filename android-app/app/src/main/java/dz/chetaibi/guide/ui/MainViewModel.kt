@@ -16,6 +16,7 @@ import dz.chetaibi.guide.data.local.PlaceEntity
 import dz.chetaibi.guide.data.local.ThenAndNowEntity
 import dz.chetaibi.guide.data.remote.PublicReviewDto
 import dz.chetaibi.guide.data.remote.WeatherResponseDto
+import dz.chetaibi.guide.data.sync.ChetaibiNotificationHelper
 import dz.chetaibi.guide.data.sync.SyncWorker
 import dz.chetaibi.guide.ui.components.preloadPlaceImages
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +40,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val language: StateFlow<String> = prefs.language.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "ar")
     val darkMode: StateFlow<Boolean> = prefs.darkMode.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
     val colorTheme: StateFlow<String> = prefs.colorTheme.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "azure")
+    val pushNotificationsEnabled: StateFlow<Boolean> = prefs.pushNotificationsEnabled.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
     val seenAnnouncementIds: StateFlow<Set<String>> = prefs.seenAnnouncementIds.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
     val onboardingDone: StateFlow<Boolean?> = prefs.onboardingDone.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
@@ -99,6 +101,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             refreshWeather()
             // Silent background refresh for fresh municipal and tourism data + queued feedback
             repo.syncWithServer()
+            ChetaibiNotificationHelper.checkAndNotifyNewItems(app, app.database, prefs, _weather.value)
         }
     }
 
@@ -127,6 +130,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setDarkMode(enabled: Boolean) {
         viewModelScope.launch { prefs.setDarkMode(enabled) }
+    }
+
+    fun setPushNotificationsEnabled(enabled: Boolean) {
+        viewModelScope.launch { prefs.setPushNotificationsEnabled(enabled) }
     }
 
     fun setColorTheme(themeId: String) {
