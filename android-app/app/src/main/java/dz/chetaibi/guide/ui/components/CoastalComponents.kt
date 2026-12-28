@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Collections
+import androidx.compose.material.icons.filled.Directions
 import com.google.gson.Gson
 import com.google.gson.JsonArray
 import androidx.compose.material.icons.filled.AccountBalance
@@ -475,7 +476,7 @@ fun PlaceCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(176.dp),
+                    .height(152.dp),
             ) {
                 PlaceMediaImage(
                     imageUrl = place.imageUrl,
@@ -648,13 +649,48 @@ fun PlaceCard(
                         }
                     }
                 }
-                Text(
-                    text = (if (s.isArabic) place.summaryAr else place.summaryFr).replace(" (Muharur)", "").replace("(Muharur)", ""),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+             val summaryText = (if (s.isArabic) place.summaryAr else place.summaryFr).replace(" (Muharur)", "").replace("(Muharur)", "")
+val cardContext = LocalContext.current
+Row(
+modifier = Modifier.fillMaxWidth(),
+horizontalArrangement = Arrangement.spacedBy(10.dp),
+verticalAlignment = Alignment.CenterVertically,
+) {
+Text(
+text = summaryText,
+style = MaterialTheme.typography.bodySmall,
+color = MaterialTheme.colorScheme.onSurfaceVariant,
+maxLines = 2,
+overflow = TextOverflow.Ellipsis,
+modifier = Modifier.weight(1f),
+)
+if (place.latitude != null && place.longitude != null) {
+Surface(
+color = palette.primary.copy(alpha = 0.11f),
+shape = RoundedCornerShape(12.dp),
+modifier = Modifier
+.size(34.dp)
+.springClickable(scaleDown = 0.9f) {
+dz.chetaibi.guide.ui.util.SafeIntents.openGeo(
+cardContext,
+place.latitude,
+place.longitude,
+cleanTitle,
+s.isArabic,
+)
+},
+) {
+Box(contentAlignment = Alignment.Center) {
+Icon(
+imageVector = Icons.Default.Directions,
+contentDescription = if (s.isArabic) "الاتجاهات" else "Itinéraire",
+tint = palette.primary,
+modifier = Modifier.size(18.dp),
+)
+}
+}
+}
+}
             }
         }
     }
