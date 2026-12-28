@@ -4,6 +4,7 @@ import android.app.Application
 import dz.chetaibi.guide.data.local.AppDatabase
 import dz.chetaibi.guide.data.preferences.AppPreferences
 import dz.chetaibi.guide.data.repository.ChetaibiRepository
+import dz.chetaibi.guide.data.sync.ChetaibiNotificationHelper
 import dz.chetaibi.guide.data.sync.SyncWorker
 
 class ChetaibiApp : Application() {
@@ -19,6 +20,7 @@ class ChetaibiApp : Application() {
         database = AppDatabase.getInstance(this)
         preferences = AppPreferences(this)
         repository = ChetaibiRepository(database, preferences)
+        ChetaibiNotificationHelper.ensureChannels(this)
         SyncWorker.schedulePeriodic(this)
     }
 }
