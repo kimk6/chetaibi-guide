@@ -21,6 +21,7 @@ import {
   type Mayor,
   type MunicipalityProfile,
   type OnboardingSlide,
+  type HeroMoodImage,
   type Place,
   type PlaceMedia,
   type ThenAndNowItem,
@@ -34,14 +35,16 @@ import { AnnouncementsTab } from './components/AnnouncementsTab';
 import { DirectoryTab } from './components/DirectoryTab';
 import { ItinerariesTab } from './components/ItinerariesTab';
 import { OnboardingTab } from './components/OnboardingTab';
+import { HeroMoodsTab } from './components/HeroMoodsTab';
 
-type Tab = 'dashboard' | 'onboarding' | 'announcements' | 'directory' | 'map' | 'places' | 'municipality' | 'mayors' | 'history' | 'then_now' | 'itineraries' | 'events' | 'emergency' | 'reviews' | 'reports' | 'users' | 'audit';
+type Tab = 'dashboard' | 'hero_moods' | 'onboarding' | 'announcements' | 'directory' | 'map' | 'places' | 'municipality' | 'mayors' | 'history' | 'then_now' | 'itineraries' | 'events' | 'emergency' | 'reviews' | 'reports' | 'users' | 'audit';
 type BeachSurface = '' | 'sandy' | 'rocky' | 'pebble';
 
 function NavIcon({ name }: { name: Tab | 'menu' }) {
   const props = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
   switch (name) {
     case 'dashboard': return <svg {...props}><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /></svg>;
+    case 'hero_moods': return <svg {...props}><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /><circle cx="12" cy="12" r="4" /></svg>;
     case 'onboarding': return <svg {...props}><path d="m12 3 1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3Z" /></svg>;
     case 'announcements': return <svg {...props}><path d="m3 11 18-5v12L3 14v-3Z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></svg>;
     case 'map': return <svg {...props}><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" /><line x1="9" y1="3" x2="9" y2="18" /><line x1="15" y1="6" x2="15" y2="21" /></svg>;
@@ -65,6 +68,7 @@ function NavIcon({ name }: { name: Tab | 'menu' }) {
 
 const VALID_TABS: readonly Tab[] = [
   'dashboard',
+  'hero_moods',
   'onboarding',
   'announcements',
   'directory',
@@ -278,6 +282,7 @@ export default function App() {
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
   const [directoryItems, setDirectoryItems] = useState<DirectoryItem[]>([]);
   const [onboardingSlides, setOnboardingSlides] = useState<OnboardingSlide[]>([]);
+  const [heroMoodImages, setHeroMoodImages] = useState<HeroMoodImage[]>([]);
 
   // Modals
   const [placeModalOpen, setPlaceModalOpen] = useState(false);
@@ -323,7 +328,7 @@ export default function App() {
   }, []);
 
   const loadAllData = useCallback(async (currentUser: AdminUser) => {
-    const [statsRes, catsRes, placesRes, itnRes, evtRes, emgRes, revRes, repRes, muniRes, mayRes, histRes, arcRes, tnRes, annRes, dirRes, onbRes] = await Promise.all([
+    const [statsRes, catsRes, placesRes, itnRes, evtRes, emgRes, revRes, repRes, muniRes, mayRes, histRes, arcRes, tnRes, annRes, dirRes, onbRes, heroMoodRes] = await Promise.all([
       apiRequest<Stats>('/admin/stats'),
       apiRequest<{ items: Category[] }>('/categories'),
       apiRequest<{ items: Place[] }>('/admin/places'),
@@ -340,6 +345,7 @@ export default function App() {
       apiRequest<{ items: AnnouncementItem[] }>('/admin/announcements').catch(() => ({ items: [] })),
       apiRequest<{ items: DirectoryItem[] }>('/admin/directory').catch(() => ({ items: [] })),
       apiRequest<{ items: OnboardingSlide[] }>('/admin/onboarding').catch(() => ({ items: [] })),
+        apiRequest<{ items: HeroMoodImage[] }>('/admin/hero-moods').catch(() => ({ items: [] })),
     ]);
     setStats(statsRes);
     setCategories(catsRes.items);
@@ -357,6 +363,7 @@ export default function App() {
     setAnnouncements(annRes.items);
     setDirectoryItems(dirRes.items);
     setOnboardingSlides(onbRes.items);
+      setHeroMoodImages(heroMoodRes.items);
 
     if (currentUser.role === 'super_admin') {
       const [uRes, aRes] = await Promise.all([
@@ -762,6 +769,7 @@ export default function App() {
   const navGroups = ['عام', 'المحتوى والأماكن', 'البلدية والتراث', 'المجتمع والإدارة'];
   const navItems: { key: Tab; label: string; icon: string; group: string; badge?: number; superOnly?: boolean }[] = [
     { key: 'dashboard', label: t.navDashboard, icon: '📊', group: 'عام' },
+    { key: 'hero_moods', label: 'صور الأجواء', icon: '🌤️', group: 'عام', badge: heroMoodImages.length },
     { key: 'onboarding', label: 'شاشة البداية', icon: '✨', group: 'عام', badge: onboardingSlides.length },
     { key: 'announcements', label: 'إعلانات البلدية', icon: '📢', group: 'عام', badge: announcements.length },
     { key: 'map', label: t.navMap, icon: '🗺️', group: 'المحتوى والأماكن' },
@@ -1468,6 +1476,15 @@ export default function App() {
             <AnnouncementsTab
               canEdit={canEdit}
               items={announcements}
+              onReload={() => loadAllData(user)}
+              onNotify={(msg, isErr) => showToast(isErr ? 'err' : 'ok', msg)}
+            />
+          )}
+
+          {tab === 'hero_moods' && (
+            <HeroMoodsTab
+              canEdit={canEdit}
+              items={heroMoodImages}
               onReload={() => loadAllData(user)}
               onNotify={(msg, isErr) => showToast(isErr ? 'err' : 'ok', msg)}
             />
