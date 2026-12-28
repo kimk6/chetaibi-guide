@@ -82,6 +82,9 @@ import dz.chetaibi.guide.ui.theme.SandGold
 import dz.chetaibi.guide.ui.theme.TealBright
 import dz.chetaibi.guide.ui.theme.TealDeep
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
@@ -253,13 +256,18 @@ suspend fun preloadPlaceImages(context: Context, serverApiBase: String, imageUrl
                 uncached.add(url)
             }
         }
-        for (url in uncached.take(10)) {
-            if (ImageMemoryCache.lru.get(url) != null) continue
-            val fetched = fetchAndCacheRemoteImage(context, url)
-            if (fetched != null) {
-                ImageMemoryCache.lru.put(url, fetched)
-            }
-        }
+        coroutineScope {
+            uncached.take(12).map { url ->
+                async(Dispatchers.IO) {
+                    if (ImageMemoryCache.lru.get(url) == null) {
+                        val fetched = fetchAndCacheRemoteImage(context, url)
+                        if (fetched != null) {
+                            ImageMemoryCache.lru.put(url, fetched)
+                        }
+                    }
+                }
+            }.awaitAll()
+        }  
     }
 }
 
