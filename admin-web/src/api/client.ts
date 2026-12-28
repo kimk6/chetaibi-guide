@@ -412,3 +412,17 @@ export interface ItineraryItem {
   is_published: boolean;
   stops: ItineraryStop[];
 }
+
+export type HeroMoodKey = 'sunny' | 'cloudy' | 'rainy' | 'windy';
+
+export interface HeroMoodImage {
+  id: string;
+  mood: HeroMoodKey;
+  image_url: string;
+  caption_ar: string;
+  caption_fr: string;
+  sort_order: number;
+  is_published: boolean;
+  version: number;
+  created_at?: string;
+}
