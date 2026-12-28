@@ -25,6 +25,7 @@ class AppPreferences(private val context: Context) {
         val KEY_LAST_SYNC_TIME = stringPreferencesKey("last_sync_time")
         val KEY_SERVER_URL = stringPreferencesKey("server_url")
         val KEY_WEATHER_CACHE = stringPreferencesKey("weather_cache_json")
+        val KEY_HERO_MOODS_CACHE = stringPreferencesKey("hero_moods_cache_json")
         val KEY_PUSH_NOTIFICATIONS = booleanPreferencesKey("push_notifications_enabled")
         val KEY_NOTIFIED_IDS = stringPreferencesKey("notified_item_ids")
         val KEY_NOTIFIED_INIT = booleanPreferencesKey("notified_baseline_ready")
@@ -48,6 +49,7 @@ class AppPreferences(private val context: Context) {
     suspend fun getLastSyncVersion(): Int = lastSyncVersion.first()
     suspend fun getServerUrl(): String = dz.chetaibi.guide.BuildConfig.API_BASE_URL
     suspend fun getCachedWeatherJson(): String? = context.dataStore.data.map { it[KEY_WEATHER_CACHE] }.first()
+    suspend fun getCachedHeroMoodsJson(): String? = context.dataStore.data.map { it[KEY_HERO_MOODS_CACHE] }.first()
     suspend fun getPushNotificationsEnabled(): Boolean = pushNotificationsEnabled.first()
     suspend fun isNotifiedBaselineReady(): Boolean = context.dataStore.data.map { it[KEY_NOTIFIED_INIT] ?: false }.first()
     suspend fun getNotifiedIds(): Set<String> = context.dataStore.data.map { prefs ->
@@ -118,6 +120,10 @@ class AppPreferences(private val context: Context) {
 
     suspend fun saveWeatherJson(json: String) {
         context.dataStore.edit { it[KEY_WEATHER_CACHE] = json }
+    }
+
+    suspend fun saveHeroMoodsJson(json: String) {
+        context.dataStore.edit { it[KEY_HERO_MOODS_CACHE] = json }
     }
 
     suspend fun resetSyncCursor() {
