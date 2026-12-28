@@ -1,11 +1,17 @@
 package dz.chetaibi.guide.ui.screens
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -28,9 +34,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,11 +41,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Campaign
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -50,18 +49,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -79,7 +82,6 @@ import dz.chetaibi.guide.data.local.PlaceEntity
 import dz.chetaibi.guide.data.local.ThenAndNowEntity
 import dz.chetaibi.guide.data.remote.HeroMoodImageDto
 import dz.chetaibi.guide.data.remote.WeatherResponseDto
-import dz.chetaibi.guide.data.repository.GeoUtils
 import dz.chetaibi.guide.ui.components.AnimatedWeatherGraphic
 import dz.chetaibi.guide.ui.components.AnnouncementPosterDialog
 import dz.chetaibi.guide.ui.components.DuotoneAnnouncementsIcon
@@ -93,40 +95,19 @@ import dz.chetaibi.guide.ui.theme.LocalChetaibiPalette
 import dz.chetaibi.guide.ui.util.ChetaibiSeason
 import dz.chetaibi.guide.ui.util.isAnnouncementWithinWeek
 import dz.chetaibi.guide.ui.util.sortedPublishedAnnouncements
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import java.util.Calendar
-import java.util.Locale
+import kotlin.math.PI
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
-private const val CHETAIBI_CENTER_LAT = 37.0672
-private const val CHETAIBI_CENTER_LON = 7.3819
-
-private data class DailyMoodCover(
-    val moodKey: String,
-    val imageUrl: String,
-    val fallbackKey: String,
-    val badgeAr: String,
-    val badgeFr: String,
-    val headlineAr: String,
-    val headlineFr: String,
-    val subtitleAr: String,
-    val subtitleFr: String,
-    val placeId: String?,
+private data class HeroNoticeItem(
+    val badge: String,
+    val badgeColor: Color,
+    val badgeTextColor: Color,
+    val title: String,
+    val onClick: () -> Unit,
 )
-
-private sealed class PriorityHeroCard {
-    data class AlertCard(
-        val title: String,
-        val subtitle: String,
-        val actionLabel: String,
-        val onClick: () -> Unit,
-        val isSevereWeather: Boolean,
-    ) : PriorityHeroCard()
-
-    data class DailyPhotoCard(
-        val cover: DailyMoodCover,
-    ) : PriorityHeroCard()
-}
 
 @Composable
 fun HomeScreen(
@@ -165,10 +146,9 @@ fun HomeScreen(
     val palette = LocalChetaibiPalette.current
     val canvasBg = MaterialTheme.colorScheme.background
     val isDark = canvasBg.luminance() < 0.5f
-    val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
-        onHeroVisibilityChanged(false)
+        onHeroVisibilityChanged(true)
         if (!typewriterDone) onTypewriterDone()
     }
 
@@ -176,29 +156,8 @@ fun HomeScreen(
     val dayOfYear = remember { calendar.get(Calendar.DAY_OF_YEAR) }
     val hourOfDay = remember { calendar.get(Calendar.HOUR_OF_DAY) }
 
-    val greetingLine = remember(s.isArabic, hourOfDay, dayOfYear) {
-        val dayNameAr = arrayOf("الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت")
-        val monthNameAr = arrayOf("جانفي", "فيفري", "مارس", "أفريل", "ماي", "جوان", "جويلية", "أوت", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
-        val dayNameFr = arrayOf("Dim.", "Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam.")
-        val monthNameFr = arrayOf("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")
-        val dow = (calendar.get(Calendar.DAY_OF_WEEK) - 1).coerceIn(0, 6)
-        val dayNum = calendar.get(Calendar.DAY_OF_MONTH)
-        val mon = calendar.get(Calendar.MONTH).coerceIn(0, 11)
-        if (s.isArabic) {
-            val greet = when (hourOfDay) {
-                in 5..11 -> "صباح الخير"
-                in 12..17 -> "مساء الخير"
-                else -> "طاب مساؤك"
-            }
-            "$greet · ${dayNameAr[dow]} $dayNum ${monthNameAr[mon]}"
-        } else {
-            val greet = when (hourOfDay) {
-                in 5..11 -> "Bonjour"
-                in 12..17 -> "Bon après-midi"
-                else -> "Bonsoir"
-            }
-            "$greet · ${dayNameFr[dow]} $dayNum ${monthNameFr[mon]}"
-        }
+    val categoryNameMap = remember(categories, s.isArabic) {
+        categories.associate { cat -> cat.id to (if (s.isArabic) cat.nameAr else cat.nameFr) }
     }
 
     val featured = remember(places) {
@@ -228,7 +187,6 @@ fun HomeScreen(
     val unseenAnnCount = remember(weeklyAnnouncements, seenAnnouncementIds) {
         weeklyAnnouncements.count { !seenAnnouncementIds.contains(it.id) }
     }
-    val unreadBadgeCount = unseenAnnCount + (if (bmsAlertActive) 1 else 0)
 
     var posterIndex by remember { mutableStateOf<Int?>(null) }
     var posterDialogList by remember { mutableStateOf<List<AnnouncementEntity>>(emptyList()) }
@@ -248,46 +206,39 @@ fun HomeScreen(
         }
     }
 
-    val weatherPillText = remember(weather, weatherLoading, s.isArabic, liveMood) {
-        val temp = weather?.current?.temperature?.let { "${it.roundToInt()}°" } ?: if (weatherLoading) "…" else "—°"
-        val seaOrSky = when (liveMood) {
-            "rainy" -> if (s.isArabic) "أجواء ممطرة" else "Pluie"
-            "windy" -> if (s.isArabic) "بحر هائج" else "Mer agitée"
-            "cloudy" -> if (s.isArabic) "غائم جزئياً" else "Nuageux"
-            else -> if (s.isArabic) "بحر هادئ" else "Mer calme"
-        }
-        "$temp · $seaOrSky"
-    }
-
-    val dailyCover = remember(liveMood, heroMoodImages, places, dayOfYear, hourOfDay, s.isArabic) {
+    val selectedHeroVisual = remember(liveMood, heroMoodImages, places, dayOfYear, hourOfDay, s.isArabic) {
         val customPool = heroMoodImages.filter {
             it.isPublished && it.mood.equals(liveMood, ignoreCase = true) && it.imageUrl.isNotBlank()
         }
-        val (headlineAr, headlineFr) = when (liveMood) {
-            "rainy" -> "أجواء شتوية هادئة في شطايبي" to "Douce ambiance pluvieuse à Chétaïbi"
-            "windy" -> "مشهد ساحلي عاصف · انتبه عند البحر" to "Mer agitée · Soyez prudents sur la côte"
-            "cloudy" -> "أجواء لطيفة لاستكشاف شطايبي" to "Temps doux pour découvrir Chétaïbi"
+        val defaultMoodLineAr = when (liveMood) {
+            "rainy" -> "أجواء ممطرة وهادئة اليوم"
+            "windy" -> "البحر هائج · توخّ الحذر اليوم"
+            "cloudy" -> "أجواء غائمة ولطيفة اليوم"
             else -> when (hourOfDay) {
-                in 5..11 -> "صباح مثالي لجولة ساحلية" to "Matinée idéale pour la côte"
-                in 16..19 -> "أجمل لحظة لمشاهدة الغروب" to "Le plus beau moment pour le coucher du soleil"
-                else -> "أجواء صافية على شواطئ شطايبي" to "Belle journée sur la côte de Chétaïbi"
+                in 5..11 -> "صباح مشمس وجميل اليوم"
+                in 16..19 -> "أمسية هادئة ولطيفة اليوم"
+                else -> "الجو جميل ومشمس اليوم"
+            }
+        }
+        val defaultMoodLineFr = when (liveMood) {
+            "rainy" -> "Douce ambiance pluvieuse aujourd'hui"
+            "windy" -> "Mer agitée · Soyez prudents"
+            "cloudy" -> "Temps doux et nuageux aujourd'hui"
+            else -> when (hourOfDay) {
+                in 5..11 -> "Belle matinée ensoleillée"
+                in 16..19 -> "Soirée douce et paisible"
+                else -> "Il fait beau aujourd'hui"
             }
         }
 
         if (customPool.isNotEmpty()) {
             val chosen = customPool[dayOfYear % customPool.size]
-            DailyMoodCover(
-                moodKey = liveMood,
-                imageUrl = chosen.imageUrl.trim(),
-                fallbackKey = "chetaibi_hero_baie",
-                badgeAr = "نبض اليوم",
-                badgeFr = "Aujourd'hui",
-                headlineAr = headlineAr,
-                headlineFr = headlineFr,
-                subtitleAr = chosen.captionAr.ifBlank { "استكشف حالة الطقس والبحر الآن" },
-                subtitleFr = chosen.captionFr.ifBlank { "Voir la météo et l'état de la mer" },
-                placeId = null,
-            )
+            val line = if (s.isArabic) {
+                chosen.captionAr.trim().ifBlank { defaultMoodLineAr }
+            } else {
+                chosen.captionFr.trim().ifBlank { chosen.captionAr.trim().ifBlank { defaultMoodLineFr } }
+            }
+            Triple(chosen.imageUrl.trim(), "chetaibi_hero_baie", line)
         } else {
             val fallbackPool = when (liveMood) {
                 "rainy", "windy" -> places.filter { it.categoryId != "cat-beaches" && it.imageUrl.isNotBlank() }
@@ -296,73 +247,89 @@ fun HomeScreen(
                     .ifEmpty { places.filter { it.imageUrl.isNotBlank() } }
             }
             val chosenPlace = if (fallbackPool.isNotEmpty()) fallbackPool[dayOfYear % fallbackPool.size] else null
-            val cleanPlaceNameAr = chosenPlace?.nameAr?.replace("(رحلة مجاورة)", "")?.trim().orEmpty()
-            val cleanPlaceNameFr = chosenPlace?.nameFr?.replace("(Excursion)", "", ignoreCase = true)?.trim().orEmpty()
-            val distText = chosenPlace?.let { formatDistFromCenter(it, s.isArabic) }.orEmpty()
-            val subAr = listOf(cleanPlaceNameAr, distText).filter { it.isNotBlank() }.joinToString(" · ")
-                .ifBlank { "شواطئ ومعالم شطايبي" }
-            val subFr = listOf(cleanPlaceNameFr, distText).filter { it.isNotBlank() }.joinToString(" · ")
-                .ifBlank { "Plages et sites de Chétaïbi" }
-
-            DailyMoodCover(
-                moodKey = liveMood,
-                imageUrl = chosenPlace?.imageUrl.orEmpty(),
-                fallbackKey = chosenPlace?.imageKey ?: "chetaibi_hero_baie",
-                badgeAr = "نبض اليوم",
-                badgeFr = "Aujourd'hui",
-                headlineAr = headlineAr,
-                headlineFr = headlineFr,
-                subtitleAr = subAr,
-                subtitleFr = subFr,
-                placeId = chosenPlace?.id,
-            )
+            val line = if (s.isArabic) defaultMoodLineAr else defaultMoodLineFr
+            Triple(chosenPlace?.imageUrl.orEmpty(), chosenPlace?.imageKey ?: "chetaibi_hero_baie", line)
         }
     }
 
-    val priorityCards = remember(bmsAlertActive, adminAlertEvent, weeklyAnnouncements, dailyCover, s.isArabic) {
-        val list = mutableListOf<PriorityHeroCard>()
-        val latestAnn = weeklyAnnouncements.firstOrNull()
+    val heroNotices = remember(bmsAlertActive, adminAlertEvent, weeklyAnnouncements, activeEvents, s.isArabic) {
+        val list = mutableListOf<HeroNoticeItem>()
         if (bmsAlertActive) {
             list.add(
-                PriorityHeroCard.AlertCard(
+                HeroNoticeItem(
+                    badge = if (s.isArabic) "تنبيه جوي" else "Alerte",
+                    badgeColor = Color(0xFFF59E0B),
+                    badgeTextColor = Color(0xFF1F1300),
                     title = if (adminAlertEvent != null) {
                         if (s.isArabic) adminAlertEvent.titleAr else adminAlertEvent.titleFr.ifBlank { adminAlertEvent.titleAr }
                     } else {
-                        if (s.isArabic) "تنبيه جوي: رياح أو أمواج عالية على الساحل" else "Alerte météo : vents ou vagues élevés"
+                        if (s.isArabic) "رياح قوية وأمواج عالية على الساحل" else "Vents forts et mer agitée sur la côte"
                     },
-                    subtitle = if (s.isArabic) "اضغط لمتابعة النشرة الجوية وحالة البحر الآن" else "Appuyez pour voir la météo marine en direct",
-                    actionLabel = if (s.isArabic) "تفاصيل الطقس" else "Voir la météo",
                     onClick = onOpenWeather,
-                    isSevereWeather = true,
-                )
-            )
-        } else if (latestAnn != null) {
-            val annTitle = if (s.isArabic) latestAnn.titleAr else latestAnn.titleFr.ifBlank { latestAnn.titleAr }
-            val annSubtitle = if (s.isArabic) "بلدية شطايبي · إعلان رسمي حديث" else "APC Chétaïbi · Nouvelle annonce officielle"
-            list.add(
-                PriorityHeroCard.AlertCard(
-                    title = annTitle.ifBlank { if (s.isArabic) "إعلان رسمي جديد من البلدية" else "Nouvelle annonce municipale" },
-                    subtitle = annSubtitle,
-                    actionLabel = if (s.isArabic) "قراءة التفاصيل" else "Voir l'annonce",
-                    onClick = {
-                        posterDialogList = weeklyAnnouncements
-                        posterIndex = 0
-                    },
-                    isSevereWeather = false,
                 )
             )
         }
-        list.add(PriorityHeroCard.DailyPhotoCard(dailyCover))
+        weeklyAnnouncements.take(3).forEachIndexed { idx, ann ->
+            val t = if (s.isArabic) ann.titleAr else ann.titleFr.ifBlank { ann.titleAr }
+            if (t.isNotBlank()) {
+                list.add(
+                    HeroNoticeItem(
+                        badge = if (s.isArabic) "إعلان جديد" else "Annonce",
+                        badgeColor = Color(0xFFF97316),
+                        badgeTextColor = Color.White,
+                        title = t,
+                        onClick = {
+                            posterDialogList = weeklyAnnouncements
+                            posterIndex = idx
+                        },
+                    )
+                )
+            }
+        }
+        activeEvents
+            .filter { it.id != adminAlertEvent?.id }
+            .take(2)
+            .forEach { evt ->
+                val t = if (s.isArabic) evt.titleAr else evt.titleFr.ifBlank { evt.titleAr }
+                if (t.isNotBlank()) {
+                    list.add(
+                        HeroNoticeItem(
+                            badge = if (s.isArabic) "ملاحظة" else "Info",
+                            badgeColor = Color(0xFF0EA5E9),
+                            badgeTextColor = Color.White,
+                            title = t,
+                            onClick = onOpenNotifications,
+                        )
+                    )
+                }
+            }
         list
     }
 
-    val heroPagerState = rememberPagerState(initialPage = 0, pageCount = { priorityCards.size })
-    val featuredListState = rememberLazyListState()
-    val activeFeaturedDot by remember(featured.size) {
-        derivedStateOf {
-            if (featured.isEmpty()) 0
-            else featuredListState.firstVisibleItemIndex.coerceIn(0, (featured.size - 1).coerceAtLeast(0))
+    var noticeIndex by remember(heroNotices.size) { mutableIntStateOf(0) }
+    LaunchedEffect(heroNotices.size) {
+        if (heroNotices.size > 1) {
+            while (true) {
+                delay(4800)
+                noticeIndex = (noticeIndex + 1) % heroNotices.size
+            }
         }
+    }
+
+    val inf = rememberInfiniteTransition(label = "gentleWaves")
+    val wavePhase by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(12000, easing = LinearEasing), RepeatMode.Restart),
+        label = "coastalWavePhase",
+    )
+
+    val heroTextShadow = remember {
+        Shadow(
+            color = Color(0xFF02131C).copy(alpha = 0.65f),
+            offset = Offset(0f, 2f),
+            blurRadius = 8f,
+        )
     }
 
     BoxWithConstraints(
@@ -372,380 +339,231 @@ fun HomeScreen(
     ) {
         val screenW = maxWidth
         val screenH = maxHeight
-        val isCompactFallback = screenH < 580.dp
-        val heroCardHeight: Dp = (screenH * 0.255f).coerceIn(185.dp, 232.dp)
-        val shortcutTileSize = if (screenH < 720.dp) 50.dp else 56.dp
-        val featuredCardWidth: Dp = ((screenW - 40.dp - 12.dp) / 2.12f).coerceIn(145.dp, 210.dp)
-        val headerBtnBg = if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFFF1F5F9)
+        val isCompactFallback = screenH < 610.dp
+        val heroHeight: Dp = (screenH * 0.285f).coerceIn(205.dp, 260.dp)
+        val waveHeight = 32.dp
+        val shortcutTileSize = if (screenH < 720.dp) 48.dp else 54.dp
+        val featuredCardWidth: Dp = ((screenW - 40.dp - 12.dp) / 2.12f).coerceIn(148.dp, 212.dp)
 
         val mainContent: @Composable ColumnScope.() -> Unit = {
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = if (screenH < 720.dp) 8.dp else 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                    .height(heroHeight)
+                    .background(Brush.linearGradient(palette.heroGradient)),
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = if (s.isArabic) "شطايبي" else "Chétaïbi",
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            fontSize = if (screenH < 700.dp) 24.sp else 27.sp,
-                            lineHeight = 30.sp,
-                            fontWeight = FontWeight.Black,
+                PlaceMediaImage(
+                    imageUrl = selectedHeroVisual.first,
+                    fallbackKey = selectedHeroVisual.second,
+                    serverApiBase = serverApiBase,
+                    contentDescription = if (s.isArabic) "دليل شطايبي" else "Guide Chétaïbi",
+                    modifier = Modifier.fillMaxSize(),
+                )
+
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0.0f to Color(0xFF031D2B).copy(alpha = 0.72f),
+                                0.34f to Color(0xFF042636).copy(alpha = 0.30f),
+                                0.56f to Color.Transparent,
+                                0.80f to Color(0xFF031722).copy(alpha = 0.34f),
+                                1.0f to Color(0xFF031722).copy(alpha = 0.62f),
+                            )
                         ),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                    )
-                    Text(
-                        text = greetingLine,
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                    )
-                }
+                )
 
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 12.dp)
+                        .align(Alignment.TopCenter),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f).padding(end = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = if (s.isArabic) "دليل شطايبي" else "Guide Chétaïbi",
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontSize = if (screenH < 700.dp) 22.sp else 25.sp,
+                                lineHeight = 28.sp,
+                                fontWeight = FontWeight.Black,
+                                shadow = heroTextShadow,
+                            ),
+                            color = Color.White,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = selectedHeroVisual.third,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                shadow = heroTextShadow,
+                            ),
+                            color = Color.White.copy(alpha = 0.92f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    Surface(
+                        color = Color(0xFF031722).copy(alpha = 0.58f),
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.34f)),
+                        modifier = Modifier
+                            .height(42.dp)
+                            .springClickable(scaleDown = 0.92f, pressAlpha = 0.86f, onClick = onOpenWeather),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            AnimatedWeatherGraphic(
+                                code = weather?.current?.weatherCode ?: 1,
+                                isDay = weather?.current?.isDay ?: true,
+                                isLightCard = false,
+                                modifier = Modifier.size(26.dp),
+                            )
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Text(
+                                    text = weather?.current?.temperature?.let { "${it.roundToInt()}°" }
+                                        ?: if (weatherLoading) "…" else "—°",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
+                                    color = Color.White,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (heroNotices.isNotEmpty()) {
+                    val safeIdx = noticeIndex.coerceIn(0, heroNotices.lastIndex)
+                    val currentNotice = heroNotices[safeIdx]
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(start = 20.dp, end = 20.dp, bottom = waveHeight + 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Surface(
+                            color = Color(0xFF031722).copy(alpha = 0.66f),
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.26f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .springClickable(scaleDown = 0.97f, pressAlpha = 0.92f) { currentNotice.onClick() },
+                        ) {
+                            AnimatedContent(
+                                targetState = currentNotice,
+                                transitionSpec = { fadeIn(tween(320)) togetherWith fadeOut(tween(240)) },
+                                label = "heroNoticeSwap",
+                            ) { item ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Surface(color = item.badgeColor, shape = RoundedCornerShape(999.dp)) {
+                                        Text(
+                                            text = item.badge,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                            color = item.badgeTextColor,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        )
+                                    }
+                                    Text(
+                                        text = item.title,
+                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Bold),
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (heroNotices.size > 1) {
+                                        Text(
+                                            text = "${safeIdx + 1}/${heroNotices.size}",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                            color = Color.White.copy(alpha = 0.72f),
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = if (s.isArabic) Icons.AutoMirrored.Filled.KeyboardArrowLeft
+                                        else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                        contentDescription = null,
+                                        tint = Color.White.copy(alpha = 0.85f),
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                GentleCoastalWavesDivider(
+                    phase = wavePhase,
+                    canvasBg = canvasBg,
+                    crestTintA = palette.primary,
+                    crestTintB = palette.secondary,
+                    isDark = isDark,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(waveHeight),
+                )
+            }
+
+            Surface(
+                color = if (isDark) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(16.dp),
+                shadowElevation = if (isDark) 0.dp else 3.dp,
+                border = BorderStroke(
+                    1.dp,
+                    if (isDark) Color.White.copy(alpha = 0.12f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = if (screenH < 720.dp) 12.dp else 14.dp)
+                    .height(46.dp)
+                    .springClickable(scaleDown = 0.98f, pressAlpha = 0.90f, onClick = onOpenExploreSearch),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Surface(
-                        color = headerBtnBg,
-                        shape = CircleShape,
-                        modifier = Modifier
-                            .size(42.dp)
-                            .springClickable(scaleDown = 0.90f, pressAlpha = 0.80f, onClick = onOpenExploreSearch),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.Search,
-                                contentDescription = if (s.isArabic) "بحث" else "Rechercher",
-                                tint = MaterialTheme.colorScheme.onBackground,
-                                modifier = Modifier.size(21.dp),
-                            )
-                        }
-                    }
-
-                    Box {
-                        Surface(
-                            color = headerBtnBg,
-                            shape = CircleShape,
-                            modifier = Modifier
-                                .size(42.dp)
-                                .springClickable(scaleDown = 0.90f, pressAlpha = 0.80f, onClick = onOpenNotifications),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.Notifications,
-                                    contentDescription = if (s.isArabic) "الإشعارات" else "Notifications",
-                                    tint = MaterialTheme.colorScheme.onBackground,
-                                    modifier = Modifier.size(21.dp),
-                                )
-                            }
-                        }
-                        if (unreadBadgeCount > 0) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(if (unreadBadgeCount > 9) 20.dp else 18.dp)
-                                    .align(Alignment.TopEnd)
-                                    .offset(x = 2.dp, y = (-2).dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFFEF4444))
-                                    .border(1.5.dp, canvasBg, CircleShape),
-                            ) {
-                                Text(
-                                    text = if (unreadBadgeCount > 9) "9+" else "$unreadBadgeCount",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, lineHeight = 10.sp),
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Black,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-                    }
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = null,
+                        tint = palette.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = if (s.isArabic) "ابحث عن شاطئ، معلم أو خدمة..." else "Rechercher une plage, un lieu ou service...",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.80f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
-
-            HorizontalPager(
-                state = heroPagerState,
-                contentPadding = PaddingValues(horizontal = 20.dp),
-                pageSpacing = 12.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(heroCardHeight),
-            ) { idx ->
-                when (val card = priorityCards[idx]) {
-                    is PriorityHeroCard.AlertCard -> {
-                        val gradColors = if (card.isSevereWeather) {
-                            listOf(Color(0xFF7F1D1D), Color(0xFFB45309))
-                        } else {
-                            listOf(Color(0xFF0A4D56), Color(0xFF0E6F7A))
-                        }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .shadow(
-                                    elevation = if (isDark) 0.dp else 8.dp,
-                                    shape = RoundedCornerShape(24.dp),
-                                    ambientColor = gradColors.first().copy(alpha = 0.25f),
-                                )
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(Brush.linearGradient(gradColors))
-                                .springClickable(scaleDown = 0.98f, pressAlpha = 0.95f, onClick = card.onClick)
-                                .padding(18.dp),
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxSize(),
-                                verticalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Surface(
-                                        color = if (card.isSevereWeather) Color(0xFFFEF08A) else Color(0xFFF97316),
-                                        shape = RoundedCornerShape(999.dp),
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                        ) {
-                                            Icon(
-                                                imageVector = if (card.isSevereWeather) Icons.Default.Warning else Icons.Default.Campaign,
-                                                contentDescription = null,
-                                                tint = if (card.isSevereWeather) Color(0xFF78350F) else Color.White,
-                                                modifier = Modifier.size(14.dp),
-                                            )
-                                            Text(
-                                                text = if (card.isSevereWeather) {
-                                                    if (s.isArabic) "تنبيه جوي" else "Alerte météo"
-                                                } else {
-                                                    if (s.isArabic) "جديد من البلدية" else "Nouveau · APC"
-                                                },
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (card.isSevereWeather) Color(0xFF78350F) else Color.White,
-                                                fontWeight = FontWeight.ExtraBold,
-                                            )
-                                        }
-                                    }
-
-                                    Surface(
-                                        color = Color.White.copy(alpha = 0.16f),
-                                        shape = RoundedCornerShape(999.dp),
-                                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
-                                        modifier = Modifier.springClickable(scaleDown = 0.94f, onClick = onOpenWeather),
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        ) {
-                                            AnimatedWeatherGraphic(
-                                                code = weather?.current?.weatherCode ?: 1,
-                                                isDay = weather?.current?.isDay ?: true,
-                                                isLightCard = false,
-                                                modifier = Modifier.size(20.dp),
-                                            )
-                                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                                Text(
-                                                    text = weather?.current?.temperature?.let { "${it.roundToInt()}°" } ?: "—°",
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = Color.White,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(
-                                        text = card.title,
-                                        style = MaterialTheme.typography.titleMedium.copy(
-                                            fontSize = 18.sp,
-                                            lineHeight = 24.sp,
-                                            fontWeight = FontWeight.Black,
-                                        ),
-                                        color = Color.White,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = card.subtitle,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color.White.copy(alpha = 0.82f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Surface(
-                                        color = Color.White,
-                                        shape = RoundedCornerShape(999.dp),
-                                    ) {
-                                        Text(
-                                            text = card.actionLabel,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = gradColors.first(),
-                                            fontWeight = FontWeight.ExtraBold,
-                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                                        )
-                                    }
-                                    if (priorityCards.size > 1) {
-                                        PriorityPagerDots(count = priorityCards.size, activeIndex = heroPagerState.currentPage)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    is PriorityHeroCard.DailyPhotoCard -> {
-                        val cover = card.cover
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .shadow(
-                                    elevation = if (isDark) 0.dp else 8.dp,
-                                    shape = RoundedCornerShape(24.dp),
-                                    ambientColor = Color(0xFF0A2A38).copy(alpha = 0.16f),
-                                )
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(Brush.linearGradient(palette.heroGradient))
-                                .springClickable(scaleDown = 0.98f, pressAlpha = 0.96f) {
-                                    if (cover.placeId != null) onOpenPlace(cover.placeId) else onOpenWeather()
-                                },
-                        ) {
-                            PlaceMediaImage(
-                                imageUrl = cover.imageUrl,
-                                fallbackKey = cover.fallbackKey,
-                                serverApiBase = serverApiBase,
-                                contentDescription = if (s.isArabic) cover.headlineAr else cover.headlineFr,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-
-                            Box(
-                                modifier = Modifier
-                                    .matchParentSize()
-                                    .background(
-                                        Brush.verticalGradient(
-                                            0.0f to Color.Transparent,
-                                            0.46f to Color.Transparent,
-                                            0.76f to Color(0xFF031722).copy(alpha = 0.45f),
-                                            1.0f to Color(0xFF031722).copy(alpha = 0.86f),
-                                        )
-                                    ),
-                            )
-
-                            Surface(
-                                color = Color(0xFF031722).copy(alpha = 0.46f),
-                                shape = RoundedCornerShape(999.dp),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
-                                modifier = Modifier
-                                    .align(Alignment.TopStart)
-                                    .padding(12.dp)
-                                    .springClickable(scaleDown = 0.94f, onClick = onOpenWeather),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                ) {
-                                    AnimatedWeatherGraphic(
-                                        code = weather?.current?.weatherCode ?: 1,
-                                        isDay = weather?.current?.isDay ?: true,
-                                        isLightCard = false,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                    Text(
-                                        text = weatherPillText,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = Color.White,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                    )
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier
-                                    .align(Alignment.BottomStart)
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.Bottom,
-                            ) {
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Surface(
-                                        color = palette.primary.copy(alpha = 0.92f),
-                                        shape = RoundedCornerShape(999.dp),
-                                    ) {
-                                        Text(
-                                            text = if (s.isArabic) cover.badgeAr else cover.badgeFr,
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                                            color = Color.White,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                                        )
-                                    }
-                                    Text(
-                                        text = if (s.isArabic) cover.headlineAr else cover.headlineFr,
-                                        style = MaterialTheme.typography.titleMedium.copy(
-                                            fontSize = 18.sp,
-                                            fontWeight = FontWeight.Black,
-                                        ),
-                                        color = Color.White,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                    ) {
-                                        Text(
-                                            text = if (s.isArabic) cover.subtitleAr else cover.subtitleFr,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = Color.White.copy(alpha = 0.92f),
-                                            fontWeight = FontWeight.Medium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        Icon(
-                                            imageVector = if (s.isArabic) Icons.AutoMirrored.Filled.KeyboardArrowLeft
-                                            else Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                            contentDescription = null,
-                                            tint = Color.White.copy(alpha = 0.90f),
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                    }
-                                }
-
-                                if (priorityCards.size > 1) {
-                                    PriorityPagerDots(count = priorityCards.size, activeIndex = heroPagerState.currentPage)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(if (screenH < 720.dp) 14.dp else 18.dp))
 
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top,
             ) {
@@ -758,7 +576,7 @@ fun HomeScreen(
                     onClick = onOpenMap,
                     modifier = Modifier.weight(1f),
                 ) {
-                    DuotoneMapIcon(primary = palette.primary, accent = palette.accent, modifier = Modifier.size(32.dp))
+                    DuotoneMapIcon(primary = palette.primary, accent = palette.accent, modifier = Modifier.size(30.dp))
                 }
 
                 SquircleShortcutItem(
@@ -770,7 +588,7 @@ fun HomeScreen(
                     onClick = onOpenDirectory,
                     modifier = Modifier.weight(1f),
                 ) {
-                    DuotoneDirectoryIcon(primary = palette.primary, accent = palette.secondary, modifier = Modifier.size(31.dp))
+                    DuotoneDirectoryIcon(primary = palette.primary, accent = palette.secondary, modifier = Modifier.size(29.dp))
                 }
 
                 SquircleShortcutItem(
@@ -789,7 +607,7 @@ fun HomeScreen(
                     },
                     modifier = Modifier.weight(1f),
                 ) {
-                    DuotoneAnnouncementsIcon(primary = palette.primary, accent = palette.accent, modifier = Modifier.size(32.dp))
+                    DuotoneAnnouncementsIcon(primary = palette.primary, accent = palette.accent, modifier = Modifier.size(30.dp))
                 }
 
                 SquircleShortcutItem(
@@ -801,22 +619,20 @@ fun HomeScreen(
                     onClick = onOpenReport,
                     modifier = Modifier.weight(1f),
                 ) {
-                    DuotoneCitizenVoiceIcon(primary = palette.emerald, accent = palette.accent, modifier = Modifier.size(31.dp))
+                    DuotoneCitizenVoiceIcon(primary = palette.emerald, accent = palette.accent, modifier = Modifier.size(29.dp))
                 }
             }
 
-            Spacer(modifier = Modifier.height(if (screenH < 720.dp) 14.dp else 18.dp))
+            Spacer(modifier = Modifier.height(if (screenH < 720.dp) 12.dp else 16.dp))
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .let { mod -> if (isCompactFallback) mod.height(250.dp) else mod.weight(1f) },
+                    .let { mod -> if (isCompactFallback) mod.height(230.dp) else mod.weight(1f) },
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -839,22 +655,16 @@ fun HomeScreen(
 
                 if (featured.isNotEmpty()) {
                     LazyRow(
-                        state = featuredListState,
                         contentPadding = PaddingValues(horizontal = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .heightIn(min = 165.dp),
+                        modifier = Modifier.fillMaxWidth().weight(1f).heightIn(min = 165.dp),
                     ) {
                         itemsIndexed(featured, key = { _, p -> p.id }) { _, place ->
                             val cleanName = (if (s.isArabic) place.nameAr else place.nameFr)
                                 .replace("(رحلة مجاورة)", "")
                                 .replace("(Excursion)", "", ignoreCase = true)
                                 .trim()
-                            val distLabel = remember(place.latitude, place.longitude, s.isArabic) {
-                                formatDistFromCenter(place, s.isArabic)
-                            }
+                            val catLabel = categoryNameMap[place.categoryId].orEmpty()
 
                             Box(
                                 modifier = Modifier
@@ -881,92 +691,40 @@ fun HomeScreen(
                                         .background(
                                             Brush.verticalGradient(
                                                 0.0f to Color.Transparent,
-                                                0.52f to Color.Transparent,
+                                                0.54f to Color.Transparent,
                                                 1.0f to Color(0xFF03141E).copy(alpha = 0.88f),
                                             )
                                         ),
                                 )
 
-                                if (distLabel.isNotBlank()) {
-                                    Surface(
-                                        color = Color(0xFF031722).copy(alpha = 0.44f),
-                                        shape = RoundedCornerShape(999.dp),
-                                        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.28f)),
-                                        modifier = Modifier
-                                            .align(Alignment.TopStart)
-                                            .padding(10.dp),
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.LocationOn,
-                                                contentDescription = null,
-                                                tint = Color.White,
-                                                modifier = Modifier.size(11.dp),
-                                            )
-                                            Text(
-                                                text = distLabel,
-                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                                                color = Color.White,
-                                                fontWeight = FontWeight.Bold,
-                                                maxLines = 1,
-                                            )
-                                        }
-                                    }
-                                }
-
-                                Text(
-                                    text = cleanName,
-                                    style = MaterialTheme.typography.titleSmall.copy(
-                                        fontSize = 14.5.sp,
-                                        lineHeight = 19.sp,
-                                        fontWeight = FontWeight.Black,
-                                    ),
-                                    color = Color.White,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
+                                Column(
                                     modifier = Modifier
                                         .align(Alignment.BottomStart)
                                         .padding(horizontal = 12.dp, vertical = 12.dp),
-                                )
-                            }
-                        }
-                    }
-
-                    if (featured.size > 1) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 2.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            featured.forEachIndexed { idx, _ ->
-                                val active = activeFeaturedDot == idx
-                                val dotW by animateDpAsState(
-                                    targetValue = if (active) 22.dp else 7.dp,
-                                    animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
-                                    label = "homeDotW",
-                                )
-                                val dotColor by animateColorAsState(
-                                    targetValue = if (active) palette.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f),
-                                    animationSpec = tween(180),
-                                    label = "homeDotCol",
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .padding(horizontal = 3.5.dp)
-                                        .width(dotW)
-                                        .height(7.dp)
-                                        .springClickable(scaleDown = 0.85f, pressAlpha = 0.80f) {
-                                            scope.launch { featuredListState.animateScrollToItem(idx) }
-                                        }
-                                        .clip(CircleShape)
-                                        .background(dotColor),
-                                )
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    if (catLabel.isNotBlank()) {
+                                        Text(
+                                            text = catLabel,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                                            color = Color(0xFF7DD3FC),
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    Text(
+                                        text = cleanName,
+                                        style = MaterialTheme.typography.titleSmall.copy(
+                                            fontSize = 14.5.sp,
+                                            lineHeight = 19.sp,
+                                            fontWeight = FontWeight.Black,
+                                        ),
+                                        color = Color.White,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                         }
                     }
@@ -977,7 +735,7 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .height(92.dp),
+                    .height(94.dp),
             )
         }
 
@@ -1002,27 +760,84 @@ fun HomeScreen(
     }
 }
 
-private fun formatDistFromCenter(place: PlaceEntity, isArabic: Boolean): String {
-    val lat = place.latitude ?: return ""
-    val lon = place.longitude ?: return ""
-    val km = GeoUtils.haversineKm(CHETAIBI_CENTER_LAT, CHETAIBI_CENTER_LON, lat, lon)
-    if (km < 0.05) return if (isArabic) "وسط المدينة" else "Centre"
-    val formatted = String.format(Locale.US, "%.1f", km)
-    return if (isArabic) "$formatted كم" else "$formatted km"
-}
-
 @Composable
-private fun PriorityPagerDots(count: Int, activeIndex: Int) {
-    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-        for (i in 0 until count) {
-            val active = i == activeIndex
-            Box(
-                modifier = Modifier
-                    .size(width = if (active) 14.dp else 6.dp, height = 6.dp)
-                    .clip(CircleShape)
-                    .background(if (active) Color.White else Color.White.copy(alpha = 0.42f)),
-            )
+private fun GentleCoastalWavesDivider(
+    phase: Float,
+    canvasBg: Color,
+    crestTintA: Color,
+    crestTintB: Color,
+    isDark: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val steps = 48
+
+        val backPath = Path().apply {
+            moveTo(0f, h)
+            for (i in 0..steps) {
+                val t = i.toFloat() / steps
+                val x = t * w
+                val y = h * 0.36f +
+                    sin(t * PI * 2.0 + phase * 0.8).toFloat() * (h * 0.16f) +
+                    sin(t * PI * 3.5 - phase * 0.4).toFloat() * (h * 0.05f)
+                lineTo(x, y)
+            }
+            lineTo(w, h)
+            close()
         }
+        drawPath(
+            path = backPath,
+            color = if (isDark) crestTintA.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.36f),
+        )
+
+        val midPath = Path().apply {
+            moveTo(0f, h)
+            for (i in 0..steps) {
+                val t = i.toFloat() / steps
+                val x = t * w
+                val y = h * 0.54f +
+                    sin(t * PI * 2.0 - phase * 1.0 + 1.1).toFloat() * (h * 0.14f)
+                lineTo(x, y)
+            }
+            lineTo(w, h)
+            close()
+        }
+        drawPath(
+            path = midPath,
+            color = if (isDark) crestTintB.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.60f),
+        )
+
+        val crestStrokePath = Path()
+        val frontPath = Path().apply {
+            moveTo(0f, h)
+            for (i in 0..steps) {
+                val t = i.toFloat() / steps
+                val x = t * w
+                val y = h * 0.72f +
+                    sin(t * PI * 1.85 + phase * 0.65 + 2.2).toFloat() * (h * 0.12f)
+                lineTo(x, y)
+                if (i == 0) crestStrokePath.moveTo(x, y) else crestStrokePath.lineTo(x, y)
+            }
+            lineTo(w, h + 2f)
+            lineTo(0f, h + 2f)
+            close()
+        }
+        drawPath(path = frontPath, color = canvasBg)
+
+        drawPath(
+            path = crestStrokePath,
+            brush = Brush.horizontalGradient(
+                listOf(
+                    crestTintA.copy(alpha = 0.06f),
+                    crestTintA.copy(alpha = if (isDark) 0.50f else 0.34f),
+                    crestTintB.copy(alpha = if (isDark) 0.46f else 0.40f),
+                    crestTintA.copy(alpha = 0.06f),
+                )
+            ),
+            style = Stroke(width = 2.2f, cap = StrokeCap.Round),
+        )
     }
 }
 
@@ -1048,7 +863,7 @@ private fun SquircleShortcutItem(
             .springClickable(scaleDown = 0.91f, pressAlpha = 0.88f, onClick = onClick)
             .padding(horizontal = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Box(
@@ -1057,13 +872,13 @@ private fun SquircleShortcutItem(
                     .size(tileSize)
                     .shadow(
                         elevation = if (isDark) 0.dp else 6.dp,
-                        shape = RoundedCornerShape(19.dp),
+                        shape = RoundedCornerShape(18.dp),
                         ambientColor = accent.copy(alpha = 0.28f),
                         spotColor = accent.copy(alpha = 0.32f),
                     )
-                    .clip(RoundedCornerShape(19.dp))
+                    .clip(RoundedCornerShape(18.dp))
                     .background(Brush.verticalGradient(listOf(bgTop, bgBottom)))
-                    .border(1.5.dp, borderColor, RoundedCornerShape(19.dp)),
+                    .border(1.5.dp, borderColor, RoundedCornerShape(18.dp)),
             ) {
                 iconContent()
             }
