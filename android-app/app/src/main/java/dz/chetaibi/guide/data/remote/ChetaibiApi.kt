@@ -21,4 +21,7 @@ interface ChetaibiApi {
 
     @GET("weather")
     suspend fun getWeather(): WeatherResponseDto
+
+    @GET("hero-moods")
+    suspend fun getHeroMoods(): HeroMoodsResponseDto
 }
