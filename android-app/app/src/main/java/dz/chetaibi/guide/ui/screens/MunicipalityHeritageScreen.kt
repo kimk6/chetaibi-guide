@@ -439,7 +439,7 @@ private fun MunicipalityOverviewContent(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 116.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 136.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         if (profile != null) {
@@ -469,12 +469,11 @@ private fun MunicipalityOverviewContent(
                                     .fillMaxSize()
                                     .background(
                                         Brush.verticalGradient(
-                                            listOf(
-                                                Color(0xFF071E26).copy(alpha = 0.25f),
-                                                Color.Transparent,
-                                                Color(0xFF071E26).copy(alpha = 0.88f),
-                                            )
-                                        )
+0.0f to Color(0xFF071E26).copy(alpha = 0.28f),
+0.42f to Color(0xFF071E26).copy(alpha = 0.12f),
+0.72f to Color(0xFF071E26).copy(alpha = 0.68f),
+1.0f to Color(0xFF071E26).copy(alpha = 0.94f),
+)
                                     ),
                             )
                             val founded = if (s.isArabic) profile.foundedNoteAr else profile.foundedNoteFr
@@ -989,7 +988,7 @@ private fun MayorsListContent(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 116.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 136.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
@@ -1382,7 +1381,7 @@ private fun HistoryTimelineContent(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 116.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 136.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         item {
