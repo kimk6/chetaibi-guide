@@ -144,9 +144,53 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   return data as T;
 }
 
+async function compressImageForMobile(file: File, maxDim = 1280, quality = 0.80): Promise<File> {
+  if (!file.type.startsWith('image/') || file.type === 'image/gif' || file.size < 180 * 1024) {
+    return file;
+  }
+  try {
+    const imgUrl = URL.createObjectURL(file);
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = imgUrl;
+    });
+    URL.revokeObjectURL(imgUrl);
+
+    let { width, height } = img;
+    if (width > maxDim || height > maxDim) {
+      if (width >= height) {
+        height = Math.round((height * maxDim) / width);
+        width = maxDim;
+      } else {
+        width = Math.round((width * maxDim) / height);
+        height = maxDim;
+      }
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+    ctx.drawImage(img, 0, 0, width, height);
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), 'image/jpeg', quality)
+    );
+    if (!blob || blob.size >= file.size) return file;
+    const baseName = file.name.replace(/\.[^.]+$/, '') || 'photo';
+    return new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' });
+  } catch {
+    return file;
+  }
+}
+
 export async function uploadImage(file: File): Promise<{ url: string; filename: string }> {
+  const optimized = await compressImageForMobile(file);
   const fd = new FormData();
-  fd.append('image', file);
+  fd.append('image', optimized);
   return apiRequest<{ url: string; filename: string }>('/admin/upload', {
     method: 'POST',
     body: fd,
@@ -154,8 +198,9 @@ export async function uploadImage(file: File): Promise<{ url: string; filename: 
 }
 
 export async function uploadPlaceCover(placeId: string, file: File): Promise<{ url: string; item: Place }> {
+  const optimized = await compressImageForMobile(file);
   const fd = new FormData();
-  fd.append('image', file);
+  fd.append('image', optimized);
   return apiRequest<{ url: string; item: Place }>(`/admin/places/${placeId}/cover`, {
     method: 'POST',
     body: fd,
@@ -168,8 +213,9 @@ export async function addPlaceMedia(
   captionAr = '',
   captionFr = ''
 ): Promise<{ item: PlaceMedia }> {
+  const optimized = await compressImageForMobile(file);
   const fd = new FormData();
-  fd.append('image', file);
+  fd.append('image', optimized);
   fd.append('caption_ar', captionAr);
   fd.append('caption_fr', captionFr);
   return apiRequest<{ item: PlaceMedia }>(`/admin/places/${placeId}/media`, {
@@ -320,8 +366,9 @@ export interface DirectoryItem {
 }
 
 export async function uploadSingleFile(endpoint: string, file: File): Promise<{ url: string }> {
+  const optimized = await compressImageForMobile(file);
   const fd = new FormData();
-  fd.append('image', file);
+  fd.append('image', optimized);
   return apiRequest<{ url: string }>(endpoint, { method: 'POST', body: fd });
 }
 
