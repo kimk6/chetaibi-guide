@@ -672,8 +672,6 @@ fun HomeScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(if (screenH < 720.dp) 12.dp else 16.dp))
-
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -725,7 +723,6 @@ fun HomeScreen(
                                     )
                                     .clip(RoundedCornerShape(20.dp)),
                             ) {
-                                if (heroReady) {
                 PlaceMediaImage(
                                     imageUrl = place.imageUrl,
                                     fallbackKey = place.imageKey,
@@ -883,7 +880,6 @@ private fun GentleCoastalWavesDivider(
                     crestTintB.copy(alpha = if (isDark) 0.46f else 0.40f),
                     crestTintA.copy(alpha = 0.06f),
                 )
-                }
             ),
             style = Stroke(width = 2.2f, cap = StrokeCap.Round),
         )
