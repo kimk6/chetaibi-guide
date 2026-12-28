@@ -38,6 +38,31 @@ import { OnboardingTab } from './components/OnboardingTab';
 type Tab = 'dashboard' | 'onboarding' | 'announcements' | 'directory' | 'map' | 'places' | 'municipality' | 'mayors' | 'history' | 'then_now' | 'itineraries' | 'events' | 'emergency' | 'reviews' | 'reports' | 'users' | 'audit';
 type BeachSurface = '' | 'sandy' | 'rocky' | 'pebble';
 
+function NavIcon({ name }: { name: Tab | 'menu' }) {
+  const props = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
+  switch (name) {
+    case 'dashboard': return <svg {...props}><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /></svg>;
+    case 'onboarding': return <svg {...props}><path d="m12 3 1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3Z" /></svg>;
+    case 'announcements': return <svg {...props}><path d="m3 11 18-5v12L3 14v-3Z" /><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" /></svg>;
+    case 'map': return <svg {...props}><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" /><line x1="9" y1="3" x2="9" y2="18" /><line x1="15" y1="6" x2="15" y2="21" /></svg>;
+    case 'places': return <svg {...props}><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></svg>;
+    case 'directory': return <svg {...props}><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" /></svg>;
+    case 'itineraries': return <svg {...props}><circle cx="12" cy="12" r="10" /><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" /></svg>;
+    case 'events': return <svg {...props}><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>;
+    case 'municipality': return <svg {...props}><line x1="3" y1="22" x2="21" y2="22" /><line x1="6" y1="18" x2="6" y2="11" /><line x1="10" y1="18" x2="10" y2="11" /><line x1="14" y1="18" x2="14" y2="11" /><line x1="18" y1="18" x2="18" y2="11" /><polygon points="12 2 20 7 4 7" /></svg>;
+    case 'mayors': return <svg {...props}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>;
+    case 'history': return <svg {...props}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" /><polyline points="14 2 14 8 20 8" /><line x1="8" y1="13" x2="16" y2="13" /><line x1="8" y1="17" x2="16" y2="17" /></svg>;
+    case 'then_now': return <svg {...props}><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>;
+    case 'emergency': return <svg {...props}><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>;
+    case 'reviews': return <svg {...props}><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></svg>;
+    case 'reports': return <svg {...props}><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><line x1="4" y1="22" x2="4" y2="15" /></svg>;
+    case 'users': return <svg {...props}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>;
+    case 'audit': return <svg {...props}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" /></svg>;
+    case 'menu': return <svg {...props}><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" /></svg>;
+  }
+}
+
+
 const VALID_TABS: readonly Tab[] = [
   'dashboard',
   'onboarding',
@@ -813,7 +838,7 @@ export default function App() {
                         aria-current={tab === item.key ? 'page' : undefined}
                         onClick={() => { setTab(item.key); setDrawerOpen(false); }}
                       >
-                        <span className="nav-icon" aria-hidden="true">{item.icon}</span>
+                        <span className="nav-icon"><NavIcon name={item.key} /></span>
                         <span>{item.label}</span>
                         {item.badge ? <span className="nav-count">{item.badge}</span> : null}
                       </button>
@@ -973,15 +998,15 @@ export default function App() {
                     </button>
                   )}
                   <button type="button" className="quick-action-btn" onClick={() => setTab('announcements')}>
-                    <span className="qa-icon">📢</span>
+                    <span className="qa-icon"><NavIcon name="announcements" /></span>
                     <span>إعلانات البلدية</span>
                   </button>
                   <button type="button" className="quick-action-btn" onClick={() => setTab('events')}>
-                    <span className="qa-icon">🔔</span>
+                    <span className="qa-icon"><NavIcon name="events" /></span>
                     <span>ملاحظات وتنبيهات</span>
                   </button>
                   <button type="button" className="quick-action-btn" onClick={() => setTab('reports')}>
-                    <span className="qa-icon">💬</span>
+                    <span className="qa-icon"><NavIcon name="reports" /></span>
                     <span>البلاغات</span>
                   </button>
                 </section>
@@ -1112,14 +1137,12 @@ export default function App() {
                       <th>{t.colCategory}</th>
                       <th>{t.colStatus}</th>
                       <th>{t.colSwim}</th>
-                      <th>{t.colCoords}</th>
-                      <th>{t.colVersion}</th>
                       <th>{t.colActions}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredPlaces.length === 0 ? (
-                      <tr><td colSpan={7}>{t.noData}</td></tr>
+                      <tr><td colSpan={5}>{t.noData}</td></tr>
                     ) : filteredPlaces.map((p) => (
                       <tr key={p.id}>
                         <th>
@@ -1146,15 +1169,11 @@ export default function App() {
                           </span>
                         </td>
                         <td data-label={t.colSwim}>{t[p.swimming_status]}</td>
-                        <td data-label={t.colCoords}>
-                          <span className="ltr">{p.latitude != null && p.longitude != null ? `${p.latitude.toFixed(4)}, ${p.longitude.toFixed(4)}` : '—'}</span>
-                        </td>
-                        <td data-label={t.colVersion}><span className="ltr">v{p.version}</span></td>
                         <td data-label={t.colActions}>
                           <div className="row-actions">
                             {canEdit && (
                               <label className="btn btn-outline btn-sm upload-inline-label">
-                                {quickUploadId === p.id ? t.uploading : (lang === 'ar' ? '📷 نشر صورة' : '📷 Photo')}
+                                {quickUploadId === p.id ? t.uploading : (<><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ verticalAlign: 'middle', marginInlineEnd: 4 }}><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" /><circle cx="12" cy="13" r="4" /></svg>{lang === 'ar' ? 'نشر صورة' : 'Photo'}</>)}
                                 <input
                                   type="file"
                                   accept="image/jpeg,image/png,image/webp,image/gif"
@@ -1507,11 +1526,11 @@ export default function App() {
 
       <nav className="mobile-bottom-nav" aria-label="التنقل السريع">
         <button type="button" className={tab === 'dashboard' ? 'active' : ''} onClick={() => setTab('dashboard')}>
-          <span aria-hidden="true">📊</span>
+          <NavIcon name="dashboard" />
           <span>الرئيسية</span>
         </button>
         <button type="button" className={tab === 'places' ? 'active' : ''} onClick={() => setTab('places')}>
-          <span aria-hidden="true">📍</span>
+          <NavIcon name="places" />
           <span>الأماكن</span>
         </button>
         <button type="button" className={tab === 'map' ? 'active' : ''} onClick={() => setTab('map')}>
