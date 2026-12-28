@@ -329,6 +329,24 @@ function extractUploadKey(url) {
 /**
  * Safely deletes uploaded objects from R2 ONLY when no active (non-deleted) D1 row references them.
  */
+async function ensureHeroMoodTable(db) {
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS hero_mood_images (
+      id TEXT PRIMARY KEY,
+      mood TEXT NOT NULL CHECK (mood IN ('sunny', 'cloudy', 'rainy', 'windy')),
+      image_url TEXT NOT NULL,
+      caption_ar TEXT NOT NULL DEFAULT '',
+      caption_fr TEXT NOT NULL DEFAULT '',
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      is_published INTEGER NOT NULL DEFAULT 1,
+      version INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    )
+  `).run();
+}
+
 async function deleteR2IfUnused(db, env, candidateUrls) {
   if (!env?.MEDIA || !Array.isArray(candidateUrls) || candidateUrls.length === 0) return [];
   const keys = [...new Set(candidateUrls.map(extractUploadKey).filter(Boolean))];
@@ -348,10 +366,11 @@ async function deleteR2IfUnused(db, env, candidateUrls) {
           (SELECT COUNT(*) FROM archive_photos WHERE deleted_at IS NULL AND image_url = ?) +
           (SELECT COUNT(*) FROM then_and_now WHERE deleted_at IS NULL AND (old_image_url = ? OR new_image_url = ?)) +
           (SELECT COUNT(*) FROM announcements WHERE deleted_at IS NULL AND (image_url = ? OR images_json LIKE ?)) +
-          (SELECT COUNT(*) FROM onboarding_slides WHERE deleted_at IS NULL AND image_url = ?)
+          (SELECT COUNT(*) FROM onboarding_slides WHERE deleted_at IS NULL AND image_url = ?) +
+          (SELECT COUNT(*) FROM hero_mood_images WHERE deleted_at IS NULL AND image_url = ?)
         ) AS refs
       `)
-      .bind(url, url, url, url, url, url, url, url, url, url, likePattern, url)
+      .bind(url, url, url, url, url, url, url, url, url, url, likePattern, url, url)
       .first();
     if ((refCheck?.refs || 0) === 0) {
       try {
@@ -659,6 +678,22 @@ async function handleApi(request, env, url) {
       .all();
     return json(
       { items: (results || []).map((d) => ({ ...d, is_published: Boolean(d.is_published) })) },
+      200,
+      request
+    );
+  }
+
+  // PUBLIC HERO MOOD IMAGES (weather-adaptive daily cover library)
+  if (method === 'GET' && path === '/api/v1/hero-moods') {
+    await ensureHeroMoodTable(db);
+    const moodFilter = (url.searchParams.get('mood') || '').trim();
+    const validMoods = new Set(['sunny', 'cloudy', 'rainy', 'windy']);
+    const stmt = validMoods.has(moodFilter)
+      ? db.prepare('SELECT * FROM hero_mood_images WHERE deleted_at IS NULL AND is_published = 1 AND mood = ? ORDER BY sort_order ASC, created_at DESC').bind(moodFilter)
+      : db.prepare('SELECT * FROM hero_mood_images WHERE deleted_at IS NULL AND is_published = 1 ORDER BY mood ASC, sort_order ASC, created_at DESC');
+    const { results } = await stmt.all();
+    return json(
+      { items: (results || []).map((m) => ({ ...m, is_published: Boolean(m.is_published) })) },
       200,
       request
     );
@@ -2658,6 +2693,73 @@ async function handleApi(request, env, url) {
       await deleteR2IfUnused(db, env, [existing.image_url]);
       return json({ ok: true, id }, 200, request);
     }
+    // HERO MOOD IMAGES (weather-adaptive daily smart cover)
+    if (method === 'GET' && path === '/api/v1/admin/hero-moods') {
+      await ensureHeroMoodTable(db);
+      const { results } = await db
+        .prepare('SELECT * FROM hero_mood_images WHERE deleted_at IS NULL ORDER BY mood ASC, sort_order ASC, created_at DESC')
+        .all();
+      return json(
+        { items: (results || []).map((m) => ({ ...m, is_published: Boolean(m.is_published) })) },
+        200,
+        request
+      );
+    }
+
+    if (method === 'POST' && path === '/api/v1/admin/hero-moods') {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      await ensureHeroMoodTable(db);
+      const parsedBody = await readJsonBody(request);
+      if (!parsedBody.ok) return json({ error: 'VALIDATION_ERROR', message: parsedBody.error }, 400, request);
+      const body = parsedBody.data || {};
+      const mood = String(body?.mood || '').trim().toLowerCase();
+      const imageUrl = String(body?.image_url || '').trim();
+      const captionAr = String(body?.caption_ar || '').trim().slice(0, 120);
+      const captionFr = String(body?.caption_fr || '').trim().slice(0, 120);
+      const allowedMoods = new Set(['sunny', 'cloudy', 'rainy', 'windy']);
+      if (!allowedMoods.has(mood)) {
+        return json({ error: 'VALIDATION_ERROR', message: 'Invalid mood. Use sunny, cloudy, rainy, or windy.' }, 400, request);
+      }
+      if (!imageUrl) {
+        return json({ error: 'VALIDATION_ERROR', message: 'image_url is required.' }, 400, request);
+      }
+      const id = `hm-${crypto.randomUUID().slice(0, 12)}`;
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      const maxRow = await db
+        .prepare('SELECT COALESCE(MAX(sort_order), 0) AS mx FROM hero_mood_images WHERE deleted_at IS NULL AND mood = ?')
+        .bind(mood)
+        .first();
+      const sortOrder = Number(body?.sort_order ?? ((maxRow?.mx || 0) + 1));
+      await db.batch([
+        db.prepare(`
+          INSERT INTO hero_mood_images (id, mood, image_url, caption_ar, caption_fr, sort_order, is_published, version, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+        `).bind(id, mood, imageUrl, captionAr, captionFr, sortOrder, version, updatedAt, updatedAt),
+        auditStmt(db, user, 'CREATE_HERO_MOOD', 'hero_mood_image', id, { mood, version }),
+      ]);
+      const saved = await db.prepare('SELECT * FROM hero_mood_images WHERE id = ?').bind(id).first();
+      return json({ item: { ...saved, is_published: Boolean(saved?.is_published) } }, 201, request);
+    }
+
+    const moodMatch = path.match(/^\/api\/v1\/admin\/hero-moods\/([^/]+)$/);
+    if (moodMatch && method === 'DELETE') {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      await ensureHeroMoodTable(db);
+      const id = safeDecodeParam(moodMatch[1]);
+      if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env);
+      const existing = await db.prepare('SELECT id, image_url FROM hero_mood_images WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+      if (!existing) return json({ error: 'NOT_FOUND', message: 'Hero mood image not found.' }, 404, request);
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare('UPDATE hero_mood_images SET deleted_at = ?, is_published = 0, version = ?, updated_at = ? WHERE id = ?').bind(updatedAt, version, updatedAt, id),
+        auditStmt(db, user, 'DELETE_HERO_MOOD', 'hero_mood_image', id, { version }),
+      ]);
+      await deleteR2IfUnused(db, env, [existing.image_url]);
+      return json({ ok: true, id }, 200, request);
+    }
+
 
     // AUDIT LOGS (super_admin ONLY)
     if (method === 'GET' && path === '/api/v1/admin/audit-logs') {
