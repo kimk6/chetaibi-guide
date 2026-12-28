@@ -15,6 +15,7 @@ import dz.chetaibi.guide.data.local.MunicipalityProfileEntity
 import dz.chetaibi.guide.data.local.PlaceEntity
 import dz.chetaibi.guide.data.local.ThenAndNowEntity
 import dz.chetaibi.guide.data.remote.PublicReviewDto
+import dz.chetaibi.guide.data.remote.HeroMoodImageDto
 import dz.chetaibi.guide.data.remote.WeatherResponseDto
 import dz.chetaibi.guide.data.sync.ChetaibiNotificationHelper
 import dz.chetaibi.guide.data.sync.SyncWorker
@@ -81,6 +82,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _weatherLoading = MutableStateFlow(false)
     val weatherLoading: StateFlow<Boolean> = _weatherLoading.asStateFlow()
 
+    private val _heroMoodImages = MutableStateFlow<List<HeroMoodImageDto>>(emptyList())
+    val heroMoodImages: StateFlow<List<HeroMoodImageDto>> = _heroMoodImages.asStateFlow()
+
     init {
         viewModelScope.launch(Dispatchers.IO) {
             repo.places.collectLatest { list ->
@@ -98,7 +102,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             repo.ensureSeeded()
             // Show last cached Chétaïbi weather immediately, then refresh live in background
             _weather.value = repo.getCachedWeather()
+            _heroMoodImages.value = repo.getCachedHeroMoods()
             refreshWeather()
+            launch(Dispatchers.IO) {
+                val moods = repo.fetchHeroMoods()
+                _heroMoodImages.value = moods
+                if (moods.isNotEmpty()) {
+                    preloadPlaceImages(app, internalMediaBase, moods.map { it.imageUrl })
+                }
+            }
             // Silent background refresh for fresh municipal and tourism data + queued feedback
             repo.syncWithServer()
             ChetaibiNotificationHelper.checkAndNotifyNewItems(app, app.database, prefs, _weather.value)
