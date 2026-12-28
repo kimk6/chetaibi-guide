@@ -2,6 +2,13 @@ package dz.chetaibi.guide.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -192,6 +199,14 @@ fun ExploreScreen(
     }
 
     val sortLabels = if (s.isArabic) listOf("المميزة", "الأقرب", "الأعلى تقييماً") else listOf("Sélection", "Proches", "Mieux notés")
+    val placesListState = rememberLazyListState()
+    val directoryListState = rememberLazyListState()
+    val headerCollapsed by remember(activeTab) {
+        derivedStateOf {
+            val st = if (activeTab == 0) placesListState else directoryListState
+            st.firstVisibleItemIndex > 0 || st.firstVisibleItemScrollOffset > 70
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -206,6 +221,12 @@ fun ExploreScreen(
                 .padding(top = 10.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            AnimatedVisibility(
+                visible = !headerCollapsed,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // Row 1: Title + Count + Segmented Pill Switcher
             Row(
                 modifier = Modifier
@@ -380,6 +401,9 @@ fun ExploreScreen(
                 }
             }
 
+                }
+            }
+
             // Row 3: Sleek Borderless Tonal Category Pills (replaces harsh outlined FilterChips!)
             if (activeTab == 0) {
                 LazyRow(
@@ -458,6 +482,7 @@ fun ExploreScreen(
         // Content lists
         if (activeTab == 0) {
             LazyColumn(
+                state = placesListState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 116.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -486,6 +511,7 @@ fun ExploreScreen(
             }
         } else {
             LazyColumn(
+                state = directoryListState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 116.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
