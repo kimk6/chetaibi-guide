@@ -85,6 +85,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _heroMoodImages = MutableStateFlow<List<HeroMoodImageDto>>(emptyList())
     val heroMoodImages: StateFlow<List<HeroMoodImageDto>> = _heroMoodImages.asStateFlow()
 
+    private val _heroReady = MutableStateFlow(false)
+    val heroReady: StateFlow<Boolean> = _heroReady.asStateFlow()
+
     init {
         viewModelScope.launch(Dispatchers.IO) {
             repo.places.collectLatest { list ->
@@ -98,18 +101,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 preloadPlaceImages(app, internalMediaBase, heroUrl + featuredUrls + otherUrls)
             }
         }
+        viewModelScope.launch(Dispatchers.IO) {
+            repo.onboardingSlides.collectLatest { slides ->
+                val urls = slides.filter { it.isPublished && it.imageUrl.isNotBlank() }.map { it.imageUrl }
+                if (urls.isNotEmpty()) {
+                    preloadPlaceImages(app, internalMediaBase, urls)
+                }
+            }
+        }
         viewModelScope.launch {
             repo.ensureSeeded()
             // Show last cached Chétaïbi weather immediately, then refresh live in background
             _weather.value = repo.getCachedWeather()
             _heroMoodImages.value = repo.getCachedHeroMoods()
+            _heroReady.value = true
+            val cachedMoodUrls = _heroMoodImages.value.map { it.imageUrl }.filter { it.isNotBlank() }
+            if (cachedMoodUrls.isNotEmpty()) {
+                launch(Dispatchers.IO) {
+                    preloadPlaceImages(app, internalMediaBase, cachedMoodUrls)
+                }
+            }
             refreshWeather()
             launch(Dispatchers.IO) {
                 val moods = repo.fetchHeroMoods()
-                _heroMoodImages.value = moods
                 if (moods.isNotEmpty()) {
                     preloadPlaceImages(app, internalMediaBase, moods.map { it.imageUrl })
                 }
+                _heroMoodImages.value = moods
             }
             // Silent background refresh for fresh municipal and tourism data + queued feedback
             repo.syncWithServer()
