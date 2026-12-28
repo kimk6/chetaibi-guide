@@ -31,6 +31,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import dz.chetaibi.guide.ui.components.preloadPlaceImages
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -74,6 +77,13 @@ fun OnboardingScreen(
         val list = slides.filter { it.isPublished }.sortedBy { it.sortOrder }
         if (list.isNotEmpty()) list else OnboardingSeedData.slides
     }
+    val context = LocalContext.current
+    LaunchedEffect(activeSlides, serverApiBase) {
+        val urls = activeSlides.map { it.imageUrl }.filter { it.isNotBlank() }
+        if (urls.isNotEmpty()) {
+            preloadPlaceImages(context, serverApiBase, urls)
+        }
+    }
     val pagerState = rememberPagerState(pageCount = { activeSlides.size })
     val scope = rememberCoroutineScope()
     val currentSlide = activeSlides[pagerState.currentPage.coerceIn(0, activeSlides.lastIndex)]
@@ -91,6 +101,7 @@ fun OnboardingScreen(
     ) {
         HorizontalPager(
             state = pagerState,
+            beyondViewportPageCount = (activeSlides.size - 1).coerceIn(1, 3),
             modifier = Modifier.fillMaxSize(),
         ) { page ->
             val slide = activeSlides.getOrNull(page) ?: return@HorizontalPager
