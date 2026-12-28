@@ -25,11 +25,15 @@ class AppPreferences(private val context: Context) {
         val KEY_LAST_SYNC_TIME = stringPreferencesKey("last_sync_time")
         val KEY_SERVER_URL = stringPreferencesKey("server_url")
         val KEY_WEATHER_CACHE = stringPreferencesKey("weather_cache_json")
+        val KEY_PUSH_NOTIFICATIONS = booleanPreferencesKey("push_notifications_enabled")
+        val KEY_NOTIFIED_IDS = stringPreferencesKey("notified_item_ids")
+        val KEY_NOTIFIED_INIT = booleanPreferencesKey("notified_baseline_ready")
     }
 
     val language: Flow<String> = context.dataStore.data.map { it[KEY_LANGUAGE] ?: "ar" }
     val darkMode: Flow<Boolean> = context.dataStore.data.map { it[KEY_DARK_MODE] ?: false }
     val colorTheme: Flow<String> = context.dataStore.data.map { it[KEY_COLOR_THEME] ?: "azure" }
+    val pushNotificationsEnabled: Flow<Boolean> = context.dataStore.data.map { it[KEY_PUSH_NOTIFICATIONS] ?: true }
     val seenAnnouncementIds: Flow<Set<String>> = context.dataStore.data.map { prefs ->
         val raw = prefs[KEY_SEEN_ANNOUNCEMENTS] ?: ""
         if (raw.isBlank()) emptySet() else raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
@@ -44,6 +48,12 @@ class AppPreferences(private val context: Context) {
     suspend fun getLastSyncVersion(): Int = lastSyncVersion.first()
     suspend fun getServerUrl(): String = dz.chetaibi.guide.BuildConfig.API_BASE_URL
     suspend fun getCachedWeatherJson(): String? = context.dataStore.data.map { it[KEY_WEATHER_CACHE] }.first()
+    suspend fun getPushNotificationsEnabled(): Boolean = pushNotificationsEnabled.first()
+    suspend fun isNotifiedBaselineReady(): Boolean = context.dataStore.data.map { it[KEY_NOTIFIED_INIT] ?: false }.first()
+    suspend fun getNotifiedIds(): Set<String> = context.dataStore.data.map { prefs ->
+        val raw = prefs[KEY_NOTIFIED_IDS] ?: ""
+        if (raw.isBlank()) emptySet() else raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    }.first()
 
     suspend fun setLanguage(lang: String) {
         context.dataStore.edit { it[KEY_LANGUAGE] = if (lang == "fr") "fr" else "ar" }
@@ -51,6 +61,30 @@ class AppPreferences(private val context: Context) {
 
     suspend fun setDarkMode(enabled: Boolean) {
         context.dataStore.edit { it[KEY_DARK_MODE] = enabled }
+    }
+
+    suspend fun setPushNotificationsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[KEY_PUSH_NOTIFICATIONS] = enabled }
+    }
+
+    suspend fun initializeNotifiedIds(ids: Set<String>) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_NOTIFIED_IDS] = ids.toList().takeLast(200).joinToString(",")
+            prefs[KEY_NOTIFIED_INIT] = true
+        }
+    }
+
+    suspend fun markItemsNotified(newIds: Set<String>) {
+        context.dataStore.edit { prefs ->
+            val current = (prefs[KEY_NOTIFIED_IDS] ?: "")
+                .split(",").map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+            for (id in newIds) {
+                current.remove(id)
+                current.add(id)
+            }
+            prefs[KEY_NOTIFIED_IDS] = current.takeLast(200).joinToString(",")
+            prefs[KEY_NOTIFIED_INIT] = true
+        }
     }
 
     suspend fun setColorTheme(themeId: String) {
