@@ -77,6 +77,7 @@ import dz.chetaibi.guide.data.remote.PublicReviewDto
 import dz.chetaibi.guide.data.repository.GeoUtils
 import dz.chetaibi.guide.ui.components.ImageAlbumDialog
 import dz.chetaibi.guide.ui.components.PlaceMediaImage
+import dz.chetaibi.guide.ui.components.preloadPlaceImages
 import dz.chetaibi.guide.ui.components.StatusPill
 import dz.chetaibi.guide.ui.components.SwimStatusBadge
 import dz.chetaibi.guide.ui.components.VerificationBadge
@@ -122,6 +123,9 @@ fun PlaceDetailScreen(
         }
         if (list.isEmpty()) list.add("") // Fallback to bundled artwork
         list
+    }
+    LaunchedEffect(place.id, galleryUrls) {
+        preloadPlaceImages(context, serverApiBase, galleryUrls)
     }
 
     val pagerState = rememberPagerState(pageCount = { galleryUrls.size })
