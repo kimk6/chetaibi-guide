@@ -392,3 +392,17 @@ data class WeatherResponseDto(
     val daily: List<WeatherDailyDto> = emptyList(),
     @SerializedName("fetched_at") val fetchedAt: String = "",
 )
+
+data class HeroMoodImageDto(
+    val id: String,
+    val mood: String = "sunny",
+    @SerializedName("image_url") val imageUrl: String = "",
+    @SerializedName("caption_ar") val captionAr: String = "",
+    @SerializedName("caption_fr") val captionFr: String = "",
+    @SerializedName("sort_order") val sortOrder: Int = 0,
+    @SerializedName("is_published") val isPublished: Boolean = true,
+)
+
+data class HeroMoodsResponseDto(
+    val items: List<HeroMoodImageDto> = emptyList(),
+)
