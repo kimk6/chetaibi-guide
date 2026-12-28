@@ -351,3 +351,19 @@ CREATE TABLE IF NOT EXISTS onboarding_slides (
 
 CREATE INDEX IF NOT EXISTS idx_onboarding_version ON onboarding_slides(version);
 CREATE INDEX IF NOT EXISTS idx_onboarding_sort ON onboarding_slides(sort_order ASC, id ASC);
+CREATE TABLE IF NOT EXISTS hero_mood_images (
+  id TEXT PRIMARY KEY,
+  mood TEXT NOT NULL CHECK (mood IN ('sunny', 'cloudy', 'rainy', 'windy')),
+  image_url TEXT NOT NULL,
+  caption_ar TEXT NOT NULL DEFAULT '',
+  caption_fr TEXT NOT NULL DEFAULT '',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  is_published INTEGER NOT NULL DEFAULT 1,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_hero_moods_mood ON hero_mood_images(mood, sort_order ASC);
+CREATE INDEX IF NOT EXISTS idx_hero_moods_version ON hero_mood_images(version);
