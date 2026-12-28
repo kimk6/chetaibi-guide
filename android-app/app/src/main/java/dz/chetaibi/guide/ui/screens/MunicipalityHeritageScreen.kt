@@ -113,7 +113,14 @@ fun MunicipalityHeritageScreen(
     onOpenPlace: (String) -> Unit,
 ) {
     val palette = LocalChetaibiPalette.current
-    var activeTab by remember(initialSection) { mutableIntStateOf(initialSection.coerceIn(0, 4)) }
+    val mappedInitial = when (initialSection) {
+        0 -> 0
+        1, 2 -> 1
+        else -> 2
+    }
+    var activeTab by remember(initialSection) { mutableIntStateOf(mappedInitial) }
+    var memorySubTab by remember(initialSection) { mutableIntStateOf(if (initialSection == 2) 1 else 0) }
+    var mediaSubTab by remember(initialSection) { mutableIntStateOf(if (initialSection == 4) 1 else 0) }
     var lightboxArchive by remember { mutableStateOf<ArchivePhotoEntity?>(null) }
     var fullscreenCompare by remember { mutableStateOf<ThenAndNowEntity?>(null) }
 
@@ -123,13 +130,10 @@ fun MunicipalityHeritageScreen(
         )
     }
 
-    // Tab 3 intentionally maps to "مقارنة" ("الأمس واليوم") to match HomeScreen shortcuts.
     val tabs = listOf(
         Triple(if (s.isArabic) "البلدية" else "Commune", Icons.Default.AccountBalance, 0),
-        Triple(if (s.isArabic) "الرؤساء" else "Maires", Icons.Default.Groups, 1),
-        Triple(if (s.isArabic) "التاريخ" else "Histoire", Icons.Default.AutoStories, 2),
-        Triple(if (s.isArabic) "مقارنة" else "Hier/Auj.", Icons.Default.Compare, 3),
-        Triple(if (s.isArabic) "الأرشيف" else "Archives", Icons.Default.PhotoLibrary, 4),
+        Triple(if (s.isArabic) "التاريخ والذاكرة" else "Mémoire", Icons.Default.AutoStories, 1),
+        Triple(if (s.isArabic) "الأرشيف والصور" else "Archives", Icons.Default.PhotoLibrary, 2),
     )
 
     Column(
@@ -267,31 +271,111 @@ fun MunicipalityHeritageScreen(
                 compareCount = thenAndNow.size,
                 serverApiBase = serverApiBase,
                 s = s,
-                onSwitchTab = { activeTab = it },
+                onSwitchTab = { target ->
+                    when (target) {
+                        1 -> { activeTab = 1; memorySubTab = 0 }
+                        2 -> { activeTab = 1; memorySubTab = 1 }
+                        3 -> { activeTab = 2; mediaSubTab = 0 }
+                        4 -> { activeTab = 2; mediaSubTab = 1 }
+                        else -> activeTab = 0
+                    }
+                },
             )
-            1 -> MayorsListContent(
-                sortedMayors = sortedMayors,
-                serverApiBase = serverApiBase,
-                s = s,
-            )
-            2 -> HistoryTimelineContent(
-                historyEntries = historyEntries,
-                serverApiBase = serverApiBase,
-                s = s,
-            )
-            3 -> ThenAndNowListContent(
-                items = thenAndNow,
-                serverApiBase = serverApiBase,
-                s = s,
-                onFullscreen = { fullscreenCompare = it },
-                onOpenPlace = onOpenPlace,
-            )
-            else -> ArchiveGalleryContent(
-                photos = archivePhotos,
-                serverApiBase = serverApiBase,
-                s = s,
-                onOpen = { lightboxArchive = it },
-            )
+            1 -> Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf(
+                        0 to (if (s.isArabic) "رؤساء البلدية (${sortedMayors.size})" else "Maires (${sortedMayors.size})"),
+                        1 to (if (s.isArabic) "التسلسل التاريخي" else "Chronologie"),
+                    ).forEach { (idx, lbl) ->
+                        val active = memorySubTab == idx
+                        Surface(
+                            color = if (active) palette.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                            shape = RoundedCornerShape(999.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(36.dp)
+                                .springClickable(scaleDown = 0.96f) { memorySubTab = idx },
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = lbl,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                    color = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+                if (memorySubTab == 0) {
+                    MayorsListContent(
+                        sortedMayors = sortedMayors,
+                        serverApiBase = serverApiBase,
+                        s = s,
+                    )
+                } else {
+                    HistoryTimelineContent(
+                        historyEntries = historyEntries,
+                        serverApiBase = serverApiBase,
+                        s = s,
+                    )
+                }
+            }
+            else -> Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf(
+                        0 to (if (s.isArabic) "بين الأمس واليوم" else "Hier & Aujourd’hui"),
+                        1 to (if (s.isArabic) "أرشيف الصور (${archivePhotos.size})" else "Photos (${archivePhotos.size})"),
+                    ).forEach { (idx, lbl) ->
+                        val active = mediaSubTab == idx
+                        Surface(
+                            color = if (active) palette.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                            shape = RoundedCornerShape(999.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(36.dp)
+                                .springClickable(scaleDown = 0.96f) { mediaSubTab = idx },
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = lbl,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                    color = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+                if (mediaSubTab == 0) {
+                    ThenAndNowListContent(
+                        items = thenAndNow,
+                        serverApiBase = serverApiBase,
+                        s = s,
+                        onFullscreen = { fullscreenCompare = it },
+                        onOpenPlace = onOpenPlace,
+                    )
+                } else {
+                    ArchiveGalleryContent(
+                        photos = archivePhotos,
+                        serverApiBase = serverApiBase,
+                        s = s,
+                        onOpen = { lightboxArchive = it },
+                    )
+                }
+            }
         }
     }
 
