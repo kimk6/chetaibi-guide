@@ -148,7 +148,27 @@ class ChetaibiRepository(
             null
         }
     }
-
+    suspend fun getCachedHeroMoods(): List<dz.chetaibi.guide.data.remote.HeroMoodImageDto> {
+        return try {
+            val raw = prefs.getCachedHeroMoodsJson() ?: return emptyList()
+            val res = gson.fromJson(raw, dz.chetaibi.guide.data.remote.HeroMoodsResponseDto::class.java)
+            res?.items ?: emptyList()
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+    
+    suspend fun fetchHeroMoods(): List<dz.chetaibi.guide.data.remote.HeroMoodImageDto> {
+        return try {
+            val api = buildApi(prefs.getServerUrl())
+            val fresh = api.getHeroMoods()
+            prefs.saveHeroMoodsJson(gson.toJson(fresh))
+            fresh.items
+        } catch (_: Exception) {
+            getCachedHeroMoods()
+        }
+    }
+    
     suspend fun fetchLiveWeather(): dz.chetaibi.guide.data.remote.WeatherResponseDto? {
         return try {
             val api = buildApi(prefs.getServerUrl())
