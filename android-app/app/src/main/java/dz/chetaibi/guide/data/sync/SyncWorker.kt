@@ -21,8 +21,18 @@ class SyncWorker(
 
     override suspend fun doWork(): Result {
         val app = applicationContext as ChetaibiApp
-        return when (app.repository.syncWithServer()) {
-            is SyncResult.Success -> Result.success()
+        val syncResult = app.repository.syncWithServer()
+        val weather = app.repository.fetchLiveWeather()
+        return when (syncResult) {
+            is SyncResult.Success -> {
+                ChetaibiNotificationHelper.checkAndNotifyNewItems(
+                    context = applicationContext,
+                    db = app.database,
+                    prefs = app.preferences,
+                    weather = weather,
+                )
+                Result.success()
+            }
             is SyncResult.OfflineError -> Result.retry()
         }
     }
@@ -35,12 +45,12 @@ class SyncWorker(
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build()
-            val req = PeriodicWorkRequestBuilder<SyncWorker>(6, TimeUnit.HOURS)
+            val req = PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES)
                 .setConstraints(constraints)
                 .build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 PERIODIC_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
+                ExistingPeriodicWorkPolicy.UPDATE,
                 req,
             )
         }
