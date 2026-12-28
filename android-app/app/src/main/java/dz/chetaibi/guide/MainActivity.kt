@@ -3,6 +3,13 @@ package dz.chetaibi.guide
 import android.app.Activity
 import android.net.Uri
 import android.os.Bundle
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -74,21 +81,36 @@ import dz.chetaibi.guide.ui.theme.ChetaibiTheme
 
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
+    private val pendingNotificationRoute = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        pendingNotificationRoute.value = intent?.getStringExtra(dz.chetaibi.guide.data.sync.ChetaibiNotificationHelper.EXTRA_OPEN_ROUTE)
         setContent {
-            ChetaibiRoot(viewModel)
+            ChetaibiRoot(
+                vm = viewModel,
+                pendingRoute = pendingNotificationRoute.value,
+                onConsumePendingRoute = { pendingNotificationRoute.value = null },
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val route = intent.getStringExtra(dz.chetaibi.guide.data.sync.ChetaibiNotificationHelper.EXTRA_OPEN_ROUTE)
+        if (!route.isNullOrBlank()) {
+            pendingNotificationRoute.value = route
         }
     }
 }
 
 @Composable
-private fun ChetaibiRoot(vm: MainViewModel) {
+private fun ChetaibiRoot(vm: MainViewModel, pendingRoute: String? = null, onConsumePendingRoute: () -> Unit = {}) {
     val language by vm.language.collectAsState()
     val darkMode by vm.darkMode.collectAsState()
     val colorTheme by vm.colorTheme.collectAsState()
+    val pushNotificationsEnabled by vm.pushNotificationsEnabled.collectAsState()
     val onboardingDone by vm.onboardingDone.collectAsState()
     val categories by vm.categories.collectAsState()
     val places by vm.places.collectAsState()
@@ -149,6 +171,28 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                 val navController = rememberNavController()
                 val backStack by navController.currentBackStackEntryAsState()
                 val currentRoute = backStack?.destination?.route
+                val hostContext = LocalContext.current
+                val notifPermLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestPermission()
+                ) { }
+
+                LaunchedEffect(Unit) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        pushNotificationsEnabled &&
+                        !dz.chetaibi.guide.data.sync.ChetaibiNotificationHelper.hasSystemPermission(hostContext)
+                    ) {
+                        notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+
+                LaunchedEffect(pendingRoute) {
+                    if (!pendingRoute.isNullOrBlank()) {
+                        navController.navigate(pendingRoute) {
+                            launchSingleTop = true
+                        }
+                        onConsumePendingRoute()
+                    }
+                }
 
                 // Automatically switch Status Bar icons between white (on dark Hero/Weather) and dark (on light screens/scrolled Home!)
                 val screenHasDarkTop = currentRoute == "weather" || currentRoute == "heritage" || (currentRoute == "home" && homeHeroVisible)
@@ -317,6 +361,7 @@ private fun ChetaibiRoot(vm: MainViewModel) {
                                 s = s,
                                 onOpenPlace = { id -> navController.navigate("place/${Uri.encode(id)}") },
                                 onToggleFavorite = vm::toggleFavorite,
+                                onOpenMap = { navController.navigate("map") },
                             )
                         }
                         composable("map") {
