@@ -428,94 +428,61 @@ if (list.isNotEmpty()) list else places.take(5)
                     }
                 }
 
-                // Centered Hero Typewriter Copy
+            }
+
+            // Luxury Overlapping Editorial Title Card (Magazine Style — keeps beach photo 100% pure!)
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(24.dp),
+                shadowElevation = if (isDark) 2.dp else 8.dp,
+                border = BorderStroke(
+                    1.dp,
+                    if (isDark) Color.White.copy(alpha = 0.10f) else palette.primary.copy(alpha = 0.14f),
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp)
+                    .offset(y = (-24).dp),
+            ) {
+                val typingTitle = !typewriterDone && typedTitleLen < heroTitle.length
+                val typingSub = !typewriterDone && typedTitleLen >= heroTitle.length && typedSubLen < heroSubtitle.length
                 Column(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .statusBarsPadding()
-                        .padding(start = 22.dp, end = 22.dp, top = 54.dp, bottom = waveHeight + 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    val typingTitle = !typewriterDone && typedTitleLen < heroTitle.length
-                    val typingSub = !typewriterDone && typedTitleLen >= heroTitle.length && typedSubLen < heroSubtitle.length
-
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = heroTitle,
-                            style = MaterialTheme.typography.displaySmall.copy(
-                                fontSize = if (screenH < 700.dp) 30.sp else 35.sp,
-                                lineHeight = if (screenH < 700.dp) 36.sp else 42.sp,
-                                fontWeight = FontWeight.Black,
-                                shadow = heroTextShadow,
-                            ),
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            modifier = Modifier.alpha(0f),
-                        )
-                        Text(
-                            text = buildString {
-                                append(heroTitle.take(typedTitleLen))
-                                if (typingTitle && cursorAlpha > 0.45f) append("|")
-                            },
-                            style = MaterialTheme.typography.displaySmall.copy(
-                                fontSize = if (screenH < 700.dp) 30.sp else 35.sp,
-                                lineHeight = if (screenH < 700.dp) 36.sp else 42.sp,
-                                fontWeight = FontWeight.Black,
-                                shadow = heroTextShadow,
-                            ),
-                            color = Color.White,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                        )
-                    }
-
-                    Box(
-                        contentAlignment = Alignment.TopCenter,
-                        modifier = Modifier.padding(top = 6.dp),
-                    ) {
-                        Text(
-                            text = heroSubtitle,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontSize = if (screenH < 700.dp) 13.5.sp else 15.sp,
-                                lineHeight = if (screenH < 700.dp) 20.sp else 23.sp,
-                                fontWeight = FontWeight.Medium,
-                                shadow = heroTextShadow,
-                            ),
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                            modifier = Modifier.alpha(0f),
-                        )
-                        Text(
-                            text = buildString {
-                                append(heroSubtitle.take(typedSubLen))
-                                if (typingSub && cursorAlpha > 0.45f) append("|")
-                            },
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontSize = if (screenH < 700.dp) 13.5.sp else 15.sp,
-                                lineHeight = if (screenH < 700.dp) 20.sp else 23.sp,
-                                fontWeight = FontWeight.Medium,
-                                shadow = heroTextShadow,
-                            ),
-                            color = Color.White.copy(alpha = 0.96f),
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                        )
-                    }
-                }
-
-                // Creative Layered Mediterranean Coastal Wave Divider (zero grey drag handle!)
-                CoastalWaveHeroDivider(
-                    phase = dividerPhase,
-                    canvasBg = canvasBg,
-                    crestTintA = palette.primary,
-                    crestTintB = palette.secondary,
-                    isDark = isDark,
-                    modifier = Modifier
                         .fillMaxWidth()
-                        .height(waveHeight)
-                        .align(Alignment.BottomCenter),
-                )
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = buildString {
+                            append(heroTitle.take(typedTitleLen))
+                            if (typingTitle && cursorAlpha > 0.45f) append("|")
+                        },
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontSize = if (screenH < 700.dp) 22.sp else 25.sp,
+                            lineHeight = if (screenH < 700.dp) 28.sp else 31.sp,
+                            fontWeight = FontWeight.Black,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = buildString {
+                            append(heroSubtitle.replace("\n", " ").take(typedSubLen))
+                            if (typingSub && cursorAlpha > 0.45f) append("|")
+                        },
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = if (screenH < 700.dp) 12.sp else 13.sp,
+                            lineHeight = 18.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
 
             // 2. 4 Squircle Quick Actions strictly ordered RTL: الخريطة · الدليل · الإعلانات · راسلنا
@@ -523,7 +490,7 @@ if (list.isNotEmpty()) list else places.take(5)
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(canvasBg)
-                    .padding(horizontal = 16.dp, vertical = if (screenH < 720.dp) 8.dp else 12.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = 0.dp, bottom = if (screenH < 720.dp) 6.dp else 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top,
             ) {
