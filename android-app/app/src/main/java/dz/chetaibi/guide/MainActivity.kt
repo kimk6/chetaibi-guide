@@ -131,6 +131,7 @@ private fun ChetaibiRoot(vm: MainViewModel, pendingRoute: String? = null, onCons
     val weather by vm.weather.collectAsState()
     val weatherLoading by vm.weatherLoading.collectAsState()
     val heroMoodImages by vm.heroMoodImages.collectAsState()
+    val heroReady by vm.heroReady.collectAsState()
     val heroTypewriterDone by vm.heroTypewriterDone.collectAsState()
     val internalMediaBase = vm.internalMediaBase
 
@@ -277,6 +278,7 @@ private fun ChetaibiRoot(vm: MainViewModel, pendingRoute: String? = null, onCons
                                 weather = weather,
                                 weatherLoading = weatherLoading,
                                 heroMoodImages = heroMoodImages,
+                                heroReady = heroReady,
                                 favoriteIds = favoriteIds,
                                 serverApiBase = internalMediaBase,
                                 heroBeachSeed = vm.heroBeachSeed,
