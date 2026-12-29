@@ -550,11 +550,11 @@ fun HomeScreen(
                     weatherCode in 2..44 -> if (s.isArabic) "جو غائم" else "Nuageux"
                     else -> if (s.isArabic) "جو صافي" else "Clair"
                 }
-                val waveHeight = marWeather?.waveHeight ?: 0.0
+                val marineWaveHeight = marWeather?.waveHeight ?: 0.0
                 val windSpeed = curWeather?.windSpeed ?: 0.0
                 val (seaStatusLabel, seaStatusColor) = when {
-                    waveHeight >= 1.8 || windSpeed >= 35.0 -> (if (s.isArabic) "بحر هائج" else "Mer agitée") to Color(0xFFF87171)
-                    waveHeight >= 0.9 || windSpeed >= 20.0 -> (if (s.isArabic) "بحر متوسط" else "Mer modérée") to Color(0xFFFBBF24)
+                    marineWaveHeight >= 1.8 || windSpeed >= 35.0 -> (if (s.isArabic) "بحر هائج" else "Mer agitée") to Color(0xFFF87171)
+                    marineWaveHeight >= 0.9 || windSpeed >= 20.0 -> (if (s.isArabic) "بحر متوسط" else "Mer modérée") to Color(0xFFFBBF24)
                     else -> (if (s.isArabic) "بحر هادئ" else "Mer calme") to Color(0xFF34D399)
                 }
                 val todaySunsetRaw = weather?.daily?.firstOrNull()?.sunset.orEmpty()
@@ -718,7 +718,7 @@ fun HomeScreen(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         modifier = Modifier.graphicsLayer { alpha = 0f },
                                     ) {
-                                        Spacer(modifier = Modifier.size(8.dp))
+                                        Spacer(modifier = Modifier.size(16.dp))
                                         Text(
                                             text = notice.phrase,
                                             style = MaterialTheme.typography.bodySmall.copy(
