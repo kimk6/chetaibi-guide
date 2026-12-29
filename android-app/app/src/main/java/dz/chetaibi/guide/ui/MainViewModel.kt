@@ -87,6 +87,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _heroMoodImages = MutableStateFlow<List<HeroMoodImageDto>>(emptyList())
     val heroMoodImages: StateFlow<List<HeroMoodImageDto>> = _heroMoodImages.asStateFlow()
 
+    private val _heroCustomSubtitleAr = MutableStateFlow("")
+    val heroCustomSubtitleAr: StateFlow<String> = _heroCustomSubtitleAr.asStateFlow()
+
+    private val _heroCustomSubtitleFr = MutableStateFlow("")
+    val heroCustomSubtitleFr: StateFlow<String> = _heroCustomSubtitleFr.asStateFlow()
+
     private val _heroReady = MutableStateFlow(false)
     val heroReady: StateFlow<Boolean> = _heroReady.asStateFlow()
 
@@ -115,7 +121,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             repo.ensureSeeded()
             // Show last cached Chétaïbi weather immediately, then refresh live in background
             _weather.value = repo.getCachedWeather()
-            _heroMoodImages.value = repo.getCachedHeroMoods()
+            val cachedHero = repo.getCachedHeroMoodsResponse()
+            _heroMoodImages.value = cachedHero.items
+            _heroCustomSubtitleAr.value = cachedHero.customSubtitleAr.trim()
+            _heroCustomSubtitleFr.value = cachedHero.customSubtitleFr.trim()
             _heroReady.value = true
             val cachedMoodUrls = _heroMoodImages.value.map { it.imageUrl }.filter { it.isNotBlank() }
             if (cachedMoodUrls.isNotEmpty()) {
@@ -125,11 +134,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             refreshWeather()
             launch(Dispatchers.IO) {
-                val moods = repo.fetchHeroMoods()
-                if (moods.isNotEmpty()) {
-                    preloadPlaceImages(app, internalMediaBase, moods.map { it.imageUrl })
+                val freshHero = repo.fetchHeroMoodsResponse()
+                if (freshHero.items.isNotEmpty()) {
+                    preloadPlaceImages(app, internalMediaBase, freshHero.items.map { it.imageUrl })
                 }
-                _heroMoodImages.value = moods
+                _heroMoodImages.value = freshHero.items
+                _heroCustomSubtitleAr.value = freshHero.customSubtitleAr.trim()
+                _heroCustomSubtitleFr.value = freshHero.customSubtitleFr.trim()
             }
             // Silent background refresh for fresh municipal and tourism data + queued feedback
             repo.syncWithServer()
