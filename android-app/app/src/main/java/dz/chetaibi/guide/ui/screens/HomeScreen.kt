@@ -573,7 +573,7 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .statusBarsPadding()
-                        .padding(horizontal = 16.dp, top = 6.dp)
+                        .padding(start = 16.dp, end = 16.dp, top = 6.dp)
                         .align(Alignment.TopCenter),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(7.dp),
