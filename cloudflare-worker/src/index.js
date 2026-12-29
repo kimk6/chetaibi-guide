@@ -347,6 +347,30 @@ async function ensureHeroMoodTable(db) {
   `).run();
 }
 
+async function ensureAppSettingsTable(db) {
+  await db.prepare(`
+    CREATE TABLE IF NOT EXISTS app_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL
+    )
+  `).run();
+}
+
+async function getHeroCustomSubtitles(db) {
+  await ensureAppSettingsTable(db);
+  const { results } = await db
+    .prepare("SELECT key, value FROM app_settings WHERE key IN ('hero_custom_subtitle_ar', 'hero_custom_subtitle_fr')")
+    .all();
+  let custom_subtitle_ar = '';
+  let custom_subtitle_fr = '';
+  for (const row of results || []) {
+    if (row.key === 'hero_custom_subtitle_ar') custom_subtitle_ar = String(row.value || '').trim();
+    if (row.key === 'hero_custom_subtitle_fr') custom_subtitle_fr = String(row.value || '').trim();
+  }
+  return { custom_subtitle_ar, custom_subtitle_fr };
+}
+
 async function ensureEventsTableSupportsAllTypes(db) {
 const row = await db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'events'").first();
 if (!row?.sql || !row.sql.includes("CHECK (event_type IN ('season'")) return;
@@ -720,8 +744,9 @@ async function handleApi(request, env, url) {
       ? db.prepare('SELECT * FROM hero_mood_images WHERE deleted_at IS NULL AND is_published = 1 AND mood = ? ORDER BY sort_order ASC, created_at DESC').bind(moodFilter)
       : db.prepare('SELECT * FROM hero_mood_images WHERE deleted_at IS NULL AND is_published = 1 ORDER BY mood ASC, sort_order ASC, created_at DESC');
     const { results } = await stmt.all();
+      const { custom_subtitle_ar, custom_subtitle_fr } = await getHeroCustomSubtitles(db);
     return json(
-      { items: (results || []).map((m) => ({ ...m, is_published: Boolean(m.is_published) })) },
+      { items: (results || []).map((m) => ({ ...m, is_published: Boolean(m.is_published) })), custom_subtitle_ar, custom_subtitle_fr },
       200,
       request
     );
@@ -2729,8 +2754,9 @@ await ensureEventsTableSupportsAllTypes(db);
       const { results } = await db
         .prepare('SELECT * FROM hero_mood_images WHERE deleted_at IS NULL ORDER BY mood ASC, sort_order ASC, created_at DESC')
         .all();
+const { custom_subtitle_ar, custom_subtitle_fr } = await getHeroCustomSubtitles(db);
       return json(
-        { items: (results || []).map((m) => ({ ...m, is_published: Boolean(m.is_published) })) },
+        { items: (results || []).map((m) => ({ ...m, is_published: Boolean(m.is_published) })), custom_subtitle_ar, custom_subtitle_fr },
         200,
         request
       );
@@ -2789,7 +2815,29 @@ await ensureEventsTableSupportsAllTypes(db);
       await deleteR2IfUnused(db, env, [existing.image_url]);
       return json({ ok: true, id }, 200, request);
     }
-
+    if (method === 'PUT' && path === '/api/v1/admin/hero-subtitle') {
+      const denied = requireRole(user, ['super_admin', 'editor'], request);
+      if (denied) return denied;
+      await ensureAppSettingsTable(db);
+      const parsedBody = await readJsonBody(request);
+      if (!parsedBody.ok) return json({ error: 'VALIDATION_ERROR', message: parsedBody.error }, 400, request);
+      const body = parsedBody.data || {};
+      const customAr = String(body?.custom_subtitle_ar ?? '').trim().slice(0, 120);
+      const customFr = String(body?.custom_subtitle_fr ?? '').trim().slice(0, 120);
+      const { version, updatedAt } = await bumpSyncVersion(db);
+      await db.batch([
+        db.prepare(`
+          INSERT INTO app_settings (key, value, updated_at) VALUES ('hero_custom_subtitle_ar', ?, ?)
+          ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+        `).bind(customAr, updatedAt),
+        db.prepare(`
+          INSERT INTO app_settings (key, value, updated_at) VALUES ('hero_custom_subtitle_fr', ?, ?)
+          ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+        `).bind(customFr, updatedAt),
+        auditStmt(db, user, 'UPDATE_HERO_SUBTITLE', 'app_settings', 'hero_custom_subtitle', { hasText: Boolean(customAr), version }),
+      ]);
+      return json({ ok: true, custom_subtitle_ar: customAr, custom_subtitle_fr: customFr }, 200, request);
+    }
 
     // AUDIT LOGS (super_admin ONLY)
     if (method === 'GET' && path === '/api/v1/admin/audit-logs') {
