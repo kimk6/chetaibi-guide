@@ -514,9 +514,8 @@ fun HomeScreen(
                         .matchParentSize()
                         .background(
                             Brush.verticalGradient(
-                               0.0f to Color(0xFF031D2B).copy(alpha = 0.48f),
-0.26f to Color(0xFF031D2B).copy(alpha = 0.16f),
-0.45f to Color.Transparent,
+                               0.0f to Color(0xFF031D2B).copy(alpha = 0.28f),
+                                0.22f to Color.Transparent,
                                 1.0f to Color.Transparent,
                             )
                         ),
@@ -535,46 +534,36 @@ fun HomeScreen(
                 val marineWaveHeight = marWeather?.waveHeight ?: 0.0
                 val windSpeed = curWeather?.windSpeed ?: 0.0
                 val (seaStatusLabel, seaStatusColor) = when {
-                    marineWaveHeight >= 1.8 || windSpeed >= 35.0 -> (if (s.isArabic) "البحر هائج" else "Mer agitée") to Color(0xFFF87171)
-                    marineWaveHeight >= 0.9 || windSpeed >= 20.0 -> (if (s.isArabic) "البحر متوسط" else "Mer modérée") to Color(0xFFFBBF24)
-                    else -> (if (s.isArabic) "البحر هادئ" else "Mer calme") to Color(0xFF34D399)
+                    marineWaveHeight >= 1.8 || windSpeed >= 35.0 -> (if (s.isArabic) "البحر هائج" else "Mer agitée") to (if (isDark) Color(0xFFF87171) else Color(0xFFEF4444))
+                    marineWaveHeight >= 0.9 || windSpeed >= 20.0 -> (if (s.isArabic) "البحر متوسط" else "Mer modérée") to (if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706))
+                    else -> (if (s.isArabic) "البحر هادئ" else "Mer calme") to (if (isDark) Color(0xFF34D399) else Color(0xFF10B981))
                 }
                 val heroBarBorderColor by animateColorAsState(
-                    targetValue = activeHeroNotice?.accentColor?.copy(alpha = 0.42f)
-                        ?: Color.White.copy(alpha = 0.24f),
+                    targetValue = activeHeroNotice?.accentColor?.copy(alpha = 0.55f)
+                        ?: (if (isDark) Color.White.copy(alpha = 0.22f) else Color.White),
                     animationSpec = tween(durationMillis = 360),
                     label = "heroBarBorderColor",
                 )
-               
+                               val pillBgColor = if (isDark) Color(0xFF0E1F2D).copy(alpha = 0.88f) else Color.White.copy(alpha = 0.90f)
+                              val pillTextColor = if (isDark) Color.White else Color(0xFF0B2536)
+                              val pillDividerColor = if (isDark) Color.White.copy(alpha = 0.18f) else Color(0xFF0B2536).copy(alpha = 0.14f)
+                              
                 
-
-                                Row(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .statusBarsPadding()
                         .padding(start = 16.dp, end = 16.dp, top = 10.dp)
                         .align(Alignment.TopCenter),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = if (s.isArabic) "شطايبي" else "Chétaïbi",
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            fontSize = if (screenH < 700.dp) 18.sp else 20.sp,
-                            fontWeight = FontWeight.Black,
-                            shadow = heroTextShadow,
-                        ),
-                        color = Color.White,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
                     Surface(
-                        color = Color(0xFF031722).copy(alpha = 0.48f),
-                        shape = RoundedCornerShape(15.dp),
-                        border = BorderStroke(0.9.dp, heroBarBorderColor),
+                        color = pillBgColor,
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, heroBarBorderColor),
                         modifier = Modifier
-                            .weight(1f)
-                            .height(38.dp)
+                            .shadow(elevation = 6.dp, shape = RoundedCornerShape(999.dp), ambientColor = Color(0xFF0B2536).copy(alpha = 0.16f), spotColor = Color(0xFF0B2536).copy(alpha = 0.20f))
+                            .height(36.dp)
                             .springClickable(scaleDown = 0.96f, pressAlpha = 0.88f) {
                                 val notice = activeHeroNotice
                                 if (notice != null) notice.onClick() else onOpenWeather()
@@ -591,8 +580,7 @@ fun HomeScreen(
                             if (notice != null) {
                                 Box(
                                     modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(horizontal = 12.dp),
+                                        .padding(horizontal = 14.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Box(contentAlignment = Alignment.CenterStart) {
@@ -622,17 +610,16 @@ fun HomeScreen(
                                                 text = notice.phrase.take(typedNoticeChars),
                                                 style = MaterialTheme.typography.bodySmall.copy(
                                                     fontSize = 12.5.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    shadow = heroTextShadow,
+                                                    fontWeight = FontWeight.Bold,
                                                 ),
-                                                color = Color.White,
+                                                color = pillTextColor,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
                                             Icon(
                                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                                 contentDescription = null,
-                                                tint = Color.White,
+                                                tint = pillTextColor.copy(alpha = 0.75f),
                                                 modifier = Modifier
                                                     .size(16.dp)
                                                     .graphicsLayer { alpha = noticeArrowAlpha },
@@ -642,12 +629,27 @@ fun HomeScreen(
                                 }
                             } else {
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(horizontal = 10.dp),
-                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                    modifier = Modifier.padding(horizontal = 16.dp),
                                     verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
+                                    Text(
+                                        text = if (s.isArabic) "شطايبي" else "Chétaïbi",
+                                        style = MaterialTheme.typography.headlineSmall.copy(
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Black,
+                                        ),
+                                        color = pillTextColor,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+
+                                    Box(
+                                        modifier = Modifier
+                                            .width(1.dp)
+                                            .height(16.dp)
+                                            .background(pillDividerColor),
+                                    )
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -655,35 +657,27 @@ fun HomeScreen(
                                         AnimatedWeatherGraphic(
                                             code = weatherCode,
                                             isDay = curWeather?.isDay ?: true,
-                                            isLightCard = false,
+                                            isLightCard = !isDark,
                                             modifier = Modifier.size(18.dp),
                                         )
                                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                             Text(
                                                 text = curWeather?.temperature?.let { "${it.roundToInt()}°" }
                                                     ?: if (weatherLoading) "…" else "—°",
-                                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.5.sp),
-                                                color = Color.White,
+                                                style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
+                                                color = pillTextColor,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 maxLines = 1,
                                                 softWrap = false,
                                             )
                                         }
-                                        Text(
-                                            text = weatherShortLabel,
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
-                                            color = Color.White.copy(alpha = 0.94f),
-                                            fontWeight = FontWeight.Medium,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                        )
                                     }
 
                                     Box(
                                         modifier = Modifier
                                             .width(1.dp)
                                             .height(16.dp)
-                                            .background(Color.White.copy(alpha = 0.22f)),
+                                            .background(pillDividerColor),
                                     )
 
                                     Row(
@@ -696,9 +690,9 @@ fun HomeScreen(
                                         )
                                         Text(
                                             text = seaStatusLabel,
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
-                                            color = Color.White,
-                                            fontWeight = FontWeight.SemiBold,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.5.sp),
+                                            color = pillTextColor,
+                                            fontWeight = FontWeight.Bold,
                                             maxLines = 1,
                                             softWrap = false,
                                         )
