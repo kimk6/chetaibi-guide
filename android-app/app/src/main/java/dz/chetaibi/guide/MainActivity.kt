@@ -133,6 +133,8 @@ private fun ChetaibiRoot(vm: MainViewModel, pendingRoute: String? = null, onCons
     val weather by vm.weather.collectAsState()
     val weatherLoading by vm.weatherLoading.collectAsState()
     val heroMoodImages by vm.heroMoodImages.collectAsState()
+    val heroCustomSubtitleAr by vm.heroCustomSubtitleAr.collectAsState()
+    val heroCustomSubtitleFr by vm.heroCustomSubtitleFr.collectAsState()
     val heroReady by vm.heroReady.collectAsState()
     val heroTypewriterDone by vm.heroTypewriterDone.collectAsState()
     val internalMediaBase = vm.internalMediaBase
@@ -283,6 +285,7 @@ private fun ChetaibiRoot(vm: MainViewModel, pendingRoute: String? = null, onCons
                                 weather = weather,
                                 weatherLoading = weatherLoading,
                                 heroMoodImages = heroMoodImages,
+                        heroCustomSubtitle = if (s.isArabic) heroCustomSubtitleAr else heroCustomSubtitleFr.ifBlank { heroCustomSubtitleAr },
                                 heroReady = heroReady,
                                 favoriteIds = favoriteIds,
                                 serverApiBase = internalMediaBase,
