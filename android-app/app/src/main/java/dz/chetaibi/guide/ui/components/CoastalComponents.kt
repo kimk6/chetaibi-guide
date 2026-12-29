@@ -1,5 +1,17 @@
 package dz.chetaibi.guide.ui.components
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material.icons.filled.ChatBubbleOutline
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import dz.chetaibi.guide.data.local.EventEntity
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -730,6 +742,120 @@ modifier = Modifier.size(18.dp),
 }
 }
             }
+        }
+    }
+}
+data class NoticeStyle(
+    val labelAr: String,
+    val labelFr: String,
+    val color: Color,
+    val icon: ImageVector,
+)
+
+fun noticeStyleFor(eventType: String): NoticeStyle = when (eventType.lowercase()) {
+    "urgent" -> NoticeStyle("تحذير عاجل", "Alerte urgente", Color(0xFFEF4444), Icons.Default.WarningAmber)
+    "alert" -> NoticeStyle("تنبيه مهم", "Avis important", Color(0xFFF59E0B), Icons.Default.NotificationsActive)
+    "notice", "info" -> NoticeStyle("تنويه / بلاغ", "Note officielle", Color(0xFF38BDF8), Icons.Default.Info)
+    "note", "heritage", "season" -> NoticeStyle("ملاحظة", "Remarque", Color(0xFF10B981), Icons.Default.ChatBubbleOutline)
+    "event", "festival" -> NoticeStyle("فعالية / موعد", "Événement", Color(0xFFA855F7), Icons.Default.Event)
+    else -> NoticeStyle("تنويه", "Info", Color(0xFF38BDF8), Icons.Default.Info)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NoticeDetailBottomSheet(
+    event: EventEntity,
+    isArabic: Boolean,
+    onDismiss: () -> Unit,
+) {
+    val style = noticeStyleFor(event.eventType)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val title = if (isArabic) event.titleAr else event.titleFr.ifBlank { event.titleAr }
+    val body = if (isArabic) event.bodyAr else event.bodyFr.ifBlank { event.bodyAr }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 22.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Surface(
+                    color = style.color.copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(999.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = style.icon,
+                            contentDescription = null,
+                            tint = style.color,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = if (isArabic) style.labelAr else style.labelFr,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = style.color,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                }
+                if (!event.endsAt.isNullOrBlank()) {
+                    Text(
+                        text = if (isArabic) "حتى ${event.endsAt.take(10)}" else "Jusqu’au ${event.endsAt.take(10)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Black,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+
+            if (body.isNotBlank() && body.trim() != title.trim()) {
+                Text(
+                    text = body,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Spacer(Modifier.height(4.dp))
+
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(containerColor = style.color),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+            ) {
+                Text(
+                    text = if (isArabic) "فهمت" else "Fermer",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                )
+            }
+
+            Spacer(Modifier.height(10.dp))
         }
     }
 }
