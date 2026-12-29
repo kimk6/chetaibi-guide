@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import dz.chetaibi.guide.data.local.EventEntity
 import dz.chetaibi.guide.ui.components.NoticeDetailBottomSheet
 import dz.chetaibi.guide.ui.components.noticeStyleFor
+import dz.chetaibi.guide.ui.components.resolveNoticeDisplayTitle
 import dz.chetaibi.guide.ui.components.springClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -557,7 +558,7 @@ private fun MunicipalityOverviewContent(
                     )
                     activeNotices.forEach { evt ->
                         val st = noticeStyleFor(evt.eventType)
-                        val title = if (s.isArabic) evt.titleAr else evt.titleFr.ifBlank { evt.titleAr }
+                        val title = resolveNoticeDisplayTitle(evt, s.isArabic)
                         Card(
                             shape = RoundedCornerShape(18.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
