@@ -169,7 +169,7 @@ class ChetaibiRepository(
         }
     }
 
-    fun getCachedHeroMoodsResponse(): dz.chetaibi.guide.data.remote.HeroMoodsResponseDto {
+    suspend fun getCachedHeroMoodsResponse(): dz.chetaibi.guide.data.remote.HeroMoodsResponseDto {
         return try {
             val raw = prefs.getCachedHeroMoodsJson() ?: return dz.chetaibi.guide.data.remote.HeroMoodsResponseDto()
             gson.fromJson(raw, dz.chetaibi.guide.data.remote.HeroMoodsResponseDto::class.java)
