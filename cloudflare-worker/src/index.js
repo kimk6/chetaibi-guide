@@ -347,6 +347,34 @@ async function ensureHeroMoodTable(db) {
   `).run();
 }
 
+async function ensureEventsTableSupportsAllTypes(db) {
+const row = await db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'events'").first();
+if (!row?.sql || !row.sql.includes("CHECK (event_type IN ('season'")) return;
+await db.batch([
+db.prepare(`
+CREATE TABLE IF NOT EXISTS events_v2 (
+id TEXT PRIMARY KEY,
+title_ar TEXT NOT NULL DEFAULT '',
+title_fr TEXT NOT NULL DEFAULT '',
+body_ar TEXT NOT NULL DEFAULT '',
+body_fr TEXT NOT NULL DEFAULT '',
+event_type TEXT NOT NULL,
+starts_at TEXT,
+ends_at TEXT,
+is_published INTEGER NOT NULL DEFAULT 1,
+version INTEGER NOT NULL DEFAULT 1,
+created_at TEXT NOT NULL,
+updated_at TEXT NOT NULL,
+deleted_at TEXT
+)
+`),
+db.prepare('INSERT INTO events_v2 SELECT id, title_ar, title_fr, body_ar, body_fr, event_type, starts_at, ends_at, is_published, version, created_at, updated_at, deleted_at FROM events'),
+db.prepare('DROP TABLE events'),
+db.prepare('ALTER TABLE events_v2 RENAME TO events'),
+]);
+}
+
+
 async function deleteR2IfUnused(db, env, candidateUrls) {
   if (!env?.MEDIA || !Array.isArray(candidateUrls) || candidateUrls.length === 0) return [];
   const keys = [...new Set(candidateUrls.map(extractUploadKey).filter(Boolean))];
@@ -1757,6 +1785,7 @@ async function handleApi(request, env, url) {
       const d = v.data;
       const id = `evt-${crypto.randomUUID().slice(0, 8)}`;
       const { version, updatedAt } = await bumpSyncVersion(db);
+      await ensureEventsTableSupportsAllTypes(db);
       await db.batch([
         db
           .prepare(`
@@ -1786,6 +1815,7 @@ async function handleApi(request, env, url) {
       if (!v.ok) return validateErrorResponse(v.issues, request);
       const d = v.data;
       const { version, updatedAt } = await bumpSyncVersion(db);
+await ensureEventsTableSupportsAllTypes(db);
       await db.batch([
         db.prepare(`
           UPDATE events SET title_ar = ?, title_fr = ?, body_ar = ?, body_fr = ?,
