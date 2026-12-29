@@ -424,24 +424,15 @@ fun HomeScreen(
     val activeHeroNotice = heroNotices.getOrNull(safeNoticeIdx)
 
     val heroMainTitle = if (s.isArabic) "اكتشف شطايبي" else "Découvrez Chétaïbi"
-    val defaultHeroTagline = if (s.isArabic) "جوهرة الساحل الشرقي الجزائري" else "Perle de la côte est algérienne"
-    val bottomSubtitleText = heroCustomSubtitle.trim().ifBlank { defaultHeroTagline }
     var introFinished by remember { mutableStateOf(typewriterDone) }
     var typedTitleChars by remember(heroMainTitle) { mutableIntStateOf(if (typewriterDone) heroMainTitle.length else 0) }
-    var typedIntroSubChars by remember(bottomSubtitleText) { mutableIntStateOf(if (typewriterDone) bottomSubtitleText.length else 0) }
 
     LaunchedEffect(Unit) {
         if (!typewriterDone) {
             typedTitleChars = 0
-            typedIntroSubChars = 0
             for (i in 1..heroMainTitle.length) {
                 typedTitleChars = i
                 delay(45)
-            }
-            delay(180)
-            for (i in 1..bottomSubtitleText.length) {
-                typedIntroSubChars = i
-                delay(32)
             }
             introFinished = true
             onTypewriterDone()
@@ -531,11 +522,10 @@ fun HomeScreen(
                         .matchParentSize()
                         .background(
                             Brush.verticalGradient(
-                                0.0f to Color(0xFF031D2B).copy(alpha = 0.54f),
-                                0.30f to Color(0xFF031D2B).copy(alpha = 0.22f),
-                                0.52f to Color.Transparent,
-                                0.76f to Color(0xFF031722).copy(alpha = 0.58f),
-                                1.0f to Color(0xFF02111A).copy(alpha = 0.78f),
+                                0.0f to Color(0xFF031D2B).copy(alpha = 0.62f),
+                                0.34f to Color(0xFF031D2B).copy(alpha = 0.34f),
+                                0.56f to Color.Transparent,
+                                1.0f to Color.Transparent,
                             )
                         ),
                 )
@@ -583,17 +573,28 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .padding(horizontal = 16.dp, top = 6.dp)
                         .align(Alignment.TopCenter),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
+                    Text(
+                        text = heroMainTitle.take(typedTitleChars),
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontSize = if (screenH < 700.dp) 18.sp else 20.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            shadow = heroTextShadow,
+                        ),
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                    )
                     Surface(
                         color = Color(0xFF031722).copy(alpha = 0.44f),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(15.dp),
                         border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.24f)),
                         modifier = Modifier
-                            .height(42.dp)
+                            .height(37.dp)
                             .springClickable(scaleDown = 0.96f, pressAlpha = 0.88f, onClick = onOpenWeather),
                     ) {
                         Row(
@@ -759,42 +760,6 @@ fun HomeScreen(
                             }
                         }
                     }
-                }
-
-
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = waveHeight + 10.dp, start = 20.dp, end = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = heroMainTitle.take(typedTitleChars),
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            fontSize = if (screenH < 700.dp) 23.sp else 26.sp,
-                            lineHeight = 30.sp,
-                            fontWeight = FontWeight.Black,
-                            shadow = heroTextShadow,
-                        ),
-                        color = Color.White,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                    )
-                    Text(
-                        text = bottomSubtitleText.take(
-                            if (introFinished) bottomSubtitleText.length else typedIntroSubChars
-                        ),
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            shadow = heroTextShadow,
-                        ),
-                        color = Color.White.copy(alpha = 0.94f),
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
                 }
 
 
