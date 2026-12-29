@@ -7,6 +7,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import dz.chetaibi.guide.data.local.EventEntity
+import dz.chetaibi.guide.ui.components.NoticeDetailBottomSheet
+import dz.chetaibi.guide.ui.components.noticeStyleFor
 import dz.chetaibi.guide.ui.components.springClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -107,6 +110,7 @@ fun MunicipalityHeritageScreen(
     historyEntries: List<HistoryEntryEntity>,
     archivePhotos: List<ArchivePhotoEntity>,
     thenAndNow: List<ThenAndNowEntity>,
+    events: List<EventEntity> = emptyList(),
     serverApiBase: String,
     initialSection: Int = 0,
     s: AppStrings,
@@ -122,6 +126,10 @@ fun MunicipalityHeritageScreen(
     var memorySubTab by remember(initialSection) { mutableIntStateOf(if (initialSection == 2) 1 else 0) }
     var mediaSubTab by remember(initialSection) { mutableIntStateOf(if (initialSection == 4) 1 else 0) }
     var lightboxArchive by remember { mutableStateOf<ArchivePhotoEntity?>(null) }
+    var selectedNotice by remember { mutableStateOf<EventEntity?>(null) }
+    val activeNotices = remember(events) {
+        events.filter { ChetaibiSeason.isEventCurrentlyActive(it.startsAt, it.endsAt) }
+    }
     var fullscreenCompare by remember { mutableStateOf<ThenAndNowEntity?>(null) }
 
     val sortedMayors = remember(mayors) {
@@ -265,6 +273,8 @@ fun MunicipalityHeritageScreen(
 
         when (activeTab) {
             0 -> MunicipalityOverviewContent(
+                activeNotices = activeNotices,
+                onOpenNotice = { selectedNotice = it },
                 profile = profile,
                 sortedMayors = sortedMayors,
                 historyCount = historyEntries.size,
@@ -494,10 +504,20 @@ fun MunicipalityHeritageScreen(
             }
         }
     }
+
+    selectedNotice?.let { evt ->
+        NoticeDetailBottomSheet(
+            event = evt,
+            isArabic = s.isArabic,
+            onDismiss = { selectedNotice = null },
+        )
+    }
 }
 
 @Composable
 private fun MunicipalityOverviewContent(
+    activeNotices: List<EventEntity> = emptyList(),
+    onOpenNotice: (EventEntity) -> Unit = {},
     profile: MunicipalityProfileEntity?,
     sortedMayors: List<MayorEntity>,
     historyCount: Int,
@@ -526,6 +546,75 @@ private fun MunicipalityOverviewContent(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 136.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        if (activeNotices.isNotEmpty()) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = if (s.isArabic) "بلاغات وتنويهات سارية" else "Avis & notes en cours",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Black,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    activeNotices.forEach { evt ->
+                        val st = noticeStyleFor(evt.eventType)
+                        val title = if (s.isArabic) evt.titleAr else evt.titleFr.ifBlank { evt.titleAr }
+                        Card(
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = BorderStroke(1.dp, st.color.copy(alpha = 0.28f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .springClickable(scaleDown = 0.98f) { onOpenNotice(evt) },
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(st.color.copy(alpha = 0.14f)),
+                                ) {
+                                    Icon(
+                                        imageVector = st.icon,
+                                        contentDescription = null,
+                                        tint = st.color,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = if (s.isArabic) st.labelAr else st.labelFr,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = st.color,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                    Text(
+                                        text = title,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
         if (profile != null) {
             item {
                 Card(
