@@ -283,6 +283,7 @@ export default function App() {
   const [directoryItems, setDirectoryItems] = useState<DirectoryItem[]>([]);
   const [onboardingSlides, setOnboardingSlides] = useState<OnboardingSlide[]>([]);
   const [heroMoodImages, setHeroMoodImages] = useState<HeroMoodImage[]>([]);
+  const [heroCustomSubtitleAr, setHeroCustomSubtitleAr] = useState('');
 
   // Modals
   const [placeModalOpen, setPlaceModalOpen] = useState(false);
@@ -346,7 +347,7 @@ const [annSubTab, setAnnSubTab] = useState<'announcements' | 'notices'>('announc
       apiRequest<{ items: AnnouncementItem[] }>('/admin/announcements').catch(() => ({ items: [] })),
       apiRequest<{ items: DirectoryItem[] }>('/admin/directory').catch(() => ({ items: [] })),
       apiRequest<{ items: OnboardingSlide[] }>('/admin/onboarding').catch(() => ({ items: [] })),
-        apiRequest<{ items: HeroMoodImage[] }>('/admin/hero-moods').catch(() => ({ items: [] })),
+        apiRequest<{ items: HeroMoodImage[]; custom_subtitle_ar?: string }>('/admin/hero-moods').catch(() => ({ items: [], custom_subtitle_ar: '' })),
     ]);
     setStats(statsRes);
     setCategories(catsRes.items);
@@ -365,6 +366,7 @@ const [annSubTab, setAnnSubTab] = useState<'announcements' | 'notices'>('announc
     setDirectoryItems(dirRes.items);
     setOnboardingSlides(onbRes.items);
       setHeroMoodImages(heroMoodRes.items);
+      setHeroCustomSubtitleAr(heroMoodRes.custom_subtitle_ar || '');
 
     if (currentUser.role === 'super_admin') {
       const [uRes, aRes] = await Promise.all([
@@ -772,7 +774,7 @@ if (!eventForm.title_ar.trim() && !eventForm.body_ar.trim()) { showToast('err', 
   const navGroups = ['عام', 'المحتوى والأماكن', 'البلدية والتراث', 'المجتمع والإدارة'];
   const navItems: { key: Tab; label: string; icon: string; group: string; badge?: number; superOnly?: boolean }[] = [
     { key: 'dashboard', label: t.navDashboard, icon: '📊', group: 'عام' },
-    { key: 'hero_moods', label: 'صور الأجواء', icon: '🌤️', group: 'عام', badge: heroMoodImages.length },
+    { key: 'hero_moods', label: 'الهيرو والأجواء', icon: '🌤️', group: 'عام', badge: heroMoodImages.length },
     { key: 'onboarding', label: 'شاشة البداية', icon: '✨', group: 'عام', badge: onboardingSlides.length },
    { key: 'announcements', label: 'الإعلانات والتنويهات', icon: '📢', group: 'عام', badge: announcements.length + events.length },
     { key: 'map', label: t.navMap, icon: '🗺️', group: 'المحتوى والأماكن' },
@@ -1416,7 +1418,7 @@ if (!eventForm.title_ar.trim() && !eventForm.body_ar.trim()) { showToast('err', 
           )}
 
           {tab === 'hero_moods' && (
-            <HeroMoodsTab
+            <HeroMoodsTab customSubtitleAr={heroCustomSubtitleAr}
               canEdit={canEdit}
               items={heroMoodImages}
               onReload={() => loadAllData(user)}
