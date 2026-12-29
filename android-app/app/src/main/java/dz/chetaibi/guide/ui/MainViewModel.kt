@@ -44,6 +44,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val pushNotificationsEnabled: StateFlow<Boolean> = prefs.pushNotificationsEnabled.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
     val seenAnnouncementIds: StateFlow<Set<String>> = prefs.seenAnnouncementIds.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
     val seenEventIds: StateFlow<Set<String>> = prefs.seenEventIds.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+    val heroDismissedAnnIds: StateFlow<Set<String>> = prefs.heroDismissedAnnIds.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
     val onboardingDone: StateFlow<Boolean?> = prefs.onboardingDone.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val categories: StateFlow<List<CategoryEntity>> = repo.categories.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -177,6 +178,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun markEventSeen(id: String) {
         viewModelScope.launch { prefs.markEventSeen(id) }
+    }
+
+    fun markEventsSeen(ids: Collection<String>) {
+        viewModelScope.launch { prefs.markEventsSeen(ids) }
+    }
+
+    fun dismissHeroAnnouncements(ids: Collection<String>) {
+        viewModelScope.launch { prefs.dismissHeroAnnouncements(ids) }
     }
 
     fun completeOnboarding() {
