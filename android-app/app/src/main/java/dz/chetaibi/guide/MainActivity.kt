@@ -121,6 +121,7 @@ private fun ChetaibiRoot(vm: MainViewModel, pendingRoute: String? = null, onCons
     val onboardingSlides by vm.onboardingSlides.collectAsState()
     val seenAnnouncementIds by vm.seenAnnouncementIds.collectAsState()
     val seenEventIds by vm.seenEventIds.collectAsState()
+    val heroDismissedAnnIds by vm.heroDismissedAnnIds.collectAsState()
     val emergencyContacts by vm.emergencyContacts.collectAsState()
     val historyEntries by vm.historyEntries.collectAsState()
     val municipalityProfile by vm.municipalityProfile.collectAsState()
@@ -142,6 +143,7 @@ private fun ChetaibiRoot(vm: MainViewModel, pendingRoute: String? = null, onCons
     var selectedCategoryForExplore by remember { mutableStateOf<String?>(null) }
     var initialExploreTab by remember { mutableIntStateOf(0) }
     var exploreTabTrigger by remember { mutableIntStateOf(0) }
+    var searchFocusTrigger by remember { mutableIntStateOf(0) }
     var initialHeritageTab by remember { mutableIntStateOf(0) }
     var previewOnboarding by remember { mutableStateOf(false) }
     var homeHeroVisible by remember { mutableStateOf(true) }
@@ -275,6 +277,7 @@ private fun ChetaibiRoot(vm: MainViewModel, pendingRoute: String? = null, onCons
                                 announcements = announcements,
                                 seenAnnouncementIds = seenAnnouncementIds,
                                 seenEventIds = seenEventIds,
+                        heroDismissedAnnIds = heroDismissedAnnIds,
                                 municipality = municipalityProfile,
                                 thenAndNow = thenAndNow,
                                 weather = weather,
@@ -295,6 +298,7 @@ private fun ChetaibiRoot(vm: MainViewModel, pendingRoute: String? = null, onCons
                                     navController.navigate("explore") { popUpTo("home") { inclusive = false }; launchSingleTop = true }
                                 },
                                 onOpenExploreSearch = {
+                            searchFocusTrigger++
                                     selectedCategoryForExplore = "all"
                                     initialExploreTab = 0
                                     exploreTabTrigger++
@@ -320,6 +324,8 @@ private fun ChetaibiRoot(vm: MainViewModel, pendingRoute: String? = null, onCons
                                 onOpenAnnouncementsArchive = { navController.navigate("announcements_archive") },
                                 onAnnouncementSeen = vm::markAnnouncementSeen,
                                 onEventSeen = vm::markEventSeen,
+                        onEventsSeen = vm::markEventsSeen,
+                        onDismissHeroAnnouncements = vm::dismissHeroAnnouncements,
                             )
                         }
                         composable("notifications") {
@@ -364,6 +370,7 @@ private fun ChetaibiRoot(vm: MainViewModel, pendingRoute: String? = null, onCons
                                 initialCategoryId = selectedCategoryForExplore,
                                 initialTab = initialExploreTab,
                                 tabRequestKey = exploreTabTrigger,
+                        searchFocusTrigger = searchFocusTrigger,
                                 serverApiBase = internalMediaBase,
                                 s = s,
                                 onOpenPlace = { id -> navController.navigate("place/${Uri.encode(id)}") },
@@ -389,6 +396,8 @@ private fun ChetaibiRoot(vm: MainViewModel, pendingRoute: String? = null, onCons
                                 archivePhotos = archivePhotos,
                                 thenAndNow = thenAndNow,
                                 events = events,
+                        seenEventIds = seenEventIds,
+                        onEventSeen = vm::markEventSeen,
                                 serverApiBase = internalMediaBase,
                                 initialSection = initialHeritageTab,
                                 s = s,
