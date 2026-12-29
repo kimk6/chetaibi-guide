@@ -405,4 +405,6 @@ data class HeroMoodImageDto(
 
 data class HeroMoodsResponseDto(
     val items: List<HeroMoodImageDto> = emptyList(),
+    @SerializedName("custom_subtitle_ar") val customSubtitleAr: String = "",
+    @SerializedName("custom_subtitle_fr") val customSubtitleFr: String = "",
 )
