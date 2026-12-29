@@ -13,8 +13,8 @@ android {
         applicationId = "dz.chetaibi.guide"
         minSdk = 24
         targetSdk = 35
-        versionCode = 34
-        versionName = "4.16.0"  
+        versionCode = 35
+        versionName = "4.17.0"  
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
