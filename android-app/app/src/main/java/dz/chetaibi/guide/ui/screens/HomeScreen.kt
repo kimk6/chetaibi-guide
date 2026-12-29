@@ -425,9 +425,10 @@ fun HomeScreen(
 
     val heroMainTitle = if (s.isArabic) "اكتشف شطايبي" else "Découvrez Chétaïbi"
     val defaultHeroTagline = if (s.isArabic) "جوهرة الساحل الشرقي الجزائري" else "Perle de la côte est algérienne"
+    val bottomSubtitleText = heroCustomSubtitle.trim().ifBlank { defaultHeroTagline }
     var introFinished by remember { mutableStateOf(typewriterDone) }
     var typedTitleChars by remember(heroMainTitle) { mutableIntStateOf(if (typewriterDone) heroMainTitle.length else 0) }
-    var typedIntroSubChars by remember(defaultHeroTagline) { mutableIntStateOf(if (typewriterDone) defaultHeroTagline.length else 0) }
+    var typedIntroSubChars by remember(bottomSubtitleText) { mutableIntStateOf(if (typewriterDone) bottomSubtitleText.length else 0) }
 
     LaunchedEffect(Unit) {
         if (!typewriterDone) {
@@ -435,14 +436,13 @@ fun HomeScreen(
             typedIntroSubChars = 0
             for (i in 1..heroMainTitle.length) {
                 typedTitleChars = i
-                delay(42)
+                delay(45)
             }
             delay(180)
-            for (i in 1..defaultHeroTagline.length) {
+            for (i in 1..bottomSubtitleText.length) {
                 typedIntroSubChars = i
-                delay(28)
+                delay(32)
             }
-            delay(4500)
             introFinished = true
             onTypewriterDone()
         }
@@ -451,18 +451,18 @@ fun HomeScreen(
     var typedNoticeChars by remember { mutableIntStateOf(0) }
     var noticeArrowVisible by remember { mutableStateOf(false) }
 
-    LaunchedEffect(introFinished, activeHeroNotice?.key, heroNotices.size) {
+    LaunchedEffect(activeHeroNotice?.key, heroNotices.size) {
         val current = activeHeroNotice
-        if (introFinished && current != null) {
+        if (current != null) {
             typedNoticeChars = 0
             noticeArrowVisible = false
             for (i in 1..current.phrase.length) {
                 typedNoticeChars = i
-                delay(26)
+                delay(40)
             }
             noticeArrowVisible = true
             if (heroNotices.size > 1) {
-                delay(4500)
+                delay(4800)
                 noticeArrowVisible = false
                 delay(220)
                 noticeIndex = (safeNoticeIdx + 1) % heroNotices.size
@@ -475,7 +475,7 @@ fun HomeScreen(
 
     val noticeArrowAlpha by animateFloatAsState(
         targetValue = if (noticeArrowVisible) 1f else 0f,
-        animationSpec = tween(durationMillis = 380, easing = LinearEasing),
+        animationSpec = tween(durationMillis = 420, easing = LinearEasing),
         label = "heroNoticeArrowFade",
     )
 
@@ -531,140 +531,236 @@ fun HomeScreen(
                         .matchParentSize()
                         .background(
                             Brush.verticalGradient(
-                                0.0f to Color(0xFF031D2B).copy(alpha = 0.34f),
-                                0.28f to Color.Transparent,
-                                0.50f to Color(0xFF031722).copy(alpha = 0.24f),
-                                0.76f to Color(0xFF031722).copy(alpha = 0.64f),
-                                1.0f to Color(0xFF031722).copy(alpha = 0.80f),
+                                0.0f to Color(0xFF031D2B).copy(alpha = 0.54f),
+                                0.30f to Color(0xFF031D2B).copy(alpha = 0.22f),
+                                0.52f to Color.Transparent,
+                                0.76f to Color(0xFF031722).copy(alpha = 0.58f),
+                                1.0f to Color(0xFF02111A).copy(alpha = 0.78f),
                             )
                         ),
                 )
 
-                val smartGreeting = remember(hourOfDay, s.isArabic) {
-                    if (s.isArabic) {
-                        when (hourOfDay) {
-                            in 5..11 -> "صباح الخير"
-                            in 12..16 -> "نهارك سعيد"
-                            else -> "مساء الخير"
-                        }
-                    } else {
-                        when (hourOfDay) {
-                            in 5..11 -> "Bonjour"
-                            in 12..16 -> "Bon après-midi"
-                            else -> "Bonsoir"
-                        }
-                    }
+                val curWeather = weather?.current
+                val marWeather = weather?.marine
+                val weatherCode = curWeather?.weatherCode ?: 1
+                val weatherShortLabel = when {
+                    weatherCode >= 95 -> if (s.isArabic) "جو عاصف" else "Orageux"
+                    weatherCode in 51..94 -> if (s.isArabic) "جو ممطر" else "Pluvieux"
+                    weatherCode in 45..48 -> if (s.isArabic) "ضباب خفيف" else "Brumeux"
+                    weatherCode in 2..44 -> if (s.isArabic) "جو غائم" else "Nuageux"
+                    else -> if (s.isArabic) "جو صافي" else "Clair"
                 }
-                val todayLabel = remember(calendar, s.isArabic) {
-                    val arDays = arrayOf("الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت")
-                    val arMonths = arrayOf(
-                        "جانفي", "فيفري", "مارس", "أفريل", "ماي", "جوان",
-                        "جويلية", "أوت", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"
-                    )
-                    val frDays = arrayOf("Dim.", "Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam.")
-                    val frMonths = arrayOf(
-                        "janv.", "févr.", "mars", "avr.", "mai", "juin",
-                        "juil.", "août", "sept.", "oct.", "nov.", "déc."
-                    )
-                    val dayIdx = (calendar.get(Calendar.DAY_OF_WEEK) - 1).coerceIn(0, 6)
-                    val dayOfMonth = calendar.get(Calendar.DAY_OF_MONTH)
-                    val monthIdx = calendar.get(Calendar.MONTH).coerceIn(0, 11)
-                    if (s.isArabic) {
-                        "${arDays[dayIdx]} $dayOfMonth ${arMonths[monthIdx]}"
-                    } else {
-                        "${frDays[dayIdx]} $dayOfMonth ${frMonths[monthIdx]}"
-                    }
+                val waveHeight = marWeather?.waveHeight ?: 0.0
+                val windSpeed = curWeather?.windSpeed ?: 0.0
+                val (seaStatusLabel, seaStatusColor) = when {
+                    waveHeight >= 1.8 || windSpeed >= 35.0 -> (if (s.isArabic) "بحر هائج" else "Mer agitée") to Color(0xFFF87171)
+                    waveHeight >= 0.9 || windSpeed >= 20.0 -> (if (s.isArabic) "بحر متوسط" else "Mer modérée") to Color(0xFFFBBF24)
+                    else -> (if (s.isArabic) "بحر هادئ" else "Mer calme") to Color(0xFF34D399)
                 }
-                Row(
+                val todaySunsetRaw = weather?.daily?.firstOrNull()?.sunset.orEmpty()
+                val nextSunriseRaw = (weather?.daily?.getOrNull(1)?.sunrise ?: weather?.daily?.firstOrNull()?.sunrise).orEmpty()
+                val extractHm: (String) -> String = { raw ->
+                    val afterT = raw.substringAfter('T', raw).trim()
+                    if (afterT.length >= 5 && afterT[2] == ':') afterT.take(5) else ""
+                }
+                val todaySunsetHm = extractHm(todaySunsetRaw)
+                val nextSunriseHm = extractHm(nextSunriseRaw)
+                val nowMinutes = hourOfDay * 60 + calendar.get(Calendar.MINUTE)
+                val sunsetMinutes = todaySunsetHm.split(":").let { parts ->
+                    val h = parts.getOrNull(0)?.toIntOrNull()
+                    val m = parts.getOrNull(1)?.toIntOrNull()
+                    if (h != null && m != null) h * 60 + m else null
+                }
+                val isSunriseMode = sunsetMinutes != null && nowMinutes >= sunsetMinutes
+                val sunEventLabel = if (isSunriseMode) {
+                    if (s.isArabic) "الشروق" else "Lever"
+                } else {
+                    if (s.isArabic) "الغروب" else "Coucher"
+                }
+                val sunEventTime = (if (isSunriseMode) nextSunriseHm else todaySunsetHm).ifBlank { "--:--" }
+
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .statusBarsPadding()
-                        .padding(horizontal = 20.dp, vertical = 12.dp)
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
                         .align(Alignment.TopCenter),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(
-                            text = smartGreeting,
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                shadow = heroTextShadow,
-                            ),
-                            color = Color.White,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                        Text(
-                            text = "•",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                shadow = heroTextShadow,
-                            ),
-                            color = Color.White.copy(alpha = 0.65f),
-                            maxLines = 1,
-                        )
-                        Text(
-                            text = todayLabel,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                shadow = heroTextShadow,
-                            ),
-                            color = Color.White.copy(alpha = 0.90f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
                     Surface(
-                        color = Color(0xFF031722).copy(alpha = 0.36f),
-                        shape = RoundedCornerShape(999.dp),
-                        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.32f)),
+                        color = Color(0xFF031722).copy(alpha = 0.44f),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.24f)),
                         modifier = Modifier
-                            .height(36.dp)
-                        .springClickable(scaleDown = 0.92f, pressAlpha = 0.86f, onClick = onOpenWeather),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            .height(42.dp)
+                            .springClickable(scaleDown = 0.96f, pressAlpha = 0.88f, onClick = onOpenWeather),
                     ) {
-                        AnimatedWeatherGraphic(
-                            code = weather?.current?.weatherCode ?: 1,
-                            isDay = weather?.current?.isDay ?: true,
-                            isLightCard = false,
-                            modifier = Modifier.size(22.dp),
-                        )
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                            Text(
-                                text = weather?.current?.temperature?.let { "${it.roundToInt()}°" }
-                                    ?: if (weatherLoading) "…" else "—°",
-                                style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp),
-                                color = Color.White,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1,
-                                softWrap = false,
+                        Row(
+                            modifier = Modifier.padding(horizontal = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                AnimatedWeatherGraphic(
+                                    code = weatherCode,
+                                    isDay = curWeather?.isDay ?: true,
+                                    isLightCard = false,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                    Text(
+                                        text = curWeather?.temperature?.let { "${it.roundToInt()}°" }
+                                            ?: if (weatherLoading) "…" else "—°",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.5.sp),
+                                        color = Color.White,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                                Text(
+                                    text = weatherShortLabel,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
+                                    color = Color.White.copy(alpha = 0.92f),
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .height(18.dp)
+                                    .background(Color.White.copy(alpha = 0.20f)),
                             )
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                HeroSeaWaveIcon(
+                                    tint = seaStatusColor,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Text(
+                                    text = seaStatusLabel,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp),
+                                    color = seaStatusColor,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .height(18.dp)
+                                    .background(Color.White.copy(alpha = 0.20f)),
+                            )
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                HeroSunHorizonIcon(
+                                    isSunrise = isSunriseMode,
+                                    tint = Color(0xFFFCD34D),
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Text(
+                                    text = sunEventLabel,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                    color = Color.White.copy(alpha = 0.88f),
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                    Text(
+                                        text = sunEventTime,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                            }
                         }
                     }
+
+                    AnimatedContent(
+                        targetState = activeHeroNotice?.key,
+                        transitionSpec = {
+                            fadeIn(tween(420)) togetherWith fadeOut(tween(320))
+                        },
+                        label = "heroTopNoticeSlot",
+                    ) { _ ->
+                        val notice = activeHeroNotice
+                        if (notice != null) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .springClickable(scaleDown = 0.96f, pressAlpha = 0.86f) {
+                                        notice.onClick()
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(contentAlignment = Alignment.CenterStart) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.graphicsLayer { alpha = 0f },
+                                    ) {
+                                        Spacer(modifier = Modifier.size(8.dp))
+                                        Text(
+                                            text = notice.phrase,
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                            ),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Spacer(modifier = Modifier.size(16.dp))
+                                    }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        LivePulsingDot(color = notice.accentColor)
+                                        Text(
+                                            text = notice.phrase.take(typedNoticeChars),
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                shadow = heroTextShadow,
+                                            ),
+                                            color = Color.White,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier
+                                                .size(16.dp)
+                                                .graphicsLayer { alpha = noticeArrowAlpha },
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
-                val trimmedCustomSub = heroCustomSubtitle.trim()
-                val subtitleSlotKey = if (!introFinished) {
-                    "default_tagline"
-                } else {
-                    activeHeroNotice?.key
-                        ?: if (trimmedCustomSub.isNotBlank()) "custom:$trimmedCustomSub" else "default_tagline"
-                }
 
                 Column(
                     modifier = Modifier
@@ -682,83 +778,25 @@ fun HomeScreen(
                             shadow = heroTextShadow,
                         ),
                         color = Color.White,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        textAlign = TextAlign.Center,
                         maxLines = 1,
                     )
-                    Box(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 24.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        AnimatedContent(
-                            targetState = subtitleSlotKey,
-                            transitionSpec = {
-                                fadeIn(tween(420)) togetherWith fadeOut(tween(320))
-                            },
-                            label = "heroSubtitleSlot",
-                        ) { _ ->
-                            if (activeHeroNotice != null && introFinished) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.Start),
-                                    modifier = Modifier.fillMaxWidth().springClickable(scaleDown = 0.96f, pressAlpha = 0.86f) {
-                                        activeHeroNotice.onClick()
-                                    },
-                                ) {
-                                    LivePulsingDot(color = activeHeroNotice.accentColor)
-                                    Text(
-                                        text = activeHeroNotice.phrase.take(typedNoticeChars),
-                                        style = MaterialTheme.typography.bodySmall.copy(
-                                            fontSize = 13.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            shadow = heroTextShadow,
-                                        ),
-                                        color = Color.White,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier
-                                            .size(16.dp)
-                                            .graphicsLayer { alpha = noticeArrowAlpha },
-                                    )
-                                }
-                            } else if (trimmedCustomSub.isNotBlank() && introFinished) {
-                                Text(
-                                    text = trimmedCustomSub,
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        shadow = heroTextShadow,
-                                    ),
-                                    color = Color.White,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            } else {
-                                Text(
-                                    text = defaultHeroTagline.take(
-                                        if (introFinished) defaultHeroTagline.length else typedIntroSubChars
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        shadow = heroTextShadow,
-                                    ),
-                                    color = Color.White,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
+                    Text(
+                        text = bottomSubtitleText.take(
+                            if (introFinished) bottomSubtitleText.length else typedIntroSubChars
+                        ),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            shadow = heroTextShadow,
+                        ),
+                        color = Color.White.copy(alpha = 0.94f),
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
+
 
                 GentleCoastalWavesDivider(
                     phase = wavePhase,
@@ -999,6 +1037,97 @@ fun HomeScreen(
             event = evt,
             isArabic = s.isArabic,
             onDismiss = { selectedNoticeEvent = null },
+        )
+    }
+}
+
+@Composable
+private fun HeroSeaWaveIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = Stroke(width = w * 0.11f, cap = StrokeCap.Round)
+
+        val upperWave = Path().apply {
+            moveTo(w * 0.08f, h * 0.38f)
+            cubicTo(w * 0.24f, h * 0.20f, w * 0.38f, h * 0.20f, w * 0.50f, h * 0.38f)
+            cubicTo(w * 0.62f, h * 0.56f, w * 0.76f, h * 0.56f, w * 0.92f, h * 0.38f)
+        }
+        val lowerWave = Path().apply {
+            moveTo(w * 0.08f, h * 0.70f)
+            cubicTo(w * 0.24f, h * 0.52f, w * 0.38f, h * 0.52f, w * 0.50f, h * 0.70f)
+            cubicTo(w * 0.62f, h * 0.88f, w * 0.76f, h * 0.88f, w * 0.92f, h * 0.70f)
+        }
+
+        drawPath(path = upperWave, color = tint, style = stroke)
+        drawPath(path = lowerWave, color = tint.copy(alpha = 0.78f), style = stroke)
+    }
+}
+
+@Composable
+private fun HeroSunHorizonIcon(
+    isSunrise: Boolean,
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val strokeW = w * 0.10f
+        val horizonY = h * 0.74f
+
+        drawLine(
+            color = tint.copy(alpha = 0.88f),
+            start = Offset(w * 0.10f, horizonY),
+            end = Offset(w * 0.90f, horizonY),
+            strokeWidth = strokeW,
+            cap = StrokeCap.Round,
+        )
+
+        drawArc(
+            color = tint,
+            startAngle = 180f,
+            sweepAngle = 180f,
+            useCenter = false,
+            topLeft = Offset(w * 0.28f, horizonY - h * 0.22f),
+            size = androidx.compose.ui.geometry.Size(w * 0.44f, h * 0.44f),
+            style = Stroke(width = strokeW, cap = StrokeCap.Round),
+        )
+
+        drawLine(
+            color = tint.copy(alpha = 0.90f),
+            start = Offset(w * 0.16f, h * 0.52f),
+            end = Offset(w * 0.24f, h * 0.57f),
+            strokeWidth = strokeW * 0.9f,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = tint.copy(alpha = 0.90f),
+            start = Offset(w * 0.84f, h * 0.52f),
+            end = Offset(w * 0.76f, h * 0.57f),
+            strokeWidth = strokeW * 0.9f,
+            cap = StrokeCap.Round,
+        )
+
+        val arrowPath = Path().apply {
+            if (isSunrise) {
+                moveTo(w * 0.50f, h * 0.16f)
+                lineTo(w * 0.50f, h * 0.39f)
+                moveTo(w * 0.39f, h * 0.27f)
+                lineTo(w * 0.50f, h * 0.16f)
+                lineTo(w * 0.61f, h * 0.27f)
+            } else {
+                moveTo(w * 0.50f, h * 0.39f)
+                lineTo(w * 0.50f, h * 0.16f)
+                moveTo(w * 0.39f, h * 0.28f)
+                lineTo(w * 0.50f, h * 0.39f)
+                lineTo(w * 0.61f, h * 0.28f)
+            }
+        }
+        drawPath(
+            path = arrowPath,
+            color = tint,
+            style = Stroke(width = strokeW * 0.92f, cap = StrokeCap.Round),
         )
     }
 }
