@@ -256,11 +256,18 @@ export function validateEvent(body) {
   if (startsAt && endsAt && endsAt.slice(0, 10) < startsAt.slice(0, 10)) {
     issues.push({ path: 'ends_at', message: 'ends_at must be on or after starts_at' });
   }
+  const titleAr = checkStr(issues, body, 'title_ar', { min: 0, max: 160, trim: true });
+const titleFr = checkStr(issues, body, 'title_fr', { min: 0, max: 160, trim: true });
+const bodyAr = checkStr(issues, body, 'body_ar', { min: 0, max: 2000, trim: true });
+const bodyFr = checkStr(issues, body, 'body_fr', { min: 0, max: 2000, trim: true });
+if (!titleAr && !bodyAr) {
+  issues.push({ path: 'title_ar', message: 'Either title_ar or body_ar is required' });
+}
   return result(issues, {
-    title_ar: checkStr(issues, body, 'title_ar', { min: 3, max: 160, trim: true }),
-    title_fr: checkStr(issues, body, 'title_fr', { min: 3, max: 160, trim: true }),
-    body_ar: checkStr(issues, body, 'body_ar', { min: 0, max: 2000, trim: true }),
-    body_fr: checkStr(issues, body, 'body_fr', { min: 0, max: 2000, trim: true }),
+    title_ar: titleAr || '',
+title_fr: titleFr || titleAr || '',
+body_ar: bodyAr || '',
+body_fr: bodyFr || bodyAr || '',
     event_type: checkEnum(issues, body, 'event_type', EVENT_TYPES),
     starts_at: startsAt,
     ends_at: endsAt,
