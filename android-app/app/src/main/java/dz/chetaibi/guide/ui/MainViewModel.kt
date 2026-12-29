@@ -43,6 +43,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val colorTheme: StateFlow<String> = prefs.colorTheme.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "azure")
     val pushNotificationsEnabled: StateFlow<Boolean> = prefs.pushNotificationsEnabled.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
     val seenAnnouncementIds: StateFlow<Set<String>> = prefs.seenAnnouncementIds.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+    val seenEventIds: StateFlow<Set<String>> = prefs.seenEventIds.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
     val onboardingDone: StateFlow<Boolean?> = prefs.onboardingDone.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val categories: StateFlow<List<CategoryEntity>> = repo.categories.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -172,6 +173,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun markAnnouncementSeen(id: String) {
         viewModelScope.launch { prefs.markAnnouncementSeen(id) }
+    }
+
+    fun markEventSeen(id: String) {
+        viewModelScope.launch { prefs.markEventSeen(id) }
     }
 
     fun completeOnboarding() {
