@@ -120,6 +120,7 @@ private fun ChetaibiRoot(vm: MainViewModel, pendingRoute: String? = null, onCons
     val directoryItems by vm.directoryItems.collectAsState()
     val onboardingSlides by vm.onboardingSlides.collectAsState()
     val seenAnnouncementIds by vm.seenAnnouncementIds.collectAsState()
+    val seenEventIds by vm.seenEventIds.collectAsState()
     val emergencyContacts by vm.emergencyContacts.collectAsState()
     val historyEntries by vm.historyEntries.collectAsState()
     val municipalityProfile by vm.municipalityProfile.collectAsState()
@@ -273,6 +274,7 @@ private fun ChetaibiRoot(vm: MainViewModel, pendingRoute: String? = null, onCons
                                 events = events,
                                 announcements = announcements,
                                 seenAnnouncementIds = seenAnnouncementIds,
+                                seenEventIds = seenEventIds,
                                 municipality = municipalityProfile,
                                 thenAndNow = thenAndNow,
                                 weather = weather,
@@ -317,6 +319,7 @@ private fun ChetaibiRoot(vm: MainViewModel, pendingRoute: String? = null, onCons
                                 onOpenReport = { navController.navigate("report") },
                                 onOpenAnnouncementsArchive = { navController.navigate("announcements_archive") },
                                 onAnnouncementSeen = vm::markAnnouncementSeen,
+                                onEventSeen = vm::markEventSeen,
                             )
                         }
                         composable("notifications") {
