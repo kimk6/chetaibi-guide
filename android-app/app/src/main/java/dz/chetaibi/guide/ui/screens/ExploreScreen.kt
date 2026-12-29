@@ -81,6 +81,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import kotlinx.coroutines.delay
 import dz.chetaibi.guide.data.local.CategoryEntity
 import dz.chetaibi.guide.data.local.DirectoryItemEntity
 import dz.chetaibi.guide.data.local.PlaceEntity
@@ -139,6 +142,7 @@ fun ExploreScreen(
     initialCategoryId: String?,
     initialTab: Int = 0,
     tabRequestKey: Int = 0,
+    searchFocusTrigger: Int = 0,
     serverApiBase: String,
     s: AppStrings,
     onOpenPlace: (String) -> Unit,
@@ -151,6 +155,13 @@ fun ExploreScreen(
 
     var activeTab by remember(tabRequestKey, initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 1)) } // 0 Places & Landmarks, 1 Directory
     var query by remember { mutableStateOf("") }
+    val searchFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(searchFocusTrigger) {
+        if (searchFocusTrigger > 0) {
+            delay(140)
+            runCatching { searchFocusRequester.requestFocus() }
+        }
+    }
     var selectedCatId by remember(initialCategoryId) { mutableStateOf(initialCategoryId ?: "all") }
     var sortMode by remember { mutableIntStateOf(0) } // 0 featured, 1 nearest, 2 top rated
     var sortMenuOpen by remember { mutableStateOf(false) }
@@ -315,7 +326,7 @@ fun ExploreScreen(
                             singleLine = true,
                             textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
                             cursorBrush = SolidColor(palette.primary),
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).focusRequester(searchFocusRequester),
                             decorationBox = { inner ->
                                 if (query.isEmpty()) {
                                     Text(
