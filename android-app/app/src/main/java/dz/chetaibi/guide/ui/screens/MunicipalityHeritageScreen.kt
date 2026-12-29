@@ -112,6 +112,8 @@ fun MunicipalityHeritageScreen(
     archivePhotos: List<ArchivePhotoEntity>,
     thenAndNow: List<ThenAndNowEntity>,
     events: List<EventEntity> = emptyList(),
+    seenEventIds: Set<String> = emptySet(),
+    onEventSeen: (String) -> Unit = {},
     serverApiBase: String,
     initialSection: Int = 0,
     s: AppStrings,
@@ -275,7 +277,11 @@ fun MunicipalityHeritageScreen(
         when (activeTab) {
             0 -> MunicipalityOverviewContent(
                 activeNotices = activeNotices,
-                onOpenNotice = { selectedNotice = it },
+                seenEventIds = seenEventIds,
+                onOpenNotice = { evt ->
+                    onEventSeen(evt.id)
+                    selectedNotice = evt
+                },
                 profile = profile,
                 sortedMayors = sortedMayors,
                 historyCount = historyEntries.size,
@@ -518,6 +524,7 @@ fun MunicipalityHeritageScreen(
 @Composable
 private fun MunicipalityOverviewContent(
     activeNotices: List<EventEntity> = emptyList(),
+    seenEventIds: Set<String> = emptySet(),
     onOpenNotice: (EventEntity) -> Unit = {},
     profile: MunicipalityProfileEntity?,
     sortedMayors: List<MayorEntity>,
@@ -589,12 +596,24 @@ private fun MunicipalityOverviewContent(
                                     )
                                 }
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        if (!seenEventIds.contains(evt.id)) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(7.dp)
+                                                    .clip(CircleShape)
+                                                    .background(st.color),
+                                            )
+                                        }
                                     Text(
                                         text = if (s.isArabic) st.labelAr else st.labelFr,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = st.color,
                                         fontWeight = FontWeight.ExtraBold,
-                                    )
+                                    ) }
                                     Text(
                                         text = title,
                                         style = MaterialTheme.typography.bodyMedium,
