@@ -19,7 +19,7 @@ class AppPreferences(private val context: Context) {
         val KEY_LANGUAGE = stringPreferencesKey("language")
         val KEY_DARK_MODE = booleanPreferencesKey("dark_mode")
         val KEY_COLOR_THEME = stringPreferencesKey("color_theme")
-        val KEY_SEEN_ANNOUNCEMENTS = stringPreferencesKey("seen_announcement_ids")
+        val KEY_SEEN_ANNOUNCEMENTS = stringPreferencesKey("seen_announcement_ids"); val KEY_SEEN_EVENTS = stringPreferencesKey("seen_event_ids")
         val KEY_ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         val KEY_LAST_SYNC_VERSION = intPreferencesKey("last_sync_version")
         val KEY_LAST_SYNC_TIME = stringPreferencesKey("last_sync_time")
@@ -39,7 +39,7 @@ class AppPreferences(private val context: Context) {
         val raw = prefs[KEY_SEEN_ANNOUNCEMENTS] ?: ""
         if (raw.isBlank()) emptySet() else raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
     }
-    val onboardingDone: Flow<Boolean> = context.dataStore.data.map { it[KEY_ONBOARDING_DONE] ?: false }
+    val seenEventIds: Flow<Set<String>> = context.dataStore.data.map { prefs -> val raw = prefs[KEY_SEEN_EVENTS] ?: ""; if (raw.isBlank()) emptySet() else raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet() }; val onboardingDone: Flow<Boolean> = context.dataStore.data.map { it[KEY_ONBOARDING_DONE] ?: false }
     val lastSyncVersion: Flow<Int> = context.dataStore.data.map { it[KEY_LAST_SYNC_VERSION] ?: 0 }
     val lastSyncTime: Flow<String> = context.dataStore.data.map { it[KEY_LAST_SYNC_TIME] ?: "" }
     val serverUrl: Flow<String> = context.dataStore.data.map {
@@ -107,7 +107,7 @@ class AppPreferences(private val context: Context) {
         }
     }
 
-    suspend fun setOnboardingDone() {
+    suspend fun markEventSeen(id: String) { context.dataStore.edit { prefs -> val current = (prefs[KEY_SEEN_EVENTS] ?: "").split(",").map { it.trim() }.filter { it.isNotEmpty() }.toMutableList(); current.remove(id); current.add(id); prefs[KEY_SEEN_EVENTS] = current.takeLast(120).joinToString(",") } } suspend fun setOnboardingDone() {
         context.dataStore.edit { it[KEY_ONBOARDING_DONE] = true }
     }
 
