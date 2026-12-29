@@ -295,6 +295,7 @@ export default function App() {
   const [quickUploadId, setQuickUploadId] = useState<string | null>(null);
 
   const [eventModalOpen, setEventModalOpen] = useState(false);
+const [annSubTab, setAnnSubTab] = useState<'announcements' | 'notices'>('announcements');
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [eventForm, setEventForm] = useState({ title_ar: '', title_fr: '', body_ar: '', body_fr: '', event_type: 'notice', starts_at: '', ends_at: '' });
 
@@ -664,10 +665,11 @@ export default function App() {
   async function handleSaveEvent(e: FormEvent) {
     e.preventDefault();
     if (!user) return;
+if (!eventForm.title_ar.trim() && !eventForm.body_ar.trim()) { showToast('err', 'أدخل عنواناً أو نصاً للتنويه على الأقل'); return; }
     try {
       const payload = {
         ...eventForm,
-        title_fr: eventForm.title_fr.trim().length >= 3 ? eventForm.title_fr.trim() : eventForm.title_ar.trim(),
+        title_ar: eventForm.title_ar.trim(), title_fr: eventForm.title_fr.trim() || eventForm.title_ar.trim(),
         body_ar: eventForm.body_ar.trim(),
         body_fr: eventForm.body_fr.trim() || eventForm.body_ar.trim(),
         starts_at: null,
@@ -772,12 +774,12 @@ export default function App() {
     { key: 'dashboard', label: t.navDashboard, icon: '📊', group: 'عام' },
     { key: 'hero_moods', label: 'صور الأجواء', icon: '🌤️', group: 'عام', badge: heroMoodImages.length },
     { key: 'onboarding', label: 'شاشة البداية', icon: '✨', group: 'عام', badge: onboardingSlides.length },
-    { key: 'announcements', label: 'إعلانات البلدية', icon: '📢', group: 'عام', badge: announcements.length },
+   { key: 'announcements', label: 'الإعلانات والتنويهات', icon: '📢', group: 'عام', badge: announcements.length + events.length },
     { key: 'map', label: t.navMap, icon: '🗺️', group: 'المحتوى والأماكن' },
     { key: 'places', label: t.navPlaces, icon: '📍', group: 'المحتوى والأماكن', badge: stats?.counts.pendingCheckPlaces || 0 },
     { key: 'directory', label: 'دليل شطايبي', icon: '📒', group: 'المحتوى والأماكن', badge: directoryItems.length },
     { key: 'itineraries', label: t.navItineraries, icon: '🧭', group: 'المحتوى والأماكن' },
-    { key: 'events', label: t.navEvents, icon: '📅', group: 'المحتوى والأماكن' },
+   
     { key: 'municipality', label: 'مقر البلدية', icon: '🏛️', group: 'البلدية والتراث' },
     { key: 'mayors', label: 'رؤساء البلدية', icon: '👤', group: 'البلدية والتراث', badge: mayors.length },
     { key: 'history', label: 'التاريخ والأرشيف', icon: '📜', group: 'البلدية والتراث' },
@@ -1010,7 +1012,7 @@ export default function App() {
                     <span className="qa-icon"><NavIcon name="announcements" /></span>
                     <span>إعلانات البلدية</span>
                   </button>
-                  <button type="button" className="quick-action-btn" onClick={() => setTab('events')}>
+                  <button type="button" className="quick-action-btn" onClick={() => { setAnnSubTab('notices'); setTab('announcements'); }}>
                     <span className="qa-icon"><NavIcon name="events" /></span>
                     <span>ملاحظات وتنبيهات</span>
                   </button>
@@ -1216,100 +1218,7 @@ export default function App() {
             />
           )}
 
-          {tab === 'events' && (
-            <>
-              <div className="toolbar">
-                <span />
-                {canEdit && (
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => {
-                      setEditingEventId(null);
-                      setEventForm({ title_ar: '', title_fr: '', body_ar: '', body_fr: '', event_type: 'notice', starts_at: '', ends_at: '' });
-                      setEventModalOpen(true);
-                    }}
-                  >
-                    + {t.addEvent}
-                  </button>
-                )}
-              </div>
-              <div tabIndex={0} role="region" aria-labelledby="evt-caption" className="table-wrapper">
-                <table className="data-table">
-                  <caption id="evt-caption">{t.navEvents}</caption>
-                  <thead><tr><th>{t.colTitle}</th><th>{t.colType}</th><th>ينتهي عرضه في</th><th>{t.colActions}</th></tr></thead>
-                  <tbody>
-                    {events.map((ev) => {
-                      const styleMap: Record<string, { bg: string; color: string }> = {
-                        urgent: { bg: '#fee2e2', color: '#b91c1c' },
-                        alert: { bg: '#fef3c7', color: '#b45309' },
-                        notice: { bg: '#e0f2fe', color: '#0369a1' },
-                        note: { bg: '#d1fae5', color: '#047857' },
-                        event: { bg: '#f3e8ff', color: '#7e22ce' },
-                        heritage: { bg: '#d1fae5', color: '#047857' },
-                        season: { bg: '#d1fae5', color: '#047857' },
-                        festival: { bg: '#f3e8ff', color: '#7e22ce' },
-                        info: { bg: '#e0f2fe', color: '#0369a1' },
-                      };
-                      const st = styleMap[ev.event_type] || styleMap.info;
-                      return (
-                        <tr key={ev.id}>
-                          <th>{lang === 'ar' ? ev.title_ar : ev.title_fr}</th>
-                          <td data-label={t.colType}>
-                            <span style={{ background: st.bg, color: st.color, padding: '3px 10px', borderRadius: 999, fontSize: 12, fontWeight: 700, display: 'inline-block' }}>
-                              {t[`evt_${ev.event_type}`] || ev.event_type}
-                            </span>
-                          </td>
-                          <td data-label="ينتهي عرضه في"><span className="ltr">{ev.ends_at || 'مفتوح'}</span></td>
-                          <td data-label={t.colActions}>
-                            {canEdit && (
-                              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                                <button
-                                  type="button"
-                                  className="btn btn-sm"
-                                  onClick={() => {
-                                    setEditingEventId(ev.id);
-                                    setEventForm({
-                                      title_ar: ev.title_ar,
-                                      title_fr: ev.title_fr || '',
-                                      body_ar: ev.body_ar,
-                                      body_fr: ev.body_fr || '',
-                                      event_type: ev.event_type,
-                                      starts_at: ev.starts_at || '',
-                                      ends_at: ev.ends_at || '',
-                                    });
-                                    setEventModalOpen(true);
-                                  }}
-                                >
-                                  تعديل
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn btn-danger btn-sm"
-                                  onClick={async () => {
-                                    if (!window.confirm('هل أنت متأكد من حذف هذه الفعالية؟')) return;
-                                    try {
-                                      await apiRequest(`/admin/events/${ev.id}`, { method: 'DELETE' });
-                                      await loadAllData(user);
-                                      showToast('ok', t.savedOk);
-                                    } catch (err) {
-                                      showToast('err', err instanceof Error ? err.message : 'تعذر حذف الفعالية');
-                                    }
-                                  }}
-                                >
-                                  {t.delete}
-                                </button>
-                              </div>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
+      
 
           {tab === 'emergency' && (
             <>
@@ -1478,12 +1387,12 @@ export default function App() {
           )}
 
           {tab === 'announcements' && (
-            <AnnouncementsTab
+            <><div style={{ display: 'inline-flex', gap: 6, padding: 5, borderRadius: 14, background: 'rgba(15, 23, 42, 0.05)', border: '1px solid rgba(15, 23, 42, 0.08)', marginBottom: 16 }}><button type="button" className={annSubTab === 'announcements' ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm'} style={{ borderRadius: 10, fontWeight: 700 }} onClick={() => setAnnSubTab('announcements')}>إعلانات البلدية ({announcements.length})</button><button type="button" className={annSubTab === 'notices' ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm'} style={{ borderRadius: 10, fontWeight: 700 }} onClick={() => setAnnSubTab('notices')}>التنويهات والرسائل ({events.length})</button></div>{annSubTab === 'announcements' && (<AnnouncementsTab
               canEdit={canEdit}
               items={announcements}
               onReload={() => loadAllData(user)}
               onNotify={(msg, isErr) => showToast(isErr ? 'err' : 'ok', msg)}
-            />
+            />)}{annSubTab === 'notices' && (<><div className="toolbar"><span />{canEdit && (<button type="button" className="btn btn-primary" onClick={() => { setEditingEventId(null); setEventForm({ title_ar: '', title_fr: '', body_ar: '', body_fr: '', event_type: 'notice', starts_at: '', ends_at: '' }); setEventModalOpen(true); }}>+ {t.addEvent}</button>)}</div><div tabIndex={0} role="region" aria-labelledby="evt-caption" className="table-wrapper"><table className="data-table"><caption id="evt-caption">{t.navEvents}</caption><thead><tr><th>{t.colTitle}</th><th>{t.colType}</th><th>ينتهي عرضه في</th><th>{t.colActions}</th></tr></thead><tbody>{events.map((ev) => { const styleMap: Record<string, { bg: string; color: string }> = { urgent: { bg: '#fee2e2', color: '#b91c1c' }, alert: { bg: '#fef3c7', color: '#b45309' }, notice: { bg: '#e0f2fe', color: '#0369a1' }, note: { bg: '#d1fae5', color: '#047857' }, event: { bg: '#f3e8ff', color: '#7e22ce' }, heritage: { bg: '#d1fae5', color: '#047857' }, season: { bg: '#d1fae5', color: '#047857' }, festival: { bg: '#f3e8ff', color: '#7e22ce' }, info: { bg: '#e0f2fe', color: '#0369a1' } }; const st = styleMap[ev.event_type] || styleMap.info; return (<tr key={ev.id}><th>{ev.title_ar || ev.body_ar || 'بدون عنوان'}</th><td data-label={t.colType}><span style={{ background: st.bg, color: st.color, padding: '3px 10px', borderRadius: 999, fontSize: 12, fontWeight: 700, display: 'inline-block' }}>{t[`evt_${ev.event_type}`] || ev.event_type}</span></td><td data-label="ينتهي عرضه في"><span className="ltr">{ev.ends_at || 'مفتوح'}</span></td><td data-label={t.colActions}>{canEdit && (<div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><button type="button" className="btn btn-sm" onClick={() => { setEditingEventId(ev.id); setEventForm({ title_ar: ev.title_ar || '', title_fr: ev.title_fr || '', body_ar: ev.body_ar || '', body_fr: ev.body_fr || '', event_type: ev.event_type, starts_at: ev.starts_at || '', ends_at: ev.ends_at || '' }); setEventModalOpen(true); }}>تعديل</button>{isSuper && (<button type="button" className="btn btn-danger btn-sm" onClick={async () => { if (!window.confirm('هل أنت متأكد من حذف هذه الفعالية؟')) return; try { await apiRequest(`/admin/events/${ev.id}`, { method: 'DELETE' }); await loadAllData(user); showToast('ok', t.savedOk); } catch (err) { showToast('err', err instanceof Error ? err.message : 'تعذر حذف الفعالية'); } }}>{t.delete}</button>)}</div>)}</td></tr>); })}</tbody></table></div></>)}</>
           )}
 
           {tab === 'hero_moods' && (
@@ -1749,8 +1658,8 @@ export default function App() {
       <Modal open={eventModalOpen} titleId="evt-modal-title" title={editingEventId ? 'تعديل التنويه / الرسالة' : t.addEvent} onClose={() => setEventModalOpen(false)}>
         <form onSubmit={handleSaveEvent} className="form-grid">
           <div className="form-field full">
-            <label>العنوان المختصر (يظهر متحركاً في الهيرو)</label>
-            <input required minLength={3} placeholder="مثال: تنبيه بخصوص انقطاع المياه بحي الميناء غداً" value={eventForm.title_ar} onChange={(e) => setEventForm({ ...eventForm, title_ar: e.target.value })} />
+            <label>العنوان المختصر (اختياري — يُولَّد تلقائياً إن تُرك فارغاً)</label>
+            <input placeholder="مثال: تنبيه بخصوص انقطاع المياه بحي الميناء غداً" value={eventForm.title_ar} onChange={(e) => setEventForm({ ...eventForm, title_ar: e.target.value })} />
           </div>
           <div className="form-field full">
             <label>النص الكامل للتفاصيل (اختياري)</label>
