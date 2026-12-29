@@ -296,7 +296,7 @@ export default function App() {
 
   const [eventModalOpen, setEventModalOpen] = useState(false);
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
-  const [eventForm, setEventForm] = useState({ title_ar: '', title_fr: '', body_ar: '', body_fr: '', event_type: 'heritage', starts_at: '', ends_at: '' });
+  const [eventForm, setEventForm] = useState({ title_ar: '', title_fr: '', body_ar: '', body_fr: '', event_type: 'notice', starts_at: '', ends_at: '' });
 
   const [emgModalOpen, setEmgModalOpen] = useState(false);
   const [emgForm, setEmgForm] = useState({ label_ar: '', label_fr: '', number: '', category: 'municipality', priority: '10' });
@@ -668,8 +668,9 @@ export default function App() {
       const payload = {
         ...eventForm,
         title_fr: eventForm.title_fr.trim().length >= 3 ? eventForm.title_fr.trim() : eventForm.title_ar.trim(),
-        body_fr: eventForm.body_fr.trim().length >= 5 ? eventForm.body_fr.trim() : eventForm.body_ar.trim(),
-        starts_at: eventForm.starts_at || null,
+        body_ar: eventForm.body_ar.trim(),
+        body_fr: eventForm.body_fr.trim() || eventForm.body_ar.trim(),
+        starts_at: null,
         ends_at: eventForm.ends_at || null,
         is_published: true,
       };
@@ -680,7 +681,7 @@ export default function App() {
       }
       setEventModalOpen(false);
       setEditingEventId(null);
-      setEventForm({ title_ar: '', title_fr: '', body_ar: '', body_fr: '', event_type: 'heritage', starts_at: '', ends_at: '' });
+      setEventForm({ title_ar: '', title_fr: '', body_ar: '', body_fr: '', event_type: 'notice', starts_at: '', ends_at: '' });
       await loadAllData(user);
       showToast('ok', t.savedOk);
     } catch (err) {
@@ -1225,7 +1226,7 @@ export default function App() {
                     className="btn btn-primary"
                     onClick={() => {
                       setEditingEventId(null);
-                      setEventForm({ title_ar: '', title_fr: '', body_ar: '', body_fr: '', event_type: 'heritage', starts_at: '', ends_at: '' });
+                      setEventForm({ title_ar: '', title_fr: '', body_ar: '', body_fr: '', event_type: 'notice', starts_at: '', ends_at: '' });
                       setEventModalOpen(true);
                     }}
                   >
@@ -1236,15 +1237,19 @@ export default function App() {
               <div tabIndex={0} role="region" aria-labelledby="evt-caption" className="table-wrapper">
                 <table className="data-table">
                   <caption id="evt-caption">{t.navEvents}</caption>
-                  <thead><tr><th>{t.colTitle}</th><th>{t.colType}</th><th>{t.fieldStart}</th><th>{t.colActions}</th></tr></thead>
+                  <thead><tr><th>{t.colTitle}</th><th>{t.colType}</th><th>ينتهي عرضه في</th><th>{t.colActions}</th></tr></thead>
                   <tbody>
                     {events.map((ev) => {
                       const styleMap: Record<string, { bg: string; color: string }> = {
-                        heritage: { bg: '#fbf5e8', color: '#9c6615' },
-                        season: { bg: '#e6f7f9', color: '#007a8c' },
-                        festival: { bg: '#efedfe', color: '#4f46e5' },
-                        info: { bg: '#eaf3ff', color: '#1d4ed8' },
-                        alert: { bg: '#fee2e2', color: '#b91c1c' },
+                        urgent: { bg: '#fee2e2', color: '#b91c1c' },
+                        alert: { bg: '#fef3c7', color: '#b45309' },
+                        notice: { bg: '#e0f2fe', color: '#0369a1' },
+                        note: { bg: '#d1fae5', color: '#047857' },
+                        event: { bg: '#f3e8ff', color: '#7e22ce' },
+                        heritage: { bg: '#d1fae5', color: '#047857' },
+                        season: { bg: '#d1fae5', color: '#047857' },
+                        festival: { bg: '#f3e8ff', color: '#7e22ce' },
+                        info: { bg: '#e0f2fe', color: '#0369a1' },
                       };
                       const st = styleMap[ev.event_type] || styleMap.info;
                       return (
@@ -1255,7 +1260,7 @@ export default function App() {
                               {t[`evt_${ev.event_type}`] || ev.event_type}
                             </span>
                           </td>
-                          <td data-label={t.fieldStart}><span className="ltr">{ev.starts_at || '—'}</span></td>
+                          <td data-label="ينتهي عرضه في"><span className="ltr">{ev.ends_at || 'مفتوح'}</span></td>
                           <td data-label={t.colActions}>
                             {canEdit && (
                               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -1741,19 +1746,25 @@ export default function App() {
       </Modal>
 
       {/* Event Modal */}
-      <Modal open={eventModalOpen} titleId="evt-modal-title" title={editingEventId ? 'تعديل البطاقة / الفعالية' : t.addEvent} onClose={() => setEventModalOpen(false)}>
+      <Modal open={eventModalOpen} titleId="evt-modal-title" title={editingEventId ? 'تعديل التنويه / الرسالة' : t.addEvent} onClose={() => setEventModalOpen(false)}>
         <form onSubmit={handleSaveEvent} className="form-grid">
-          <div className="form-field full"><label>{t.fieldNameAr}</label><input required minLength={3} value={eventForm.title_ar} onChange={(e) => setEventForm({ ...eventForm, title_ar: e.target.value })} /></div>
-          <div className="form-field full"><label>{t.fieldDescAr}</label><textarea required minLength={5} value={eventForm.body_ar} onChange={(e) => setEventForm({ ...eventForm, body_ar: e.target.value })} /></div>
           <div className="form-field full">
-            <label>نمط وتصميم البطاقة في التطبيق</label>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(125px, 1fr))', gap: 8 }}>
+            <label>العنوان المختصر (يظهر متحركاً في الهيرو)</label>
+            <input required minLength={3} placeholder="مثال: تنبيه بخصوص انقطاع المياه بحي الميناء غداً" value={eventForm.title_ar} onChange={(e) => setEventForm({ ...eventForm, title_ar: e.target.value })} />
+          </div>
+          <div className="form-field full">
+            <label>النص الكامل للتفاصيل (اختياري)</label>
+            <textarea rows={4} placeholder="اكتب التفاصيل الكاملة التي تظهر للمستخدم عند الضغط على التنويه..." value={eventForm.body_ar} onChange={(e) => setEventForm({ ...eventForm, body_ar: e.target.value })} />
+          </div>
+          <div className="form-field full">
+            <label>نوع الرسالة</label>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(115px, 1fr))', gap: 8 }}>
               {[
-                { key: 'heritage', label: 'تراث وثقافة', bg: '#fbf5e8', border: '#c48a2c', color: '#8a5a10' },
-                { key: 'season', label: 'موسم وفصول', bg: '#e6f7f9', border: '#0096a6', color: '#006d78' },
-                { key: 'festival', label: 'فعالية / مهرجان', bg: '#efedfe', border: '#5b4ce0', color: '#4338ca' },
-                { key: 'info', label: 'معلومة / بلاغ', bg: '#eaf3ff', border: '#2563eb', color: '#1d4ed8' },
-                { key: 'alert', label: 'تنبيه عاجل', bg: '#fef2f2', border: '#dc2626', color: '#b91c1c' },
+                { key: 'urgent', label: 'تحذير عاجل', bg: '#fef2f2', border: '#dc2626', color: '#b91c1c' },
+                { key: 'alert', label: 'تنبيه مهم', bg: '#fffbeb', border: '#d97706', color: '#b45309' },
+                { key: 'notice', label: 'تنويه / بلاغ', bg: '#f0f9ff', border: '#0284c7', color: '#0369a1' },
+                { key: 'note', label: 'ملاحظة', bg: '#ecfdf5', border: '#059669', color: '#047857' },
+                { key: 'event', label: 'فعالية / موعد', bg: '#faf5ff', border: '#9333ea', color: '#7e22ce' },
               ].map((opt) => {
                 const active = eventForm.event_type === opt.key;
                 return (
@@ -1778,8 +1789,34 @@ export default function App() {
               })}
             </div>
           </div>
-          <div className="form-field"><label>{t.fieldStart}</label><input className="ltr" type="date" value={eventForm.starts_at} onChange={(e) => setEventForm({ ...eventForm, starts_at: e.target.value })} /></div>
-          <div className="form-field"><label>تاريخ الانتهاء (اختياري)</label><input className="ltr" type="date" value={eventForm.ends_at} onChange={(e) => setEventForm({ ...eventForm, ends_at: e.target.value })} /></div>
+          <div className="form-field full">
+            <label>يُعرض حتى تاريخ (اختياري — يختفي تلقائياً بعد هذا التاريخ)</label>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <input className="ltr" type="date" style={{ flex: '1 1 160px' }} value={eventForm.ends_at} onChange={(e) => setEventForm({ ...eventForm, ends_at: e.target.value })} />
+              {[
+                { label: '24 ساعة', days: 1 },
+                { label: '3 أيام', days: 3 },
+                { label: 'أسبوع', days: 7 },
+              ].map((preset) => (
+                <button
+                  key={preset.days}
+                  type="button"
+                  className="btn btn-sm btn-outline"
+                  onClick={() => {
+                    const dt = new Date(Date.now() + preset.days * 86400000);
+                    setEventForm({ ...eventForm, ends_at: dt.toISOString().slice(0, 10) });
+                  }}
+                >
+                  {preset.label}
+                </button>
+              ))}
+              {eventForm.ends_at && (
+                <button type="button" className="btn btn-sm btn-outline" onClick={() => setEventForm({ ...eventForm, ends_at: '' })}>
+                  بدون انتهاء
+                </button>
+              )}
+            </div>
+          </div>
           <div className="form-footer full">
             <button type="button" className="btn btn-outline" onClick={() => setEventModalOpen(false)}>{t.cancel}</button>
             <button type="submit" className="btn btn-primary">{t.save}</button>
