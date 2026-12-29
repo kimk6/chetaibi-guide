@@ -1,9 +1,10 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { apiRequest, HeroMoodImage, HeroMoodKey, resolveMediaUrl, uploadImage } from '../api/client';
 
 interface HeroMoodsTabProps {
   canEdit: boolean;
   items: HeroMoodImage[];
+  customSubtitleAr: string;
   onReload: () => Promise<void> | void;
   onNotify: (msg: string, isErr?: boolean) => void;
 }
@@ -21,12 +22,63 @@ const MOOD_META: {
   { key: 'windy', label: 'رياح قوية أو بحر هائج', subtitle: 'تظهر تلقائياً عند اشتداد الرياح أو ارتفاع الأمواج', color: '#0F766E', bg: 'rgba(15, 118, 110, 0.12)' },
 ];
 
-export const HeroMoodsTab: React.FC<HeroMoodsTabProps> = ({ canEdit, items, onReload, onNotify }) => {
+export const HeroMoodsTab: React.FC<HeroMoodsTabProps> = ({ canEdit, items, customSubtitleAr, onReload, onNotify }) => {
   const [selectedMood, setSelectedMood] = useState<HeroMoodKey>('sunny');
   const [uploading, setUploading] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [captionAr, setCaptionAr] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [subtitleInput, setSubtitleInput] = useState(customSubtitleAr || '');
+  const [savingSubtitle, setSavingSubtitle] = useState(false);
+
+  useEffect(() => {
+    setSubtitleInput(customSubtitleAr || '');
+  }, [customSubtitleAr]);
+
+  const hasCustomSubtitle = Boolean((customSubtitleAr || '').trim());
+
+  const handleSaveSubtitle = async () => {
+    setSavingSubtitle(true);
+    try {
+      await apiRequest('/admin/hero-subtitle', {
+        method: 'PUT',
+        body: JSON.stringify({
+          custom_subtitle_ar: subtitleInput.trim(),
+          custom_subtitle_fr: '',
+        }),
+      });
+      await onReload();
+      onNotify(
+        subtitleInput.trim()
+          ? 'تم حفظ النص المخصص أسفل الهيرو بنجاح'
+          : 'تمت استعادة النص الافتراضي أسفل الهيرو'
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'تعذر حفظ النص المخصص', true);
+    } finally {
+      setSavingSubtitle(false);
+    }
+  };
+
+  const handleClearSubtitle = async () => {
+    setSavingSubtitle(true);
+    try {
+      await apiRequest('/admin/hero-subtitle', {
+        method: 'PUT',
+        body: JSON.stringify({
+          custom_subtitle_ar: '',
+          custom_subtitle_fr: '',
+        }),
+      });
+      setSubtitleInput('');
+      await onReload();
+      onNotify('تم حذف النص المخصص واستعادة النص الافتراضي');
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'تعذر حذف النص المخصص', true);
+    } finally {
+      setSavingSubtitle(false);
+    }
+  };
 
   const grouped = useMemo(() => {
     const map: Record<HeroMoodKey, HeroMoodImage[]> = { sunny: [], cloudy: [], rainy: [], windy: [] };
@@ -80,6 +132,84 @@ export const HeroMoodsTab: React.FC<HeroMoodsTabProps> = ({ canEdit, items, onRe
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <div className="panel" style={{ padding: 20 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+          <div>
+            <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800 }}>النص المخصص أسفل الهيرو</h2>
+            <p style={{ margin: '6px 0 0', opacity: 0.72, fontSize: '0.88rem', lineHeight: 1.6 }}>
+              يظهر هذا النص تلقائياً تحت «اكتشف شطايبي» عندما لا توجد إعلانات أو تنويهات جديدة. عند حذفه أو تركه فارغاً يظهر النص الافتراضي: «جوهرة الساحل الشرقي الجزائري».
+            </p>
+          </div>
+          <span
+            style={{
+              fontSize: '0.8rem',
+              fontWeight: 700,
+              padding: '4px 10px',
+              borderRadius: 999,
+              background: hasCustomSubtitle ? 'rgba(16, 185, 129, 0.14)' : 'rgba(148, 163, 184, 0.18)',
+              color: hasCustomSubtitle ? '#047857' : '#475569',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {hasCustomSubtitle ? 'مفعّل حالياً' : 'الوضع الافتراضي'}
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 14 }}>
+          <div style={{ flex: '1 1 280px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <input
+              type="text"
+              value={subtitleInput}
+              maxLength={90}
+              disabled={!canEdit || savingSubtitle}
+              onChange={(e) => setSubtitleInput(e.target.value)}
+              placeholder="مثال: جوهرة الساحل الشرقي الجزائري"
+              style={{
+                width: '100%',
+                padding: '10px 12px',
+                borderRadius: 10,
+                border: '1px solid rgba(148, 163, 184, 0.45)',
+                fontSize: '0.92rem',
+              }}
+            />
+            <span style={{ fontSize: '0.75rem', opacity: 0.65 }}>{subtitleInput.length}/90 حرف</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleSaveSubtitle}
+            disabled={!canEdit || savingSubtitle}
+            style={{
+              padding: '10px 16px',
+              borderRadius: 10,
+              border: 'none',
+              background: '#0f766e',
+              color: '#fff',
+              fontWeight: 700,
+              cursor: !canEdit || savingSubtitle ? 'not-allowed' : 'pointer',
+            }}
+          >
+            {savingSubtitle ? 'جاري الحفظ...' : 'حفظ النص'}
+          </button>
+          {hasCustomSubtitle && (
+            <button
+              type="button"
+              onClick={handleClearSubtitle}
+              disabled={!canEdit || savingSubtitle}
+              style={{
+                padding: '10px 14px',
+                borderRadius: 10,
+                border: '1px solid rgba(220, 38, 38, 0.35)',
+                background: 'rgba(220, 38, 38, 0.08)',
+                color: '#b91c1c',
+                fontWeight: 700,
+                cursor: !canEdit || savingSubtitle ? 'not-allowed' : 'pointer',
+              }}
+            >
+              حذف / استعادة الافتراضي
+            </button>
+          )}
+        </div>
+      </div>
       <div className="panel" style={{ padding: 20 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
           <div>
