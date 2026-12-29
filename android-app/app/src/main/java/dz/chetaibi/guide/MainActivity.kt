@@ -385,6 +385,7 @@ private fun ChetaibiRoot(vm: MainViewModel, pendingRoute: String? = null, onCons
                                 historyEntries = historyEntries,
                                 archivePhotos = archivePhotos,
                                 thenAndNow = thenAndNow,
+                                events = events,
                                 serverApiBase = internalMediaBase,
                                 initialSection = initialHeritageTab,
                                 s = s,
