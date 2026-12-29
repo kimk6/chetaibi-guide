@@ -5,6 +5,7 @@ import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.ui.graphics.vector.ImageVector
 import dz.chetaibi.guide.ui.components.NoticeDetailBottomSheet
 import dz.chetaibi.guide.ui.components.noticeStyleFor
+import dz.chetaibi.guide.ui.components.resolveNoticeDisplayTitle
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -113,6 +114,7 @@ private data class HeroNoticeItem(
     val icon: ImageVector,
     val accentColor: Color,
     val title: String,
+    val actionLabel: String,
     val onClick: () -> Unit,
 )
 
@@ -139,6 +141,7 @@ fun HomeScreen(
     events: List<EventEntity>,
     announcements: List<AnnouncementEntity>,
     seenAnnouncementIds: Set<String>,
+    seenEventIds: Set<String> = emptySet(),
     municipality: MunicipalityProfileEntity?,
     thenAndNow: List<ThenAndNowEntity>,
     weather: WeatherResponseDto?,
@@ -166,6 +169,7 @@ fun HomeScreen(
     onOpenReport: () -> Unit = {},
     onOpenAnnouncementsArchive: () -> Unit = {},
     onAnnouncementSeen: (String) -> Unit,
+    onEventSeen: (String) -> Unit = {},
 ) {
     val palette = LocalChetaibiPalette.current
     val canvasBg = MaterialTheme.colorScheme.background
@@ -217,6 +221,9 @@ fun HomeScreen(
     var selectedNoticeEvent by remember { mutableStateOf<EventEntity?>(null) }
     val unseenWeeklyAnnouncements = remember(weeklyAnnouncements, seenAnnouncementIds) {
         weeklyAnnouncements.filter { !seenAnnouncementIds.contains(it.id) }
+    }
+    val unseenActiveEvents = remember(activeEvents, seenEventIds) {
+        activeEvents.filter { !seenEventIds.contains(it.id) }
     }
     
     val liveMood = remember(weather) {
@@ -280,7 +287,7 @@ fun HomeScreen(
         }
     }
 
-    val heroNotices = remember(bmsAlertActive, adminAlertEvent, unseenWeeklyAnnouncements, activeEvents, s.isArabic) {
+    val heroNotices = remember(bmsAlertActive, adminAlertEvent, unseenWeeklyAnnouncements, unseenActiveEvents, s.isArabic) {
         val list = mutableListOf<HeroNoticeItem>()
         if (severeWeatherWarning && adminAlertEvent == null) {
             list.add(
@@ -292,6 +299,7 @@ fun HomeScreen(
                     } else {
                         if (s.isArabic) "تنبيه جوي · رياح قوية وأمواج عالية على الساحل" else "Alerte météo · Vents forts et mer agitée"
                     },
+                    actionLabel = if (s.isArabic) "اطّلع" else "Voir",
                     onClick = onOpenWeather,
                 )
             )
@@ -312,22 +320,22 @@ fun HomeScreen(
             }
             val phrasedTitle = if (s.isArabic) {
                 if (allConsultations) {
-                    if (genericAnns.size == 1) "استشارة جديدة من البلدية · اضغط للتفاصيل"
-                    else "${genericAnns.size} استشارات جديدة من البلدية · اضغط للتفاصيل"
+                    if (genericAnns.size == 1) "استشارة جديدة من البلدية"
+                    else "${genericAnns.size} استشارات جديدة من البلدية"
                 } else {
                     when (genericAnns.size) {
-                        1 -> "إعلان رسمي جديد من البلدية · اضغط للاطلاع"
-                        2 -> "إعلانان جديدان من البلدية · اضغط للاطلاع"
-                        else -> "${genericAnns.size} إعلانات جديدة من البلدية · اضغط للاطلاع"
+                        1 -> "إعلان رسمي جديد من البلدية"
+                        2 -> "إعلانان جديدان من البلدية"
+                        else -> "${genericAnns.size} إعلانات جديدة من البلدية"
                     }
                 }
             } else {
                 if (allConsultations) {
-                    if (genericAnns.size == 1) "Nouvelle consultation municipale · Voir les détails"
-                    else "${genericAnns.size} nouvelles consultations · Voir les détails"
+                    if (genericAnns.size == 1) "Nouvelle consultation municipale"
+                    else "${genericAnns.size} nouvelles consultations"
                 } else {
-                    if (genericAnns.size == 1) "Nouvelle annonce municipale · Voir les détails"
-                    else "${genericAnns.size} nouvelles annonces · Voir les détails"
+                    if (genericAnns.size == 1) "Nouvelle annonce municipale"
+                    else "${genericAnns.size} nouvelles annonces"
                 }
             }
             val firstIdx = unseenWeeklyAnnouncements.indexOf(genericAnns.first()).coerceAtLeast(0)
@@ -336,6 +344,7 @@ fun HomeScreen(
                     icon = Icons.Default.Campaign,
                     accentColor = Color(0xFFFB923C),
                     title = phrasedTitle,
+                    actionLabel = if (s.isArabic) "اطّلع" else "Voir",
                     onClick = {
                         posterDialogList = unseenWeeklyAnnouncements
                         posterIndex = firstIdx
@@ -350,6 +359,7 @@ fun HomeScreen(
                     icon = Icons.Default.Campaign,
                     accentColor = Color(0xFFFB923C),
                     title = t,
+                    actionLabel = if (s.isArabic) "التفاصيل" else "Voir",
                     onClick = {
                         posterDialogList = unseenWeeklyAnnouncements
                         posterIndex = idx
@@ -357,10 +367,10 @@ fun HomeScreen(
                 )
             )
         }
-        activeEvents
+        unseenActiveEvents
             .take(4)
             .forEach { evt ->
-                val t = if (s.isArabic) evt.titleAr else evt.titleFr.ifBlank { evt.titleAr }
+                val t = resolveNoticeDisplayTitle(evt, s.isArabic)
                 if (t.isNotBlank()) {
                     val st = noticeStyleFor(evt.eventType)
                     list.add(
@@ -368,7 +378,8 @@ fun HomeScreen(
                             icon = st.icon,
                             accentColor = st.color,
                             title = t,
-                            onClick = { selectedNoticeEvent = evt },
+                            actionLabel = if (s.isArabic) "التفاصيل" else "Détails",
+                            onClick = { onEventSeen(evt.id); selectedNoticeEvent = evt },
                         )
                     )
                 }
@@ -551,12 +562,21 @@ fun HomeScreen(
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Icon(
-                                    imageVector = item.icon,
-                                    contentDescription = null,
-                                    tint = item.accentColor,
-                                    modifier = Modifier.size(16.dp),
-                                )
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clip(CircleShape)
+                                        .background(item.accentColor.copy(alpha = 0.24f))
+                                        .border(0.8.dp, item.accentColor.copy(alpha = 0.65f), CircleShape),
+                                ) {
+                                    Icon(
+                                        imageVector = item.icon,
+                                        contentDescription = null,
+                                        tint = item.accentColor,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                }
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     text = item.title,
@@ -568,8 +588,36 @@ fun HomeScreen(
                                     color = Color.White,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.weight(1f, fill = false),
                                 )
+                                Spacer(Modifier.width(8.dp))
+                                Surface(
+                                    color = Color.White.copy(alpha = 0.16f),
+                                    shape = RoundedCornerShape(999.dp),
+                                    border = BorderStroke(0.7.dp, Color.White.copy(alpha = 0.30f)),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
+                                        Text(
+                                            text = item.actionLabel,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                                            color = Color(0xFFBAE6FD),
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                        Icon(
+                                            imageVector = if (s.isArabic) Icons.AutoMirrored.Filled.KeyboardArrowLeft
+                                            else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                            contentDescription = null,
+                                            tint = Color(0xFFBAE6FD),
+                                            modifier = Modifier.size(13.dp),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
