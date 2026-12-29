@@ -1,5 +1,10 @@
 package dz.chetaibi.guide.ui.screens
 
+import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.ui.graphics.vector.ImageVector
+import dz.chetaibi.guide.ui.components.NoticeDetailBottomSheet
+import dz.chetaibi.guide.ui.components.noticeStyleFor
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -105,7 +110,8 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private data class HeroNoticeItem(
-    val dotColor: Color,
+    val icon: ImageVector,
+    val accentColor: Color,
     val title: String,
     val onClick: () -> Unit,
 )
@@ -208,7 +214,11 @@ fun HomeScreen(
 
     var posterIndex by remember { mutableStateOf<Int?>(null) }
     var posterDialogList by remember { mutableStateOf<List<AnnouncementEntity>>(emptyList()) }
-
+    var selectedNoticeEvent by remember { mutableStateOf<EventEntity?>(null) }
+    val unseenWeeklyAnnouncements = remember(weeklyAnnouncements, seenAnnouncementIds) {
+        weeklyAnnouncements.filter { !seenAnnouncementIds.contains(it.id) }
+    }
+    
     val liveMood = remember(weather) {
         val cur = weather?.current
         val mar = weather?.marine
@@ -270,12 +280,13 @@ fun HomeScreen(
         }
     }
 
-    val heroNotices = remember(bmsAlertActive, adminAlertEvent, weeklyAnnouncements, activeEvents, s.isArabic) {
+    val heroNotices = remember(bmsAlertActive, adminAlertEvent, unseenWeeklyAnnouncements, activeEvents, s.isArabic) {
         val list = mutableListOf<HeroNoticeItem>()
-        if (bmsAlertActive) {
+        if (severeWeatherWarning && adminAlertEvent == null) {
             list.add(
                 HeroNoticeItem(
-                    dotColor = Color(0xFFF59E0B),
+                    icon = Icons.Default.WarningAmber,
+                    accentColor = Color(0xFFF59E0B),
                     title = if (adminAlertEvent != null) {
                         if (s.isArabic) adminAlertEvent.titleAr else adminAlertEvent.titleFr.ifBlank { adminAlertEvent.titleAr }
                     } else {
@@ -287,7 +298,7 @@ fun HomeScreen(
         }
         val genericAnns = mutableListOf<AnnouncementEntity>()
         val descriptiveAnns = mutableListOf<Pair<Int, AnnouncementEntity>>()
-        weeklyAnnouncements.forEachIndexed { idx, ann ->
+        unseenWeeklyAnnouncements.forEachIndexed { idx, ann ->
             val t = if (s.isArabic) ann.titleAr else ann.titleFr.ifBlank { ann.titleAr }
             if (isGenericShortAnnouncementTitle(t)) {
                 genericAnns.add(ann)
@@ -319,13 +330,14 @@ fun HomeScreen(
                     else "${genericAnns.size} nouvelles annonces · Voir les détails"
                 }
             }
-            val firstIdx = weeklyAnnouncements.indexOf(genericAnns.first()).coerceAtLeast(0)
+            val firstIdx = unseenWeeklyAnnouncements.indexOf(genericAnns.first()).coerceAtLeast(0)
             list.add(
                 HeroNoticeItem(
-                    dotColor = Color(0xFFF97316),
+                    icon = Icons.Default.Campaign,
+                    accentColor = Color(0xFFFB923C),
                     title = phrasedTitle,
                     onClick = {
-                        posterDialogList = weeklyAnnouncements
+                        posterDialogList = unseenWeeklyAnnouncements
                         posterIndex = firstIdx
                     },
                 )
@@ -335,26 +347,28 @@ fun HomeScreen(
             val t = if (s.isArabic) ann.titleAr else ann.titleFr.ifBlank { ann.titleAr }
             list.add(
                 HeroNoticeItem(
-                    dotColor = Color(0xFFF97316),
+                    icon = Icons.Default.Campaign,
+                    accentColor = Color(0xFFFB923C),
                     title = t,
                     onClick = {
-                        posterDialogList = weeklyAnnouncements
+                        posterDialogList = unseenWeeklyAnnouncements
                         posterIndex = idx
                     },
                 )
             )
         }
         activeEvents
-            .filter { it.id != adminAlertEvent?.id }
-            .take(2)
+            .take(4)
             .forEach { evt ->
                 val t = if (s.isArabic) evt.titleAr else evt.titleFr.ifBlank { evt.titleAr }
                 if (t.isNotBlank()) {
+                    val st = noticeStyleFor(evt.eventType)
                     list.add(
                         HeroNoticeItem(
-                            dotColor = Color(0xFF38BDF8),
+                            icon = st.icon,
+                            accentColor = st.color,
                             title = t,
-                            onClick = onOpenNotifications,
+                            onClick = { selectedNoticeEvent = evt },
                         )
                     )
                 }
@@ -366,7 +380,7 @@ fun HomeScreen(
     LaunchedEffect(heroNotices.size) {
         if (heroNotices.size > 1) {
             while (true) {
-                delay(3650)
+                delay(5450)
                 noticeIndex = (noticeIndex + 1) % heroNotices.size
             }
         }
@@ -400,8 +414,8 @@ fun HomeScreen(
         val waveHeight = 38.dp
         val shortcutTileSize = if (screenH < 720.dp) 48.dp else 54.dp
         val featuredCardWidth: Dp = ((screenW - 40.dp - 12.dp) / 2.12f).coerceIn(148.dp, 212.dp)
-        val featuredCardHeight: Dp = (screenH * 0.205f).coerceIn(145.dp, 178.dp)
-
+        val featuredCardHeight: Dp = (screenH * 0.245f).coerceIn(172.dp, 212.dp)
+        
         val mainContent: @Composable ColumnScope.() -> Unit = {
             Box(
                 modifier = Modifier
@@ -521,12 +535,12 @@ fun HomeScreen(
                             targetState = currentNotice,
                             transitionSpec = {
                                 (slideInVertically(
-                                    animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+                                    animationSpec = tween(durationMillis = 950, easing = FastOutSlowInEasing),
                                     initialOffsetY = { fullHeight -> fullHeight + 56 },
-                                ) + fadeIn(animationSpec = tween(durationMillis = 520, easing = LinearEasing))) togetherWith
-                                    (fadeOut(animationSpec = tween(durationMillis = 420, easing = LinearEasing)) +
+                                ) + fadeIn(animationSpec = tween(durationMillis = 780, easing = LinearEasing))) togetherWith
+                                    (fadeOut(animationSpec = tween(durationMillis = 550, easing = LinearEasing)) +
                                         slideOutVertically(
-                                            animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+                                            animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing),
                                             targetOffsetY = { fullHeight -> -(fullHeight / 3) },
                                         ))
                             },
@@ -537,11 +551,11 @@ fun HomeScreen(
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(7.dp)
-                                        .clip(CircleShape)
-                                        .background(item.dotColor),
+                                Icon(
+                                    imageVector = item.icon,
+                                    contentDescription = null,
+                                    tint = item.accentColor,
+                                    modifier = Modifier.size(16.dp),
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
@@ -748,16 +762,7 @@ fun HomeScreen(
                                         .padding(horizontal = 12.dp, vertical = 12.dp),
                                     verticalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
-                                    if (catLabel.isNotBlank()) {
-                                        Text(
-                                            text = catLabel,
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                                            color = Color(0xFF7DD3FC),
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
+                                    
                                     Text(
                                         text = cleanName,
                                         style = MaterialTheme.typography.titleSmall.copy(
@@ -801,6 +806,14 @@ fun HomeScreen(
             onSeen = onAnnouncementSeen,
             onOpenArchive = onOpenAnnouncementsArchive,
             onDismiss = { posterIndex = null },
+        )
+    }
+
+    selectedNoticeEvent?.let { evt ->
+        NoticeDetailBottomSheet(
+            event = evt,
+            isArabic = s.isArabic,
+            onDismiss = { selectedNoticeEvent = null },
         )
     }
 }
