@@ -304,7 +304,7 @@ fun HomeScreen(
         }
     }
 
-    val activeHeroNotice = remember(
+    val heroNotices: List<HeroNoticeItem> = remember(
         severeWeatherWarning,
         heroActiveAnnouncements,
         weeklyAnnouncements,
@@ -333,8 +333,8 @@ fun HomeScreen(
         val firstNote = noteList.firstOrNull()
         val firstEvent = eventList.firstOrNull()
 
-        when {
-            firstUrgent != null -> HeroNoticeItem(
+        buildList {
+            if (firstUrgent != null) add(HeroNoticeItem(
                 key = "urgent_${firstUrgent.id}",
                 iconType = "urgent",
                 accentColor = Color(0xFFF87171),
@@ -344,18 +344,18 @@ fun HomeScreen(
                     onEventsSeen(urgentList.map { it.id })
                     selectedNoticeEvent = firstUrgent
                 },
-            )
-            severeWeatherWarning -> HeroNoticeItem(
+            ))
+            if (severeWeatherWarning) add(HeroNoticeItem(
                 key = "weather_alert",
                 iconType = "urgent",
                 accentColor = Color(0xFFFBBF24),
                 phrase = if (s.isArabic) "تحذير جوي · البحر هائج اليوم" else "Alerte météo · Mer agitée",
                 actionLabel = "",
                 onClick = onOpenWeather,
-            )
-            firstAnn != null -> {
+            ))
+            if (firstAnn != null) {
                 val isConsultation = firstAnn.titleAr.contains("استشار") || firstAnn.titleFr.contains("consultation", ignoreCase = true)
-                HeroNoticeItem(
+                add(HeroNoticeItem(
                     key = "ann_${firstAnn.id}",
                     iconType = "announcement",
                     accentColor = Color(0xFFFB923C),
@@ -370,9 +370,9 @@ fun HomeScreen(
                         posterDialogList = unseenWeeklyAnnouncements.ifEmpty { weeklyAnnouncements }
                         posterIndex = 0
                     },
-                )
+                ))
             }
-            firstAlert != null -> HeroNoticeItem(
+            if (firstAlert != null) add(HeroNoticeItem(
                 key = "alert_${firstAlert.id}",
                 iconType = "alert",
                 accentColor = Color(0xFFFBBF24),
@@ -382,8 +382,8 @@ fun HomeScreen(
                     onEventsSeen(alertList.map { it.id })
                     selectedNoticeEvent = firstAlert
                 },
-            )
-            firstNotice != null -> HeroNoticeItem(
+            ))
+            if (firstNotice != null) add(HeroNoticeItem(
                 key = "notice_${firstNotice.id}",
                 iconType = "notice",
                 accentColor = Color(0xFF38BDF8),
@@ -393,8 +393,8 @@ fun HomeScreen(
                     onEventsSeen(noticeList.map { it.id })
                     selectedNoticeEvent = firstNotice
                 },
-            )
-            firstNote != null -> HeroNoticeItem(
+            ))
+            if (firstNote != null) add(HeroNoticeItem(
                 key = "note_${firstNote.id}",
                 iconType = "note",
                 accentColor = Color(0xFF34D399),
@@ -404,8 +404,8 @@ fun HomeScreen(
                     onEventsSeen(noteList.map { it.id })
                     selectedNoticeEvent = firstNote
                 },
-            )
-            firstEvent != null -> HeroNoticeItem(
+            ))
+            if (firstEvent != null) add(HeroNoticeItem(
                 key = "event_${firstEvent.id}",
                 iconType = "event",
                 accentColor = Color(0xFFC084FC),
@@ -415,10 +415,13 @@ fun HomeScreen(
                     onEventsSeen(eventList.map { it.id })
                     selectedNoticeEvent = firstEvent
                 },
-            )
-            else -> null
+            ))
         }
     }
+
+    var noticeIndex by remember(heroNotices.size) { mutableIntStateOf(0) }
+    val safeNoticeIdx = if (heroNotices.isNotEmpty()) noticeIndex.coerceIn(0, heroNotices.lastIndex) else 0
+    val activeHeroNotice = heroNotices.getOrNull(safeNoticeIdx)
 
     val heroMainTitle = if (s.isArabic) "اكتشف شطايبي" else "Découvrez Chétaïbi"
     val defaultHeroTagline = if (s.isArabic) "جوهرة الساحل الشرقي الجزائري" else "Perle de la côte est algérienne"
@@ -448,7 +451,7 @@ fun HomeScreen(
     var typedNoticeChars by remember { mutableIntStateOf(0) }
     var noticeArrowVisible by remember { mutableStateOf(false) }
 
-    LaunchedEffect(introFinished, activeHeroNotice?.key, activeHeroNotice?.phrase) {
+    LaunchedEffect(introFinished, activeHeroNotice?.key, heroNotices.size) {
         val current = activeHeroNotice
         if (introFinished && current != null) {
             typedNoticeChars = 0
@@ -458,6 +461,12 @@ fun HomeScreen(
                 delay(26)
             }
             noticeArrowVisible = true
+            if (heroNotices.size > 1) {
+                delay(4500)
+                noticeArrowVisible = false
+                delay(220)
+                noticeIndex = (safeNoticeIdx + 1) % heroNotices.size
+            }
         } else {
             typedNoticeChars = 0
             noticeArrowVisible = false
@@ -531,15 +540,96 @@ fun HomeScreen(
                         ),
                 )
 
-                Surface(
-                    color = Color(0xFF031722).copy(alpha = 0.36f),
-                    shape = RoundedCornerShape(999.dp),
-                    border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.32f)),
+                val smartGreeting = remember(hourOfDay, s.isArabic) {
+                    if (s.isArabic) {
+                        when (hourOfDay) {
+                            in 5..11 -> "صباح الخير"
+                            in 12..16 -> "نهارك سعيد"
+                            else -> "مساء الخير"
+                        }
+                    } else {
+                        when (hourOfDay) {
+                            in 5..11 -> "Bonjour"
+                            in 12..16 -> "Bon après-midi"
+                            else -> "Bonsoir"
+                        }
+                    }
+                }
+                val todayLabel = remember(calendar, s.isArabic) {
+                    val arDays = arrayOf("الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت")
+                    val arMonths = arrayOf(
+                        "جانفي", "فيفري", "مارس", "أفريل", "ماي", "جوان",
+                        "جويلية", "أوت", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"
+                    )
+                    val frDays = arrayOf("Dim.", "Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam.")
+                    val frMonths = arrayOf(
+                        "janv.", "févr.", "mars", "avr.", "mai", "juin",
+                        "juil.", "août", "sept.", "oct.", "nov.", "déc."
+                    )
+                    val dayIdx = (calendar.get(Calendar.DAY_OF_WEEK) - 1).coerceIn(0, 6)
+                    val dayOfMonth = calendar.get(Calendar.DAY_OF_MONTH)
+                    val monthIdx = calendar.get(Calendar.MONTH).coerceIn(0, 11)
+                    if (s.isArabic) {
+                        "${arDays[dayIdx]} $dayOfMonth ${arMonths[monthIdx]}"
+                    } else {
+                        "${frDays[dayIdx]} $dayOfMonth ${frMonths[monthIdx]}"
+                    }
+                }
+                Row(
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
+                        .fillMaxWidth()
                         .statusBarsPadding()
                         .padding(horizontal = 20.dp, vertical = 12.dp)
-                        .height(36.dp)
+                        .align(Alignment.TopCenter),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = smartGreeting,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                shadow = heroTextShadow,
+                            ),
+                            color = Color.White,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                        Text(
+                            text = "•",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                shadow = heroTextShadow,
+                            ),
+                            color = Color.White.copy(alpha = 0.65f),
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = todayLabel,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                shadow = heroTextShadow,
+                            ),
+                            color = Color.White.copy(alpha = 0.90f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Surface(
+                        color = Color(0xFF031722).copy(alpha = 0.36f),
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.32f)),
+                        modifier = Modifier
+                            .height(36.dp)
                         .springClickable(scaleDown = 0.92f, pressAlpha = 0.86f, onClick = onOpenWeather),
                 ) {
                     Row(
@@ -564,6 +654,7 @@ fun HomeScreen(
                                 softWrap = false,
                             )
                         }
+                    }
                     }
                 }
 
@@ -595,7 +686,7 @@ fun HomeScreen(
                         maxLines = 1,
                     )
                     Box(
-                        modifier = Modifier.heightIn(min = 24.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 24.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         AnimatedContent(
@@ -608,8 +699,8 @@ fun HomeScreen(
                             if (activeHeroNotice != null && introFinished) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                                    modifier = Modifier.springClickable(scaleDown = 0.96f, pressAlpha = 0.86f) {
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.Start),
+                                    modifier = Modifier.fillMaxWidth().springClickable(scaleDown = 0.96f, pressAlpha = 0.86f) {
                                         activeHeroNotice.onClick()
                                     },
                                 ) {
@@ -639,11 +730,12 @@ fun HomeScreen(
                                     text = trimmedCustomSub,
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.Normal,
+                                        fontWeight = FontWeight.SemiBold,
                                         shadow = heroTextShadow,
                                     ),
-                                    color = Color.White.copy(alpha = 0.94f),
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    color = Color.White,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textAlign = TextAlign.Center,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -654,11 +746,12 @@ fun HomeScreen(
                                     ),
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.Normal,
+                                        fontWeight = FontWeight.SemiBold,
                                         shadow = heroTextShadow,
                                     ),
-                                    color = Color.White.copy(alpha = 0.94f),
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    color = Color.White,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textAlign = TextAlign.Center,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
