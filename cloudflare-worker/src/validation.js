@@ -10,7 +10,7 @@ const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]
 const DIFFICULTIES = new Set(['easy', 'moderate', 'rugged']);
 const SWIM_STATUSES = new Set(['allowed', 'caution', 'prohibited', 'not_applicable']);
 const VERIFY_STATUSES = new Set(['verified', 'pending_field_check', 'seasonal_update']);
-const EVENT_TYPES = new Set(['season', 'heritage', 'alert', 'festival', 'info']);
+const EVENT_TYPES = new Set(['urgent', 'alert', 'notice', 'note', 'event', 'season', 'heritage', 'festival', 'info']);
 const DIRECTORY_CATEGORIES = new Set(['admin', 'health', 'education', 'religion', 'transport', 'commerce', 'tourism', 'other']);
 const EMERGENCY_CATS = new Set([
   'civil_protection',
@@ -259,8 +259,8 @@ export function validateEvent(body) {
   return result(issues, {
     title_ar: checkStr(issues, body, 'title_ar', { min: 3, max: 160, trim: true }),
     title_fr: checkStr(issues, body, 'title_fr', { min: 3, max: 160, trim: true }),
-    body_ar: checkStr(issues, body, 'body_ar', { min: 5, max: 2000, trim: true }),
-    body_fr: checkStr(issues, body, 'body_fr', { min: 5, max: 2000, trim: true }),
+    body_ar: checkStr(issues, body, 'body_ar', { min: 0, max: 2000, trim: true }),
+    body_fr: checkStr(issues, body, 'body_fr', { min: 0, max: 2000, trim: true }),
     event_type: checkEnum(issues, body, 'event_type', EVENT_TYPES),
     starts_at: startsAt,
     ends_at: endsAt,
