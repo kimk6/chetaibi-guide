@@ -1,5 +1,19 @@
 package dz.chetaibi.guide.ui.components
 
+import android.content.Intent
+import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.sp
+
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Event
@@ -753,12 +767,28 @@ data class NoticeStyle(
 )
 
 fun noticeStyleFor(eventType: String): NoticeStyle = when (eventType.lowercase()) {
-    "urgent" -> NoticeStyle("تحذير عاجل", "Alerte urgente", Color(0xFFEF4444), Icons.Default.WarningAmber)
+    "urgent" -> NoticeStyle("تحذير عاجل", "Alerte urgente", Color(0xFFEF4444), Icons.Default.Warning)
     "alert" -> NoticeStyle("تنبيه مهم", "Avis important", Color(0xFFF59E0B), Icons.Default.NotificationsActive)
     "notice", "info" -> NoticeStyle("تنويه / بلاغ", "Note officielle", Color(0xFF38BDF8), Icons.Default.Info)
-    "note", "heritage", "season" -> NoticeStyle("ملاحظة", "Remarque", Color(0xFF10B981), Icons.Default.ChatBubbleOutline)
+    "note", "heritage", "season" -> NoticeStyle("ملاحظة", "Remarque", Color(0xFF10B981), Icons.Default.AutoAwesome)
     "event", "festival" -> NoticeStyle("فعالية / موعد", "Événement", Color(0xFFA855F7), Icons.Default.Event)
     else -> NoticeStyle("تنويه", "Info", Color(0xFF38BDF8), Icons.Default.Info)
+}
+
+fun resolveNoticeDisplayTitle(event: EventEntity, isArabic: Boolean): String {
+    val raw = (if (isArabic) event.titleAr else event.titleFr.ifBlank { event.titleAr }).trim()
+    val norm = raw.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا").replace("ة", "ه").replace("ى", "ي").lowercase()
+    val words = norm.split(Regex("\\s+")).filter { it.isNotBlank() }
+    val genericSet = setOf("تنويه", "تنبيه", "تحذير", "ملاحظه", "بلاغ", "فعاليه", "اعلان", "خبر", "معلومه", "info", "alerte", "avis", "note")
+    val isGeneric = raw.isBlank() || (words.size == 1 && words[0] in genericSet)
+    if (!isGeneric) return raw
+    return when (event.eventType.lowercase()) {
+        "urgent" -> if (isArabic) "تحذير عاجل من بلدية شطايبي" else "Alerte urgente de la commune"
+        "alert" -> if (isArabic) "تنبيه مهم للمواطنين والزوار" else "Avis important aux citoyens"
+        "note", "heritage", "season" -> if (isArabic) "ملاحظة جديدة لك اليوم" else "Nouvelle remarque du jour"
+        "event", "festival" -> if (isArabic) "فعالية قادمة في شطايبي" else "Événement à venir à Chétaïbi"
+        else -> if (isArabic) "تنويه جديد من بلدية شطايبي" else "Nouvelle note de la commune"
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -770,8 +800,21 @@ fun NoticeDetailBottomSheet(
 ) {
     val style = noticeStyleFor(event.eventType)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val title = if (isArabic) event.titleAr else event.titleFr.ifBlank { event.titleAr }
-    val body = if (isArabic) event.bodyAr else event.bodyFr.ifBlank { event.bodyAr }
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val title = resolveNoticeDisplayTitle(event, isArabic)
+    val body = (if (isArabic) event.bodyAr else event.bodyFr.ifBlank { event.bodyAr }).trim()
+    val shareText = buildString {
+        append(if (isArabic) style.labelAr else style.labelFr)
+        append(" · ")
+        append(title)
+        if (body.isNotBlank() && body != title) {
+            append("\n\n")
+            append(body)
+        }
+        append("\n\n— ")
+        append(if (isArabic) "دليل شطايبي" else "Guide Chétaïbi")
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -783,76 +826,133 @@ fun NoticeDetailBottomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 22.dp, vertical = 8.dp),
+                .padding(horizontal = 20.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            Surface(
+                color = style.color.copy(alpha = 0.10f),
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, style.color.copy(alpha = 0.22f)),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Surface(
-                    color = style.color.copy(alpha = 0.14f),
-                    shape = RoundedCornerShape(999.dp),
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(style.color.copy(alpha = 0.18f)),
                     ) {
                         Icon(
                             imageVector = style.icon,
                             contentDescription = null,
                             tint = style.color,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(22.dp),
                         )
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = if (isArabic) style.labelAr else style.labelFr,
                             style = MaterialTheme.typography.labelMedium,
                             color = style.color,
                             fontWeight = FontWeight.ExtraBold,
                         )
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.5.sp, lineHeight = 22.sp),
+                            fontWeight = FontWeight.Black,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
                     }
                 }
-                if (!event.endsAt.isNullOrBlank()) {
+            }
+
+            if (body.isNotBlank() && body != title) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 4.dp),
+                ) {
                     Text(
-                        text = if (isArabic) "حتى ${event.endsAt.take(10)}" else "Jusqu’au ${event.endsAt.take(10)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = body,
+                        style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 26.sp),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
                     )
                 }
             }
 
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-
-            if (body.isNotBlank() && body.trim() != title.trim()) {
-                Text(
-                    text = body,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            Spacer(Modifier.height(4.dp))
-
-            Button(
-                onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(containerColor = style.color),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = if (isArabic) "فهمت" else "Fermer",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                )
+                Button(
+                    onClick = onDismiss,
+                    colors = ButtonDefaults.buttonColors(containerColor = style.color),
+                    shape = RoundedCornerShape(15.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                ) {
+                    Text(
+                        text = if (isArabic) "تمت القراءة" else "Lu",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                    )
+                }
+                OutlinedButton(
+                    onClick = {
+                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, shareText)
+                        }
+                        context.startActivity(Intent.createChooser(sendIntent, if (isArabic) "مشاركة" else "Partager"))
+                    },
+                    shape = RoundedCornerShape(15.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.height(48.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Share,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = if (isArabic) "مشاركة" else "Partager",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                    shape = RoundedCornerShape(15.dp),
+                    modifier = Modifier
+                        .size(48.dp)
+                        .springClickable(scaleDown = 0.92f) {
+                            clipboard.setText(AnnotatedString(shareText))
+                            Toast.makeText(
+                                context,
+                                if (isArabic) "تم نسخ النص" else "Texte copié",
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        },
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.ContentCopy,
+                            contentDescription = if (isArabic) "نسخ" else "Copier",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
+                }
             }
 
             Spacer(Modifier.height(10.dp))
