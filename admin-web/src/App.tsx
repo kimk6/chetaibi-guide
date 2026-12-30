@@ -1418,7 +1418,7 @@ if (!eventForm.title_ar.trim() && !eventForm.body_ar.trim()) { showToast('err', 
           )}
 
           {tab === 'hero_moods' && (
-            <HeroMoodsTab customSubtitleAr={heroCustomSubtitleAr}
+            <HeroMoodsTab customSubtitleAr={heroCustomSubtitleAr} places={places}
               canEdit={canEdit}
               items={heroMoodImages}
               onReload={() => loadAllData(user)}
