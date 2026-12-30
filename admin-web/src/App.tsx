@@ -37,7 +37,7 @@ import { ItinerariesTab } from './components/ItinerariesTab';
 import { OnboardingTab } from './components/OnboardingTab';
 import { HeroMoodsTab } from './components/HeroMoodsTab';
 
-type Tab = 'dashboard' | 'hero_moods' | 'onboarding' | 'announcements' | 'directory' | 'map' | 'places' | 'municipality' | 'mayors' | 'history' | 'then_now' | 'itineraries' | 'events' | 'emergency' | 'reviews' | 'reports' | 'users' | 'audit';
+type Tab = 'dashboard' | 'hero_moods' | 'onboarding' | 'announcements' | 'directory' | 'map' | 'places' | 'municipality' | 'mayors' | 'history' | 'then_now' | 'itineraries' | 'emergency' | 'reviews' | 'reports' | 'users' | 'audit';
 type BeachSurface = '' | 'sandy' | 'rocky' | 'pebble';
 
 function NavIcon({ name }: { name: Tab | 'menu' }) {
@@ -51,7 +51,6 @@ function NavIcon({ name }: { name: Tab | 'menu' }) {
     case 'places': return <svg {...props}><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></svg>;
     case 'directory': return <svg {...props}><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" /></svg>;
     case 'itineraries': return <svg {...props}><circle cx="12" cy="12" r="10" /><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" /></svg>;
-    case 'events': return <svg {...props}><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>;
     case 'municipality': return <svg {...props}><line x1="3" y1="22" x2="21" y2="22" /><line x1="6" y1="18" x2="6" y2="11" /><line x1="10" y1="18" x2="10" y2="11" /><line x1="14" y1="18" x2="14" y2="11" /><line x1="18" y1="18" x2="18" y2="11" /><polygon points="12 2 20 7 4 7" /></svg>;
     case 'mayors': return <svg {...props}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>;
     case 'history': return <svg {...props}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" /><polyline points="14 2 14 8 20 8" /><line x1="8" y1="13" x2="16" y2="13" /><line x1="8" y1="17" x2="16" y2="17" /></svg>;
@@ -79,7 +78,6 @@ const VALID_TABS: readonly Tab[] = [
   'history',
   'then_now',
   'itineraries',
-  'events',
   'emergency',
   'reviews',
   'reports',
@@ -190,15 +188,6 @@ interface AuditItem {
   created_at: string;
 }
 
-const IMAGE_KEYS = [
-  'chetaibi_hero_baie',
-  'chetaibi_sables_dor',
-  'chetaibi_fishing_port',
-  'chetaibi_sainte_piastre',
-  'chetaibi_tacatua_heritage',
-  'chetaibi_cap_de_fer',
-];
-
 function emptyPlaceForm(lat = '37.06504', lng = '7.37998', coordsVerified = false) {
   return {
     category_id: 'cat-beaches',
@@ -233,7 +222,7 @@ export default function App() {
 
   const [user, setUser] = useState<AdminUser | null>(null);
   const [authChecking, setAuthChecking] = useState(true);
-  const [loginEmail, setLoginEmail] = useState('admin@chetaibi-guide.dz');
+  const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   const [loginBusy, setLoginBusy] = useState(false);
@@ -283,7 +272,6 @@ export default function App() {
   const [directoryItems, setDirectoryItems] = useState<DirectoryItem[]>([]);
   const [onboardingSlides, setOnboardingSlides] = useState<OnboardingSlide[]>([]);
   const [heroMoodImages, setHeroMoodImages] = useState<HeroMoodImage[]>([]);
-  const [heroCustomSubtitleAr, setHeroCustomSubtitleAr] = useState('');
 
   // Modals
   const [placeModalOpen, setPlaceModalOpen] = useState(false);
@@ -366,7 +354,6 @@ const [annSubTab, setAnnSubTab] = useState<'announcements' | 'notices'>('announc
     setDirectoryItems(dirRes.items);
     setOnboardingSlides(onbRes.items);
       setHeroMoodImages(heroMoodRes.items);
-      setHeroCustomSubtitleAr(heroMoodRes.custom_subtitle_ar || '');
 
     if (currentUser.role === 'super_admin') {
       const [uRes, aRes] = await Promise.all([
@@ -739,7 +726,7 @@ if (!eventForm.title_ar.trim() && !eventForm.body_ar.trim()) { showToast('err', 
           <div className="login-hero">
             <div className="login-hero-overlay" />
             <div className="login-hero-content">
-              <h1 style={{ margin: 0, fontSize: '1.4rem' }}>{t.brandTitle}</h1>
+              <div className="brand-mark" aria-hidden="true">ش</div><h1 style={{ margin: 0, fontSize: '1.4rem' }}>{t.brandTitle}</h1>
               <p style={{ margin: '0.2rem 0 0', opacity: 0.92, fontSize: '0.88rem' }}>{t.brandSubtitle}</p>
             </div>
           </div>
@@ -752,7 +739,7 @@ if (!eventForm.title_ar.trim() && !eventForm.body_ar.trim()) { showToast('err', 
             <form onSubmit={handleLogin} style={{ display: 'grid', gap: '0.9rem' }}>
               <div className="form-field">
                 <label htmlFor="login-email">{t.email}</label>
-                <input id="login-email" className="ltr" type="email" required value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} autoComplete="username" />
+                <input id="login-email" className="ltr" type="email" required placeholder="admin@chetaibi.dz" value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} autoComplete="username" />
               </div>
               <div className="form-field">
                 <label htmlFor="login-pass">{t.password}</label>
@@ -770,27 +757,26 @@ if (!eventForm.title_ar.trim() && !eventForm.body_ar.trim()) { showToast('err', 
 
   const canEdit = user.role === 'super_admin' || user.role === 'editor';
   const isSuper = user.role === 'super_admin';
-
-  const navGroups = ['عام', 'المحتوى والأماكن', 'البلدية والتراث', 'المجتمع والإدارة'];
-  const navItems: { key: Tab; label: string; icon: string; group: string; badge?: number; superOnly?: boolean }[] = [
-    { key: 'dashboard', label: t.navDashboard, icon: '📊', group: 'عام' },
-    { key: 'hero_moods', label: 'الهيرو والأجواء', icon: '🌤️', group: 'عام', badge: heroMoodImages.length },
-    { key: 'onboarding', label: 'شاشة البداية', icon: '✨', group: 'عام', badge: onboardingSlides.length },
-   { key: 'announcements', label: 'الإعلانات والتنويهات', icon: '📢', group: 'عام', badge: announcements.length + events.length },
-    { key: 'map', label: t.navMap, icon: '🗺️', group: 'المحتوى والأماكن' },
-    { key: 'places', label: t.navPlaces, icon: '📍', group: 'المحتوى والأماكن', badge: stats?.counts.pendingCheckPlaces || 0 },
-    { key: 'directory', label: 'دليل شطايبي', icon: '📒', group: 'المحتوى والأماكن', badge: directoryItems.length },
-    { key: 'itineraries', label: t.navItineraries, icon: '🧭', group: 'المحتوى والأماكن' },
-   
-    { key: 'municipality', label: 'مقر البلدية', icon: '🏛️', group: 'البلدية والتراث' },
-    { key: 'mayors', label: 'رؤساء البلدية', icon: '👤', group: 'البلدية والتراث', badge: mayors.length },
-    { key: 'history', label: 'التاريخ والأرشيف', icon: '📜', group: 'البلدية والتراث' },
-    { key: 'then_now', label: 'بين الأمس واليوم', icon: '🕰️', group: 'البلدية والتراث', badge: thenAndNow.length },
-    { key: 'emergency', label: t.navEmergency, icon: '🚨', group: 'المجتمع والإدارة' },
-    { key: 'reviews', label: t.navReviews, icon: '⭐', group: 'المجتمع والإدارة', badge: stats?.counts.pendingReviews || 0 },
-    { key: 'reports', label: t.navReports, icon: '🚩', group: 'المجتمع والإدارة', badge: stats?.counts.openReports || 0 },
-    { key: 'users', label: t.navUsers, icon: '👥', group: 'المجتمع والإدارة', superOnly: true },
-    { key: 'audit', label: t.navAudit, icon: '🛡️', group: 'المجتمع والإدارة', superOnly: true },
+  const navGroups = ['الواجهة والأخبار', 'الدليل والأماكن', 'البلدية والتراث', 'التفاعل والإدارة'];
+  
+  const navItems: { key: Tab; label: string; group: string; badge?: number; alertBadge?: boolean; superOnly?: boolean }[] = [
+    { key: 'dashboard', label: t.navDashboard, group: 'الواجهة والأخبار' },
+    { key: 'hero_moods', label: 'صور الواجهة الرئيسية', group: 'الواجهة والأخبار', badge: heroMoodImages.filter((h) => h.is_published).length },
+    { key: 'announcements', label: 'الإعلانات والتنويهات', group: 'الواجهة والأخبار', badge: announcements.length + events.length },
+    { key: 'onboarding', label: 'شاشة الترحيب', group: 'الواجهة والأخبار', badge: onboardingSlides.length },
+    { key: 'places', label: t.navPlaces, group: 'الدليل والأماكن', badge: stats?.counts.pendingCheckPlaces || 0, alertBadge: true },
+    { key: 'map', label: t.navMap, group: 'الدليل والأماكن' },
+    { key: 'directory', label: 'دليل الخدمات', group: 'الدليل والأماكن', badge: directoryItems.length },
+    { key: 'itineraries', label: t.navItineraries, group: 'الدليل والأماكن', badge: itineraries.length },
+    { key: 'municipality', label: 'معلومات البلدية', group: 'البلدية والتراث' },
+    { key: 'mayors', label: 'رؤساء البلدية', group: 'البلدية والتراث', badge: mayors.length },
+    { key: 'history', label: 'التاريخ والأرشيف', group: 'البلدية والتراث' },
+    { key: 'then_now', label: 'بين الأمس واليوم', group: 'البلدية والتراث', badge: thenAndNow.length },
+    { key: 'reports', label: t.navReports, group: 'التفاعل والإدارة', badge: stats?.counts.openReports || 0, alertBadge: true },
+    { key: 'reviews', label: t.navReviews, group: 'التفاعل والإدارة', badge: stats?.counts.pendingReviews || 0, alertBadge: true },
+    { key: 'emergency', label: t.navEmergency, group: 'التفاعل والإدارة' },
+    { key: 'users', label: t.navUsers, group: 'التفاعل والإدارة', superOnly: true },
+    { key: 'audit', label: t.navAudit, group: 'التفاعل والإدارة', superOnly: true },
   ];
 
   const filteredPlaces = places.filter((p) => {
@@ -853,7 +839,7 @@ if (!eventForm.title_ar.trim() && !eventForm.body_ar.trim()) { showToast('err', 
                       >
                         <span className="nav-icon"><NavIcon name={item.key} /></span>
                         <span>{item.label}</span>
-                        {item.badge ? <span className="nav-count">{item.badge}</span> : null}
+                        {item.badge ? <span className={`nav-count ${item.alertBadge ? 'alert' : ''}`}>{item.badge}</span> : null}
                       </button>
                     </li>
                   ))}
@@ -981,27 +967,48 @@ if (!eventForm.title_ar.trim() && !eventForm.body_ar.trim()) { showToast('err', 
 
             return (
               <div className="dash-stack">
-                <section className="dash-hero" aria-label="ملخص اليوم">
+                     <section className="dash-hero" aria-label="ملخص التطبيق">
                   <div className="dash-hero-copy">
-                    <span className="dash-eyebrow">دليل شطايبي · الإدارة</span>
+                    <span className="dash-eyebrow">دليل شطايبي</span>
                     <h2>مرحباً، {user.full_name}</h2>
-                    <p>متابعة المعالم والشواطئ، الإعلانات البلدية، وبلاغات الزوار في مكان واحد.</p>
+                    <p>إدارة محتوى التطبيق، صور الواجهة، الإعلانات البلدية، وبلاغات المواطنين.</p>
                   </div>
                   <div className="dash-hero-stats">
                     <div className="dash-mini-pill">
-                      <strong>{verifiedPct}%</strong>
-                      <span>نسبة التوثيق</span>
+                      <strong>{stats.counts.publishedPlaces}</strong>
+                      <span>معلم منشور</span>
                     </div>
                     <div className="dash-mini-pill">
-                      <strong>{announcements.length}</strong>
-                      <span>إعلان منشور</span>
+                      <strong>{heroMoodImages.filter((h) => h.is_published).length}</strong>
+                      <span>صور الواجهة</span>
                     </div>
                     <div className="dash-mini-pill">
-                      <strong>{mayors.length}</strong>
-                      <span>رئيس مجلس</span>
+                      <strong>{announcements.length + events.length}</strong>
+                      <span>إعلان وتنويه</span>
                     </div>
                   </div>
                 </section>
+
+                     {(stats.counts.openReports > 0 || stats.counts.pendingReviews > 0 || stats.counts.pendingCheckPlaces > 0) && (
+                  <section className="attention-strip" aria-label="يتطلب مراجعة">
+                    <span className="attention-label">يتطلب انتباهك:</span>
+                    {stats.counts.openReports > 0 && (
+                      <button type="button" className="attention-chip" onClick={() => setTab('reports')}>
+                        {stats.counts.openReports} بلاغ مفتوح
+                      </button>
+                    )}
+                    {stats.counts.pendingReviews > 0 && (
+                      <button type="button" className="attention-chip" onClick={() => setTab('reviews')}>
+                        {stats.counts.pendingReviews} تقييم للمراجعة
+                      </button>
+                    )}
+                    {stats.counts.pendingCheckPlaces > 0 && (
+                      <button type="button" className="attention-chip" onClick={() => { setPlaceCatFilter('pending'); setTab('places'); }}>
+                        {stats.counts.pendingCheckPlaces} معلم بانتظار التوثيق
+                      </button>
+                    )}
+                  </section>
+                )}
 
                 <section className="quick-actions-grid" aria-label="إجراءات سريعة">
                   {canEdit && (
@@ -1010,17 +1017,17 @@ if (!eventForm.title_ar.trim() && !eventForm.body_ar.trim()) { showToast('err', 
                       <span>إضافة معلم</span>
                     </button>
                   )}
+                  <button type="button" className="quick-action-btn" onClick={() => setTab('hero_moods')}>
+                    <span className="qa-icon"><NavIcon name="hero_moods" /></span>
+                    <span>صور الواجهة</span>
+                  </button>
                   <button type="button" className="quick-action-btn" onClick={() => setTab('announcements')}>
                     <span className="qa-icon"><NavIcon name="announcements" /></span>
-                    <span>إعلانات البلدية</span>
-                  </button>
-                  <button type="button" className="quick-action-btn" onClick={() => { setAnnSubTab('notices'); setTab('announcements'); }}>
-                    <span className="qa-icon"><NavIcon name="events" /></span>
-                    <span>ملاحظات وتنبيهات</span>
+                    <span>الإعلانات والتنويهات</span>
                   </button>
                   <button type="button" className="quick-action-btn" onClick={() => setTab('reports')}>
                     <span className="qa-icon"><NavIcon name="reports" /></span>
-                    <span>البلاغات</span>
+                    <span>بلاغات المواطنين</span>
                   </button>
                 </section>
 
@@ -1389,7 +1396,7 @@ if (!eventForm.title_ar.trim() && !eventForm.body_ar.trim()) { showToast('err', 
           )}
 
           {tab === 'announcements' && (
-            <><div style={{ display: 'inline-flex', gap: 6, padding: 5, borderRadius: 14, background: 'rgba(15, 23, 42, 0.05)', border: '1px solid rgba(15, 23, 42, 0.08)', marginBottom: 16 }}><button type="button" className={annSubTab === 'announcements' ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm'} style={{ borderRadius: 10, fontWeight: 700 }} onClick={() => setAnnSubTab('announcements')}>إعلانات البلدية ({announcements.length})</button><button type="button" className={annSubTab === 'notices' ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm'} style={{ borderRadius: 10, fontWeight: 700 }} onClick={() => setAnnSubTab('notices')}>التنويهات والرسائل ({events.length})</button></div>{annSubTab === 'announcements' && (<AnnouncementsTab
+            <><div className="segmented-bar" role="tablist"><button type="button" className={`segmented-btn ${annSubTab === 'announcements' ? 'active' : ''}`} onClick={() => setAnnSubTab('announcements')}>إعلانات البلدية ({announcements.length})</button><button type="button" className={`segmented-btn ${annSubTab === 'notices' ? 'active' : ''}`} onClick={() => setAnnSubTab('notices')}>التنويهات والرسائل ({events.length})</button></div>{annSubTab === 'announcements' && (<AnnouncementsTab
               canEdit={canEdit}
               items={announcements}
               onReload={() => loadAllData(user)}
@@ -1414,11 +1421,11 @@ if (!eventForm.title_ar.trim() && !eventForm.body_ar.trim()) { showToast('err', 
                                   </div>
                                 );
                               })()}
-                            </td><td data-label={t.colActions}>{canEdit && (<div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><button type="button" className="btn btn-sm" onClick={() => { setEditingEventId(ev.id); setEventForm({ title_ar: ev.title_ar || '', title_fr: ev.title_fr || '', body_ar: ev.body_ar || '', body_fr: ev.body_fr || '', event_type: ev.event_type, starts_at: ev.starts_at || '', ends_at: ev.ends_at || '' }); setEventModalOpen(true); }}>تعديل</button>{isSuper && (<button type="button" className="btn btn-danger btn-sm" onClick={async () => { if (!window.confirm('هل أنت متأكد من حذف هذه الفعالية؟')) return; try { await apiRequest(`/admin/events/${ev.id}`, { method: 'DELETE' }); await loadAllData(user); showToast('ok', t.savedOk); } catch (err) { showToast('err', err instanceof Error ? err.message : 'تعذر حذف الفعالية'); } }}>{t.delete}</button>)}</div>)}</td></tr>); })}</tbody></table></div></>)}</>
+                            </td><td data-label={t.colActions}>{canEdit && (<div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><button type="button" className="btn btn-sm" onClick={() => { setEditingEventId(ev.id); setEventForm({ title_ar: ev.title_ar || '', title_fr: ev.title_fr || '', body_ar: ev.body_ar || '', body_fr: ev.body_fr || '', event_type: ev.event_type, starts_at: ev.starts_at || '', ends_at: ev.ends_at || '' }); setEventModalOpen(true); }}>تعديل</button>{isSuper && (<button type="button" className="btn btn-danger btn-sm" onClick={async () => { if (!window.confirm('هل تريد حذف هذا التنويه؟')) return; try { await apiRequest(`/admin/events/${ev.id}`, { method: 'DELETE' }); await loadAllData(user); showToast('ok', t.savedOk); } catch (err) { showToast('err', err instanceof Error ? err.message : 'تعذر حذف التنويه'); } }}>{t.delete}</button>)}</div>)}</td></tr>); })}</tbody></table></div></>)}</>
           )}
 
           {tab === 'hero_moods' && (
-            <HeroMoodsTab customSubtitleAr={heroCustomSubtitleAr} places={places}
+            <HeroMoodsTab
               canEdit={canEdit}
               items={heroMoodImages}
               onReload={() => loadAllData(user)}
@@ -1495,7 +1502,7 @@ if (!eventForm.title_ar.trim() && !eventForm.body_ar.trim()) { showToast('err', 
           <span>الإعلانات</span>
         </button>
         <button type="button" className={drawerOpen ? 'mob-nav-btn active' : 'mob-nav-btn'} onClick={() => setDrawerOpen((v) => !v)}>
-          <NavIcon name="menu" />
+          {((stats?.counts.openReports || 0) + (stats?.counts.pendingReviews || 0)) > 0 && <span className="mob-nav-dot" aria-hidden="true" />} <NavIcon name="menu" />
           <span>المزيد</span>
         </button>
       </nav>
@@ -1595,7 +1602,7 @@ if (!eventForm.title_ar.trim() && !eventForm.body_ar.trim()) { showToast('err', 
           </div>
           <div className="form-field"><label>{t.fieldSummaryAr}</label><input required value={placeForm.summary_ar} onChange={(e) => setPlaceForm({ ...placeForm, summary_ar: e.target.value })} /></div>
           <div className="form-field full"><label>{t.fieldDescAr}</label><textarea required minLength={10} value={placeForm.description_ar} onChange={(e) => setPlaceForm({ ...placeForm, description_ar: e.target.value })} /></div>
-          <div className="form-field full"><label>نصائح الزيارة والأمان (اختياري)</label><textarea value={placeForm.tips_ar} placeholder="أدخل النصائح أو اتركه فارغاً لإخفاء بطاقة النصائح" onChange={(e) => setPlaceForm({ ...placeForm, tips_ar: e.target.value })} /></div>
+          <div className="form-field full"><label>نصائح للزوار (اختياري)</label><textarea value={placeForm.tips_ar} placeholder="أدخل النصائح أو اتركه فارغاً لإخفاء بطاقة النصائح" onChange={(e) => setPlaceForm({ ...placeForm, tips_ar: e.target.value })} /></div>
 
           {placeModalOpen && (
             <div className="form-field full">
@@ -1680,11 +1687,11 @@ if (!eventForm.title_ar.trim() && !eventForm.body_ar.trim()) { showToast('err', 
       <Modal open={eventModalOpen} titleId="evt-modal-title" title={editingEventId ? 'تعديل التنويه / الرسالة' : t.addEvent} onClose={() => setEventModalOpen(false)}>
         <form onSubmit={handleSaveEvent} className="form-grid">
           <div className="form-field full">
-            <label>العنوان المختصر (اختياري — يُولَّد تلقائياً إن تُرك فارغاً)</label>
+            <label>عنوان التنويه</label>
             <input placeholder="مثال: تنبيه بخصوص انقطاع المياه بحي الميناء غداً" value={eventForm.title_ar} onChange={(e) => setEventForm({ ...eventForm, title_ar: e.target.value })} />
           </div>
           <div className="form-field full">
-            <label>النص الكامل للتفاصيل (اختياري)</label>
+            <label>التفاصيل (اختياري)</label>
             <textarea rows={4} placeholder="اكتب التفاصيل الكاملة التي تظهر للمستخدم عند الضغط على التنويه..." value={eventForm.body_ar} onChange={(e) => setEventForm({ ...eventForm, body_ar: e.target.value })} />
           </div>
           <div className="form-field full">
