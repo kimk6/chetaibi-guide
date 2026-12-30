@@ -423,6 +423,9 @@ export interface HeroMoodImage {
   caption_fr: string;
   subtitle_ar?: string;
   subtitle_fr?: string;
+  cta_label_ar?: string;
+  cta_label_fr?: string;
+  cta_target?: string;
   sort_order: number;
   is_published: boolean;
   version: number;
