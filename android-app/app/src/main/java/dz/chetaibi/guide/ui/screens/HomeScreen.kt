@@ -88,6 +88,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -498,7 +500,9 @@ fun HomeScreen(
             val adminSlides = heroMoodImages.filter { it.isPublished && it.imageUrl.isNotBlank() }.sortedBy { it.sortOrder }.map { item ->
                 val t = if (s.isArabic) item.captionAr.trim() else item.captionFr.trim().ifBlank { item.captionAr.trim() }
                 val sub = if (s.isArabic) item.subtitleAr.trim() else item.subtitleFr.trim().ifBlank { item.subtitleAr.trim() }
-                HeroSlideItem(id = item.id, imageUrl = item.imageUrl.trim(), fallbackKey = "chetaibi_hero_baie", title = t, subtitle = sub)
+                val ctaL = if (s.isArabic) item.ctaLabelAr.trim() else item.ctaLabelFr.trim().ifBlank { item.ctaLabelAr.trim() }
+                val ctaT = item.ctaTarget.trim()
+                HeroSlideItem(id = item.id, imageUrl = item.imageUrl.trim(), fallbackKey = "chetaibi_hero_baie", title = t, subtitle = sub, ctaLabel = ctaL, ctaTarget = ctaT)
             }
             if (adminSlides.isNotEmpty()) adminSlides
             else places.filter { it.imageUrl.isNotBlank() }.take(4).map { p -> HeroSlideItem(id = "place_${p.id}", imageUrl = p.imageUrl.trim(), fallbackKey = p.imageKey, title = "", subtitle = "") }.ifEmpty { listOf(HeroSlideItem(id = "default_bay", imageUrl = "", fallbackKey = "chetaibi_hero_baie", title = "", subtitle = "")) }
@@ -507,6 +511,8 @@ fun HomeScreen(
         var heroSwipeTick by remember { mutableIntStateOf(0) }
         val safeSlideIdx = heroSlideIndex.coerceIn(0, heroSlides.lastIndex.coerceAtLeast(0))
         val activeHeroSlide = heroSlides[safeSlideIdx]
+        val uriHandler = LocalUriHandler.current
+        val triggerHeroCta: (String) -> Unit = { raw -> when { raw == "map" -> onOpenMap(); raw == "directory" -> onOpenDirectory(); raw == "announcements" -> onOpenAnnouncementsArchive(); raw == "municipality" -> onOpenMunicipality(0); raw == "weather" -> onOpenWeather(); raw.startsWith("place:") -> onOpenPlace(raw.removePrefix("place:")); raw.startsWith("url:") -> runCatching { uriHandler.openUri(raw.removePrefix("url:")) } } }
         LaunchedEffect(heroSlides.size, heroSwipeTick) {
             if (heroSlides.size > 1) {
                 while (true) {
@@ -533,7 +539,7 @@ fun HomeScreen(
                 )
                 }
 }
-val hasSlideText = activeHeroSlide.title.isNotBlank() || activeHeroSlide.subtitle.isNotBlank()
+val hasSlideCta = activeHeroSlide.ctaLabel.isNotBlank() && activeHeroSlide.ctaTarget.isNotBlank(); val hasSlideText = activeHeroSlide.title.isNotBlank() || activeHeroSlide.subtitle.isNotBlank() || hasSlideCta
                 Box(
                     modifier = Modifier
                         .matchParentSize()
@@ -541,7 +547,7 @@ val hasSlideText = activeHeroSlide.title.isNotBlank() || activeHeroSlide.subtitl
                             Brush.verticalGradient(
                                0.0f to Color(0xFF031D2B).copy(alpha = 0.28f),
                                 0.22f to Color.Transparent,
-                                0.56f to Color.Transparent, 1.0f to Color(0xFF02141F).copy(alpha = if (hasSlideText) 0.62f else 0.0f),
+                                0.38f to Color.Transparent, 1.0f to Color(0xFF02141F).copy(alpha = if (hasSlideText) 0.68f else 0.0f),
                             )
                         ),
                 )
@@ -603,7 +609,7 @@ Box(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp
                 
 
 
-                if (hasSlideText || heroSlides.size > 1) { Row(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = waveHeight + 6.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) { AnimatedContent(targetState = activeHeroSlide.id, transitionSpec = { (fadeIn(tween(520, delayMillis = 100, easing = FastOutSlowInEasing)) + slideInVertically(tween(520, delayMillis = 100, easing = FastOutSlowInEasing)) { it / 3 }) togetherWith (fadeOut(tween(240)) + slideOutVertically(tween(240)) { -it / 4 }) }, modifier = Modifier.weight(1f), label = "heroSlideText") { _ -> Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { if (activeHeroSlide.title.isNotBlank()) { Text(text = activeHeroSlide.title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.5.sp, fontWeight = FontWeight.Black, shadow = heroTextShadow), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis) }; if (activeHeroSlide.subtitle.isNotBlank()) { Text(text = activeHeroSlide.subtitle, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, shadow = heroTextShadow), color = Color.White.copy(alpha = 0.90f), maxLines = 1, overflow = TextOverflow.Ellipsis) } } }; if (heroSlides.size > 1) { Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 5.dp)) { heroSlides.forEachIndexed { idx, _ -> val isCur = idx == safeSlideIdx; val dotW by animateDpAsState(targetValue = if (isCur) 18.dp else 5.dp, animationSpec = tween(360, easing = FastOutSlowInEasing), label = "heroDotW"); Box(modifier = Modifier.height(5.dp).width(dotW).clip(CircleShape).background(if (isCur) Color.White else Color.White.copy(alpha = 0.48f))) } } } } } 
+                if (hasSlideText || heroSlides.size > 1) { Row(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = waveHeight + 10.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) { AnimatedContent(targetState = activeHeroSlide.id, transitionSpec = { (fadeIn(tween(520, delayMillis = 80, easing = FastOutSlowInEasing)) + slideInVertically(tween(520, delayMillis = 80, easing = FastOutSlowInEasing)) { it / 5 }) togetherWith (fadeOut(tween(220)) + slideOutVertically(tween(220)) { -it / 5 }) }, modifier = Modifier.weight(1f), label = "heroSlideText") { _ -> Column(modifier = Modifier.padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) { if (activeHeroSlide.ctaLabel.isNotBlank() && activeHeroSlide.ctaTarget.isNotBlank()) { Surface(color = Color.White.copy(alpha = 0.20f), shape = RoundedCornerShape(999.dp), border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.42f)), modifier = Modifier.height(24.dp).springClickable(scaleDown = 0.94f, pressAlpha = 0.85f) { triggerHeroCta(activeHeroSlide.ctaTarget) }) { Row(modifier = Modifier.padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) { Text(text = activeHeroSlide.ctaLabel, style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold), color = Color.White, maxLines = 1, softWrap = false); Icon(imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp)) } } }; if (activeHeroSlide.title.isNotBlank()) { Text(text = activeHeroSlide.title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.5.sp, fontWeight = FontWeight.Black, shadow = heroTextShadow), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis) }; if (activeHeroSlide.subtitle.isNotBlank()) { Text(text = activeHeroSlide.subtitle, style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Normal, shadow = heroTextShadow), color = Color.White.copy(alpha = 0.93f), maxLines = 1, overflow = TextOverflow.Ellipsis) } } }; if (heroSlides.size > 1) { Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 7.dp)) { heroSlides.forEachIndexed { idx, _ -> val isCur = idx == safeSlideIdx; val dotW by animateDpAsState(targetValue = if (isCur) 18.dp else 5.dp, animationSpec = tween(360, easing = FastOutSlowInEasing), label = "heroDotW"); Box(modifier = Modifier.height(5.dp).width(dotW).clip(CircleShape).background(if (isCur) Color.White else Color.White.copy(alpha = 0.48f))) } } } } } 
                 GentleCoastalWavesDivider(
                     phase = wavePhase,
                     canvasBg = canvasBg,
@@ -982,11 +988,11 @@ private fun SquircleShortcutItem(
     modifier: Modifier = Modifier,
     iconContent: @Composable () -> Unit,
 ) {
-    val bgTop = if (isDark) accent.copy(alpha = 0.34f) else accent.copy(alpha = 0.22f)
-    val bgBottom = if (isDark) accent.copy(alpha = 0.16f) else accent.copy(alpha = 0.08f)
+    val bgTop = if (isDark) accent.copy(alpha = 0.24f) else accent.copy(alpha = 0.13f)
+    val bgBottom = if (isDark) accent.copy(alpha = 0.12f) else accent.copy(alpha = 0.05f)
     val borderColor = if (badgeCount > 0) accent.copy(alpha = 0.72f)
-    else if (isDark) accent.copy(alpha = 0.34f)
-    else accent.copy(alpha = 0.38f)
+    else if (isDark) accent.copy(alpha = 0.22f)
+    else accent.copy(alpha = 0.22f)
 
     Column(
         modifier = modifier
@@ -1001,14 +1007,14 @@ private fun SquircleShortcutItem(
                 modifier = Modifier
                     .size(tileSize)
                     .shadow(
-                        elevation = if (isDark) 0.dp else 6.dp,
+                        elevation = if (isDark) 0.dp else 4.dp,
                         shape = RoundedCornerShape(18.dp),
                         ambientColor = accent.copy(alpha = 0.28f),
                         spotColor = accent.copy(alpha = 0.32f),
                     )
                     .clip(RoundedCornerShape(18.dp))
                     .background(Brush.verticalGradient(listOf(bgTop, bgBottom)))
-                    .border(1.5.dp, borderColor, RoundedCornerShape(18.dp)),
+                    .border(1.dp, borderColor, RoundedCornerShape(18.dp)),
             ) {
                 iconContent()
             }
@@ -1045,4 +1051,4 @@ private fun SquircleShortcutItem(
         )
     }
 }
-private data class HeroSlideItem(val id: String, val imageUrl: String, val fallbackKey: String, val title: String, val subtitle: String)
+private data class HeroSlideItem(val id: String, val imageUrl: String, val fallbackKey: String, val title: String, val subtitle: String, val ctaLabel: String = "", val ctaTarget: String = "")
