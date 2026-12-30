@@ -28,6 +28,12 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Ensure Cairo Medium font
+        run: |
+          if [ ! -f android-app/app/src/main/res/font/cairo_medium.ttf ]; then
+            curl -fSL "https://fonts.gstatic.com/s/cairo/v31/SLXgc1nY6HkvangtZmpQdkhzfH5lkSs2SgRjCAGMQ1z0hNI-W1Q.ttf" -o android-app/app/src/main/res/font/cairo_medium.ttf
+          fi
+
       - name: Build Debug APK
         working-directory: android-app
         run: gradle assembleDebug
