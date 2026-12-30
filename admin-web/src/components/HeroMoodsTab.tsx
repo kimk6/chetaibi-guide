@@ -144,13 +144,11 @@ export const HeroMoodsTab: React.FC<HeroMoodsTabProps> = ({ canEdit, items, onRe
         <div className="panel-head">
           <div>
             <h2 className="panel-title">صور الواجهة الرئيسية</h2>
-            <p className="panel-desc">
-              إدارة الصور والنصوص التي تتبدّل تلقائياً في أعلى الشاشة الرئيسية للتطبيق.
-            </p>
+            <p className="panel-desc">الصور والنصوص التي تظهر في أعلى الشاشة الرئيسية للتطبيق.</p>
           </div>
           <div className="panel-meta-badges">
             <span className="badge badge-teal">النشطة: {publishedCount}</span>
-            <span className="badge badge-neutral">الإجمالي: {items.length}</span>
+            <span className="badge badge-neutral">الكل: {items.length}</span>
           </div>
         </div>
 
@@ -187,12 +185,20 @@ export const HeroMoodsTab: React.FC<HeroMoodsTabProps> = ({ canEdit, items, onRe
               <div key={slide.id} className={`hero-slide-card ${slide.is_published ? '' : 'is-hidden'}`}>
                 <div className="hero-slide-preview">
                   {src && <img src={src} alt={slide.caption_ar || `صورة ${idx + 1}`} loading="lazy" />}
+                  <div className="hero-mini-capsule" aria-hidden="true">
+                    <strong>شطايبي</strong>
+                    <span className="hero-mini-sep" />
+                    <span>معاينة الواجهة</span>
+                  </div>
                   {hasText && (
                     <div className="hero-slide-overlay">
                       {slide.caption_ar && <div className="hero-slide-title">{slide.caption_ar}</div>}
                       {slide.subtitle_ar && <div className="hero-slide-sub">{slide.subtitle_ar}</div>}
                     </div>
                   )}
+                  <svg className="hero-mini-wave" viewBox="0 0 400 28" preserveAspectRatio="none" aria-hidden="true">
+                    <path d="M0,14 C100,26 260,2 400,16 L400,28 L0,28 Z" fill="var(--surface)" />
+                  </svg>
                   <span className={`hero-slide-status ${slide.is_published ? 'live' : 'hidden'}`}>
                     {slide.is_published ? `صورة ${idx + 1}` : 'مخفية'}
                   </span>
