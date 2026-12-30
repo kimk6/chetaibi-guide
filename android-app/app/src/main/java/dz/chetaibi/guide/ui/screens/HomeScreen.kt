@@ -496,7 +496,7 @@ fun HomeScreen(
         val screenH = maxHeight
         val isCompactFallback = screenH < 640.dp
         val heroHeight: Dp = (screenH * 0.355f).coerceIn(255.dp, 320.dp)
-        val waveHeight = 44.dp
+        val waveHeight = 32.dp
         val shortcutTileSize = if (screenH < 720.dp) 48.dp else 54.dp
         val featuredCardWidth: Dp = ((screenW - 40.dp - 12.dp) / 2.12f).coerceIn(148.dp, 212.dp)
         val featuredCardHeight: Dp = (screenH * 0.245f).coerceIn(172.dp, 212.dp)
@@ -533,7 +533,7 @@ fun HomeScreen(
                     .height(heroHeight)
                     .background(Brush.linearGradient(palette.heroGradient)).pointerInput(heroSlides.size) { if (heroSlides.size > 1) { var dragTotal = 0f; detectHorizontalDragGestures(onDragStart = { dragTotal = 0f }, onHorizontalDrag = { _, dragAmount -> dragTotal += dragAmount }, onDragEnd = { if (kotlin.math.abs(dragTotal) > 48f) { heroSlideIndex = if (dragTotal > 0f) (heroSlideIndex + 1) % heroSlides.size else (heroSlideIndex - 1 + heroSlides.size) % heroSlides.size; heroSwipeTick++ } }) } },
             ) {
-                if (heroReady) { AnimatedContent(targetState = activeHeroSlide.id, transitionSpec = { fadeIn(tween(750, easing = FastOutSlowInEasing)) togetherWith fadeOut(tween(650, easing = FastOutSlowInEasing)) }, modifier = Modifier.fillMaxSize().clickable(enabled = activeHeroSlide.ctaLabel.isNotBlank() && activeHeroSlide.ctaTarget.isNotBlank(), interactionSource = remember { MutableInteractionSource() }, indication = null) { triggerHeroCta(activeHeroSlide.ctaTarget) }, label = "heroSlidePhoto") { _ ->
+                if (heroReady) { AnimatedContent(targetState = activeHeroSlide.id, transitionSpec = { fadeIn(tween(750, easing = FastOutSlowInEasing)) togetherWith fadeOut(tween(650, easing = FastOutSlowInEasing)) }, modifier = Modifier.fillMaxSize(), label = "heroSlidePhoto") { _ ->
                 PlaceMediaImage(
                     imageUrl = activeHeroSlide.imageUrl,
                     fallbackKey = activeHeroSlide.fallbackKey,
@@ -543,15 +543,15 @@ fun HomeScreen(
                 )
                 }
 }
-val hasSlideCta = activeHeroSlide.ctaLabel.isNotBlank() && activeHeroSlide.ctaTarget.isNotBlank(); val hasSlideText = activeHeroSlide.title.isNotBlank() || activeHeroSlide.subtitle.isNotBlank() || hasSlideCta
+val hasSlideText = activeHeroSlide.title.isNotBlank() || activeHeroSlide.subtitle.isNotBlank()
                 Box(
                     modifier = Modifier
                         .matchParentSize()
                         .background(
                             Brush.verticalGradient(
                                0.0f to Color(0xFF031D2B).copy(alpha = 0.28f),
-                                0.22f to Color.Transparent,
-                                0.38f to Color.Transparent, 1.0f to Color(0xFF02141F).copy(alpha = if (hasSlideText) 0.68f else 0.0f),
+                                0.20f to Color.Transparent,
+                                0.30f to Color.Transparent, 0.62f to Color(0xFF02141F).copy(alpha = if (hasSlideText) 0.36f else 0.0f), 1.0f to Color(0xFF02141F).copy(alpha = if (hasSlideText) 0.72f else 0.0f),
                             )
                         ),
                 )
@@ -613,7 +613,7 @@ Box(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp
                 
 
 
-                if (hasSlideText) { val ibmPlexSubFont = remember { FontFamily(Font(R.font.ibm_plex_sans_arabic_medium)) }; Row(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = waveHeight + 10.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) { AnimatedContent(targetState = activeHeroSlide.id, transitionSpec = { (fadeIn(tween(520, delayMillis = 80, easing = FastOutSlowInEasing)) + slideInVertically(tween(520, delayMillis = 80, easing = FastOutSlowInEasing)) { it / 5 }) togetherWith (fadeOut(tween(220)) + slideOutVertically(tween(220)) { -it / 5 }) }, modifier = Modifier.weight(1f), label = "heroSlideText") { _ -> Column(modifier = Modifier.padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) { if (activeHeroSlide.title.isNotBlank()) { Text(text = activeHeroSlide.title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.5.sp, fontWeight = FontWeight.Black, shadow = heroTextShadow), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis) }; if (activeHeroSlide.subtitle.isNotBlank()) { Text(text = activeHeroSlide.subtitle, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.5.sp, fontFamily = ibmPlexSubFont, fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp, shadow = heroTextShadow), color = Color.White.copy(alpha = 0.92f), maxLines = 1, overflow = TextOverflow.Ellipsis) } } }; AnimatedContent(targetState = if (hasSlideCta) "${activeHeroSlide.ctaLabel}|${activeHeroSlide.ctaTarget}" else "", transitionSpec = { fadeIn(tween(360)) togetherWith fadeOut(tween(220)) }, label = "heroSlideCta") { key -> if (key.isNotBlank()) { Surface(color = Color(0xFF0A2233).copy(alpha = 0.72f), shape = RoundedCornerShape(999.dp), border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.36f)), modifier = Modifier.padding(bottom = 5.dp).height(28.dp).springClickable(scaleDown = 0.94f, pressAlpha = 0.85f) { triggerHeroCta(activeHeroSlide.ctaTarget) }) { Row(modifier = Modifier.padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) { Text(text = activeHeroSlide.ctaLabel, style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Bold), color = Color.White, maxLines = 1, softWrap = false); Icon(imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp)) } } } } } } 
+                if (hasSlideText) { Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = waveHeight + 28.dp), contentAlignment = Alignment.Center) { AnimatedContent(targetState = activeHeroSlide.id, transitionSpec = { (fadeIn(tween(520, delayMillis = 80, easing = FastOutSlowInEasing)) + slideInVertically(tween(520, delayMillis = 80, easing = FastOutSlowInEasing)) { it / 5 }) togetherWith (fadeOut(tween(220)) + slideOutVertically(tween(220)) { -it / 5 }) }, modifier = Modifier.fillMaxWidth(), label = "heroSlideText") { _ -> Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) { if (activeHeroSlide.title.isNotBlank()) { Text(text = activeHeroSlide.title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.5.sp, fontWeight = FontWeight.Black, shadow = heroTextShadow), color = Color.White, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis) }; if (activeHeroSlide.subtitle.isNotBlank()) { Text(text = activeHeroSlide.subtitle, style = MaterialTheme.typography.titleMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.15.sp, shadow = heroTextShadow), color = Color.White.copy(alpha = 0.90f), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis) } } } } }
                 GentleCoastalWavesDivider(
                     phase = wavePhase,
                     canvasBg = canvasBg,
