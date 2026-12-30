@@ -380,11 +380,6 @@ fun DuotoneCitizenVoiceIcon(primary: Color, accent: Color, modifier: Modifier = 
             strokeWidth = w * 0.08f,
             cap = StrokeCap.Round,
         )
-        drawCircle(
-            color = accent,
-            radius = w * 0.135f,
-            center = Offset(w * 0.82f, h * 0.20f),
-        )
     }
 }
 
