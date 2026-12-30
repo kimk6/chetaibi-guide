@@ -344,7 +344,7 @@ async function ensureHeroMoodTable(db) {
       updated_at TEXT NOT NULL,
       deleted_at TEXT
     )
-  `).run();
+  `).run();  try { await db.prepare("ALTER TABLE hero_mood_images ADD COLUMN subtitle_ar TEXT NOT NULL DEFAULT ''").run(); } catch {}  try { await db.prepare("ALTER TABLE hero_mood_images ADD COLUMN subtitle_fr TEXT NOT NULL DEFAULT ''").run(); } catch {}
 }
 
 async function ensureAppSettingsTable(db) {
@@ -742,7 +742,7 @@ async function handleApi(request, env, url) {
     const validMoods = new Set(['sunny', 'cloudy', 'rainy', 'windy']);
     const stmt = validMoods.has(moodFilter)
       ? db.prepare('SELECT * FROM hero_mood_images WHERE deleted_at IS NULL AND is_published = 1 AND mood = ? ORDER BY sort_order ASC, created_at DESC').bind(moodFilter)
-      : db.prepare('SELECT * FROM hero_mood_images WHERE deleted_at IS NULL AND is_published = 1 ORDER BY mood ASC, sort_order ASC, created_at DESC');
+      : db.prepare('SELECT * FROM hero_mood_images WHERE deleted_at IS NULL AND is_published = 1 ORDER BY sort_order ASC, created_at DESC');
     const { results } = await stmt.all();
       const { custom_subtitle_ar, custom_subtitle_fr } = await getHeroCustomSubtitles(db);
     return json(
@@ -2752,7 +2752,7 @@ await ensureEventsTableSupportsAllTypes(db);
     if (method === 'GET' && path === '/api/v1/admin/hero-moods') {
       await ensureHeroMoodTable(db);
       const { results } = await db
-        .prepare('SELECT * FROM hero_mood_images WHERE deleted_at IS NULL ORDER BY mood ASC, sort_order ASC, created_at DESC')
+        .prepare('SELECT * FROM hero_mood_images WHERE deleted_at IS NULL ORDER BY sort_order ASC, created_at DESC')
         .all();
 const { custom_subtitle_ar, custom_subtitle_fr } = await getHeroCustomSubtitles(db);
       return json(
@@ -2769,10 +2769,10 @@ const { custom_subtitle_ar, custom_subtitle_fr } = await getHeroCustomSubtitles(
       const parsedBody = await readJsonBody(request);
       if (!parsedBody.ok) return json({ error: 'VALIDATION_ERROR', message: parsedBody.error }, 400, request);
       const body = parsedBody.data || {};
-      const mood = String(body?.mood || '').trim().toLowerCase();
+      const rawMood = String(body?.mood || 'sunny').trim().toLowerCase(); const mood = ['sunny', 'cloudy', 'rainy', 'windy'].includes(rawMood) ? rawMood : 'sunny';
       const imageUrl = String(body?.image_url || '').trim();
       const captionAr = String(body?.caption_ar || '').trim().slice(0, 120);
-      const captionFr = String(body?.caption_fr || '').trim().slice(0, 120);
+      const captionFr = String(body?.caption_fr || '').trim().slice(0, 120); const subtitleAr = String(body?.subtitle_ar || '').trim().slice(0, 140); const subtitleFr = String(body?.subtitle_fr || '').trim().slice(0, 140);
       const allowedMoods = new Set(['sunny', 'cloudy', 'rainy', 'windy']);
       if (!allowedMoods.has(mood)) {
         return json({ error: 'VALIDATION_ERROR', message: 'Invalid mood. Use sunny, cloudy, rainy, or windy.' }, 400, request);
@@ -2789,9 +2789,9 @@ const { custom_subtitle_ar, custom_subtitle_fr } = await getHeroCustomSubtitles(
       const sortOrder = Number(body?.sort_order ?? ((maxRow?.mx || 0) + 1));
       await db.batch([
         db.prepare(`
-          INSERT INTO hero_mood_images (id, mood, image_url, caption_ar, caption_fr, sort_order, is_published, version, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
-        `).bind(id, mood, imageUrl, captionAr, captionFr, sortOrder, version, updatedAt, updatedAt),
+          INSERT INTO hero_mood_images (id, mood, image_url, caption_ar, caption_fr, subtitle_ar, subtitle_fr, sort_order, is_published, version, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+        `).bind(id, mood, imageUrl, captionAr, captionFr, subtitleAr, subtitleFr, sortOrder, version, updatedAt, updatedAt),
         auditStmt(db, user, 'CREATE_HERO_MOOD', 'hero_mood_image', id, { mood, version }),
       ]);
       const saved = await db.prepare('SELECT * FROM hero_mood_images WHERE id = ?').bind(id).first();
@@ -2799,7 +2799,7 @@ const { custom_subtitle_ar, custom_subtitle_fr } = await getHeroCustomSubtitles(
     }
 
     const moodMatch = path.match(/^\/api\/v1\/admin\/hero-moods\/([^/]+)$/);
-    if (moodMatch && method === 'DELETE') {
+    if (moodMatch && method === 'PUT') { const denied = requireRole(user, ['super_admin', 'editor'], request); if (denied) return denied; await ensureHeroMoodTable(db); const id = safeDecodeParam(moodMatch[1]); if (!id) return json({ error: 'INVALID_PARAM', message: 'Invalid URL parameter.' }, 400, request, env); const existing = await db.prepare('SELECT * FROM hero_mood_images WHERE id = ? AND deleted_at IS NULL').bind(id).first(); if (!existing) return json({ error: 'NOT_FOUND', message: 'Hero slide not found.' }, 404, request); const parsedBody = await readJsonBody(request); if (!parsedBody.ok) return json({ error: 'VALIDATION_ERROR', message: parsedBody.error }, 400, request); const b = parsedBody.data || {}; const nextImg = b.image_url !== undefined ? String(b.image_url || '').trim() : existing.image_url; if (!nextImg) return json({ error: 'VALIDATION_ERROR', message: 'image_url is required.' }, 400, request); const nextCapAr = b.caption_ar !== undefined ? String(b.caption_ar || '').trim().slice(0, 120) : (existing.caption_ar || ''); const nextCapFr = b.caption_fr !== undefined ? String(b.caption_fr || '').trim().slice(0, 120) : (existing.caption_fr || ''); const nextSubAr = b.subtitle_ar !== undefined ? String(b.subtitle_ar || '').trim().slice(0, 140) : (existing.subtitle_ar || ''); const nextSubFr = b.subtitle_fr !== undefined ? String(b.subtitle_fr || '').trim().slice(0, 140) : (existing.subtitle_fr || ''); const nextOrder = b.sort_order !== undefined ? Number(b.sort_order) : Number(existing.sort_order || 0); const nextPub = b.is_published !== undefined ? (b.is_published ? 1 : 0) : Number(existing.is_published ? 1 : 0); const { version, updatedAt } = await bumpSyncVersion(db); await db.batch([ db.prepare('UPDATE hero_mood_images SET image_url = ?, caption_ar = ?, caption_fr = ?, subtitle_ar = ?, subtitle_fr = ?, sort_order = ?, is_published = ?, version = ?, updated_at = ? WHERE id = ?').bind(nextImg, nextCapAr, nextCapFr, nextSubAr, nextSubFr, nextOrder, nextPub, version, updatedAt, id), auditStmt(db, user, 'UPDATE_HERO_SLIDE', 'hero_mood_image', id, { version }), ]); if (existing.image_url && existing.image_url !== nextImg) { await deleteR2IfUnused(db, env, [existing.image_url]); } const saved = await db.prepare('SELECT * FROM hero_mood_images WHERE id = ?').bind(id).first(); return json({ item: { ...saved, is_published: Boolean(saved?.is_published) } }, 200, request); } if (moodMatch && method === 'DELETE') {
       const denied = requireRole(user, ['super_admin', 'editor'], request);
       if (denied) return denied;
       await ensureHeroMoodTable(db);
