@@ -399,6 +399,8 @@ data class HeroMoodImageDto(
     @SerializedName("image_url") val imageUrl: String = "",
     @SerializedName("caption_ar") val captionAr: String = "",
     @SerializedName("caption_fr") val captionFr: String = "",
+    @SerializedName("subtitle_ar") val subtitleAr: String = "",
+    @SerializedName("subtitle_fr") val subtitleFr: String = "",
     @SerializedName("sort_order") val sortOrder: Int = 0,
     @SerializedName("is_published") val isPublished: Boolean = true,
 )
