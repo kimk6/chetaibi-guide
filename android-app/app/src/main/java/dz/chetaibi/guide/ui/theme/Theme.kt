@@ -154,6 +154,7 @@ val LocalChetaibiPalette = staticCompositionLocalOf { AzurePalette }
 
 // Bold modern display Arabic (Cairo) + crisp readable body Arabic (IBM Plex Sans Arabic)
 val CairoDisplay = FontFamily(
+    Font(R.font.cairo_medium, FontWeight.Medium),
     Font(R.font.cairo_semibold, FontWeight.SemiBold),
     Font(R.font.cairo_bold, FontWeight.Bold),
     Font(R.font.cairo_extrabold, FontWeight.ExtraBold),
