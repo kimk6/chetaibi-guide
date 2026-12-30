@@ -8,6 +8,9 @@ import dz.chetaibi.guide.ui.components.noticeStyleFor
 import dz.chetaibi.guide.ui.components.resolveNoticeDisplayTitle
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
@@ -466,7 +469,7 @@ fun HomeScreen(
     val wavePhase by inf.animateFloat(
         initialValue = 0f,
         targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(22000, easing = LinearEasing), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(tween(24000, easing = LinearEasing), RepeatMode.Restart),
         label = "coastalWavePhase",
     )
 
@@ -487,28 +490,50 @@ fun HomeScreen(
         val screenH = maxHeight
         val isCompactFallback = screenH < 640.dp
         val heroHeight: Dp = (screenH * 0.355f).coerceIn(255.dp, 320.dp)
-        val waveHeight = 56.dp
+        val waveHeight = 44.dp
         val shortcutTileSize = if (screenH < 720.dp) 48.dp else 54.dp
         val featuredCardWidth: Dp = ((screenW - 40.dp - 12.dp) / 2.12f).coerceIn(148.dp, 212.dp)
         val featuredCardHeight: Dp = (screenH * 0.245f).coerceIn(172.dp, 212.dp)
-        
+                val heroSlides = remember(heroMoodImages, places, s.isArabic) {
+            val adminSlides = heroMoodImages.filter { it.isPublished && it.imageUrl.isNotBlank() }.sortedBy { it.sortOrder }.map { item ->
+                val t = if (s.isArabic) item.captionAr.trim() else item.captionFr.trim().ifBlank { item.captionAr.trim() }
+                val sub = if (s.isArabic) item.subtitleAr.trim() else item.subtitleFr.trim().ifBlank { item.subtitleAr.trim() }
+                HeroSlideItem(id = item.id, imageUrl = item.imageUrl.trim(), fallbackKey = "chetaibi_hero_baie", title = t, subtitle = sub)
+            }
+            if (adminSlides.isNotEmpty()) adminSlides
+            else places.filter { it.imageUrl.isNotBlank() }.take(4).map { p -> HeroSlideItem(id = "place_${p.id}", imageUrl = p.imageUrl.trim(), fallbackKey = p.imageKey, title = "", subtitle = "") }.ifEmpty { listOf(HeroSlideItem(id = "default_bay", imageUrl = "", fallbackKey = "chetaibi_hero_baie", title = "", subtitle = "")) }
+        }
+        var heroSlideIndex by remember(heroSlides.size) { mutableIntStateOf(0) }
+        var heroSwipeTick by remember { mutableIntStateOf(0) }
+        val safeSlideIdx = heroSlideIndex.coerceIn(0, heroSlides.lastIndex.coerceAtLeast(0))
+        val activeHeroSlide = heroSlides[safeSlideIdx]
+        LaunchedEffect(heroSlides.size, heroSwipeTick) {
+            if (heroSlides.size > 1) {
+                while (true) {
+                    delay(6500)
+                    heroSlideIndex = (heroSlideIndex + 1) % heroSlides.size
+                }
+            }
+        }
+
         val mainContent: @Composable ColumnScope.() -> Unit = {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(heroHeight)
-                    .background(Brush.linearGradient(palette.heroGradient)),
+                    .background(Brush.linearGradient(palette.heroGradient)).pointerInput(heroSlides.size) { if (heroSlides.size > 1) { var dragTotal = 0f; detectHorizontalDragGestures(onDragStart = { dragTotal = 0f }, onHorizontalDrag = { _, dragAmount -> dragTotal += dragAmount }, onDragEnd = { if (kotlin.math.abs(dragTotal) > 48f) { heroSlideIndex = if (dragTotal > 0f) (heroSlideIndex + 1) % heroSlides.size else (heroSlideIndex - 1 + heroSlides.size) % heroSlides.size; heroSwipeTick++ } }) } },
             ) {
-                if (heroReady) {
+                if (heroReady) { AnimatedContent(targetState = activeHeroSlide.id, transitionSpec = { fadeIn(tween(750, easing = FastOutSlowInEasing)) togetherWith fadeOut(tween(650, easing = FastOutSlowInEasing)) }, label = "heroSlidePhoto") { _ ->
                 PlaceMediaImage(
-                    imageUrl = selectedHeroVisual.first,
-                    fallbackKey = selectedHeroVisual.second,
+                    imageUrl = activeHeroSlide.imageUrl,
+                    fallbackKey = activeHeroSlide.fallbackKey,
                     serverApiBase = serverApiBase,
-                    contentDescription = if (s.isArabic) "دليل شطايبي" else "Guide Chétaïbi",
+                    contentDescription = activeHeroSlide.title.ifBlank { if (s.isArabic) "دليل شطايبي" else "Guide Chétaïbi" },
                     modifier = Modifier.fillMaxSize(),
                 )
                 }
-
+}
+val hasSlideText = activeHeroSlide.title.isNotBlank() || activeHeroSlide.subtitle.isNotBlank()
                 Box(
                     modifier = Modifier
                         .matchParentSize()
@@ -516,7 +541,7 @@ fun HomeScreen(
                             Brush.verticalGradient(
                                0.0f to Color(0xFF031D2B).copy(alpha = 0.28f),
                                 0.22f to Color.Transparent,
-                                1.0f to Color.Transparent,
+                                0.56f to Color.Transparent, 1.0f to Color(0xFF02141F).copy(alpha = if (hasSlideText) 0.62f else 0.0f),
                             )
                         ),
                 )
@@ -578,7 +603,7 @@ Box(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp
                 
 
 
-                GentleCoastalWavesDivider(
+                if (hasSlideText || heroSlides.size > 1) { Row(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = waveHeight + 6.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) { AnimatedContent(targetState = activeHeroSlide.id, transitionSpec = { (fadeIn(tween(520, delayMillis = 100, easing = FastOutSlowInEasing)) + slideInVertically(tween(520, delayMillis = 100, easing = FastOutSlowInEasing)) { it / 3 }) togetherWith (fadeOut(tween(240)) + slideOutVertically(tween(240)) { -it / 4 }) }, modifier = Modifier.weight(1f), label = "heroSlideText") { _ -> Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { if (activeHeroSlide.title.isNotBlank()) { Text(text = activeHeroSlide.title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.5.sp, fontWeight = FontWeight.Black, shadow = heroTextShadow), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis) }; if (activeHeroSlide.subtitle.isNotBlank()) { Text(text = activeHeroSlide.subtitle, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, shadow = heroTextShadow), color = Color.White.copy(alpha = 0.90f), maxLines = 1, overflow = TextOverflow.Ellipsis) } } }; if (heroSlides.size > 1) { Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 5.dp)) { heroSlides.forEachIndexed { idx, _ -> val isCur = idx == safeSlideIdx; val dotW by animateDpAsState(targetValue = if (isCur) 18.dp else 5.dp, animationSpec = tween(360, easing = FastOutSlowInEasing), label = "heroDotW"); Box(modifier = Modifier.height(5.dp).width(dotW).clip(CircleShape).background(if (isCur) Color.White else Color.White.copy(alpha = 0.48f))) } } } } } GentleCoastalWavesDivider(
                     phase = wavePhase,
                     canvasBg = canvasBg,
                     crestTintA = palette.primary,
@@ -884,7 +909,7 @@ private fun GentleCoastalWavesDivider(
                 val t = i.toFloat() / steps
                 val x = t * w
                 val y = h * 0.32f +
-                    sin(t * PI * 1.6 + phase * 1.0).toFloat() * (h * 0.28f) +
+                    sin(t * PI * 1.6 + phase * 1.0).toFloat() * (h * 0.22f) +
                     sin(t * PI * 3.0 - phase * 1.0).toFloat() * (h * 0.06f)
                 lineTo(x, y)
             }
@@ -893,7 +918,7 @@ private fun GentleCoastalWavesDivider(
         }
         drawPath(
             path = backPath,
-            color = if (isDark) crestTintA.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.36f),
+            color = if (isDark) crestTintA.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.26f),
         )
 
         val midPath = Path().apply {
@@ -902,7 +927,7 @@ private fun GentleCoastalWavesDivider(
                 val t = i.toFloat() / steps
                 val x = t * w
                 val y = h * 0.50f +
-                    sin(t * PI * 1.8 - phase * 1.0 + 1.2).toFloat() * (h * 0.24f)
+                    sin(t * PI * 1.8 - phase * 1.0 + 1.2).toFloat() * (h * 0.19f)
                 lineTo(x, y)
             }
             lineTo(w, h)
@@ -910,7 +935,7 @@ private fun GentleCoastalWavesDivider(
         }
         drawPath(
             path = midPath,
-            color = if (isDark) crestTintB.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.60f),
+            color = if (isDark) crestTintB.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.54f),
         )
 
         val crestStrokePath = Path()
@@ -920,7 +945,7 @@ private fun GentleCoastalWavesDivider(
                 val t = i.toFloat() / steps
                 val x = t * w
                 val y = h * 0.68f +
-                    sin(t * PI * 1.4 + phase * 1.0 + 2.3).toFloat() * (h * 0.22f)
+                    sin(t * PI * 1.4 + phase * 1.0 + 2.3).toFloat() * (h * 0.17f)
                 lineTo(x, y)
                 if (i == 0) crestStrokePath.moveTo(x, y) else crestStrokePath.lineTo(x, y)
             }
@@ -1019,3 +1044,4 @@ private fun SquircleShortcutItem(
         )
     }
 }
+private data class HeroSlideItem(val id: String, val imageUrl: String, val fallbackKey: String, val title: String, val subtitle: String)
