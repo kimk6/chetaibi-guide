@@ -68,6 +68,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -581,41 +582,45 @@ val hasSlideText = activeHeroSlide.title.isNotBlank() || activeHeroSlide.subtitl
                 val windSpeed = curWeather?.windSpeed ?: 0.0
                 val seaLevel = when { marineWaveHeight >= 1.8 || windSpeed >= 35.0 -> 2; marineWaveHeight >= 0.9 || windSpeed >= 20.0 -> 1; else -> 0 }
 val (seaStatusLabel, seaStatusColor) = when (seaLevel) { 2 -> (if (s.isArabic) "البحر هائج" else "Mer agitée") to Color(0xFF60A5FA); 1 -> (if (s.isArabic) "البحر مضطرب" else "Mer peu agitée") to Color(0xFF38BDF8); else -> (if (s.isArabic) "البحر هادئ" else "Mer calme") to Color(0xFF22D3EE) }
-val pillBorderColor = Color.White.copy(alpha = 0.34f)
-val pillBgColor = if (isDark) Color(0xFF092238).copy(alpha = 0.56f) else Color(0xFF0B2C4A).copy(alpha = 0.38f)
+val pillBorderColor = Color.White.copy(alpha = 0.28f)
+val pillBgColor = if (isDark) Color(0xFF092238).copy(alpha = 0.56f) else Color(0xFF0B2C4A).copy(alpha = 0.36f)
 val pillTextColor = Color.White
-val pillDividerColor = Color.White.copy(alpha = 0.30f)
+val pillDividerColor = Color.White.copy(alpha = 0.28f)
 val brandTitleShadow = Shadow(color = Color(0xFF02141F).copy(alpha = 0.42f), offset = Offset(0f, 1.5f), blurRadius = 7f)
 val hasUnreadAlerts = unseenActiveEvents.isNotEmpty() || unseenAnnCount > 0
 val capsuleEntrance = remember { Animatable(0f) }
 LaunchedEffect(Unit) { capsuleEntrance.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) }
-Box(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 10.dp).align(Alignment.TopCenter).graphicsLayer { val p = capsuleEntrance.value; alpha = p; translationY = (1f - p) * (-8.dp.toPx()) }) {
-    Text(text = if (s.isArabic) "شطايبي" else "Chétaïbi", style = MaterialTheme.typography.titleSmall.copy(fontSize = 19.5.sp, fontWeight = FontWeight.ExtraBold, shadow = brandTitleShadow), color = Color.White, maxLines = 1, softWrap = false, modifier = Modifier.align(Alignment.CenterStart))
-    Surface(color = pillBgColor, shape = RoundedCornerShape(999.dp), border = BorderStroke(0.85.dp, pillBorderColor), modifier = Modifier.align(Alignment.Center).height(35.dp).springClickable(scaleDown = 0.97f, pressAlpha = 0.90f, onClick = onOpenWeather)) {
-        Row(modifier = Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                HeroCapsuleWeatherIcon(code = weatherCode, isDay = curWeather?.isDay ?: true, isDarkPill = true, modifier = Modifier.size(17.dp))
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { Text(text = curWeather?.temperature?.let { "${it.roundToInt()}°" } ?: if (weatherLoading) "…" else "—°", style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp), color = pillTextColor, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+Box(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(start = 14.dp, end = 14.dp, top = 10.dp).align(Alignment.TopCenter).graphicsLayer { val p = capsuleEntrance.value; alpha = p; translationY = (1f - p) * (-8.dp.toPx()) }) {
+    Text(text = if (s.isArabic) "شطايبي" else "Chétaïbi", style = MaterialTheme.typography.titleSmall.copy(fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, shadow = brandTitleShadow), color = Color.White, maxLines = 1, softWrap = false, modifier = Modifier.align(Alignment.CenterStart))
+    Surface(color = pillBgColor, shape = RoundedCornerShape(999.dp), border = BorderStroke(0.85.dp, pillBorderColor), modifier = Modifier.align(Alignment.Center).height(33.dp).springClickable(scaleDown = 0.97f, pressAlpha = 0.90f, onClick = onOpenWeather)) {
+        Row(modifier = Modifier.padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.5.dp)) {
+                HeroCapsuleWeatherIcon(code = weatherCode, isDay = curWeather?.isDay ?: true, isDarkPill = true, modifier = Modifier.size(16.dp))
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { Text(text = curWeather?.temperature?.let { "${it.roundToInt()}°" } ?: if (weatherLoading) "…" else "—°", style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp), color = pillTextColor, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
             }
-            Spacer(modifier = Modifier.width(8.dp))
-            Box(modifier = Modifier.width(0.85.dp).height(13.dp).clip(RoundedCornerShape(1.dp)).background(pillDividerColor))
-            Spacer(modifier = Modifier.width(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(text = seaStatusLabel, style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp), color = pillTextColor, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-                HeroSeaWaveIcon(tint = seaStatusColor, seaLevel = seaLevel, modifier = Modifier.width(18.dp).height(13.dp))
+            Spacer(modifier = Modifier.width(6.5.dp))
+            Box(modifier = Modifier.width(0.85.dp).height(12.dp).clip(RoundedCornerShape(1.dp)).background(pillDividerColor))
+            Spacer(modifier = Modifier.width(6.5.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.5.dp)) {
+                Text(text = seaStatusLabel, style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp), color = pillTextColor, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                HeroSeaWaveIcon(tint = seaStatusColor, seaLevel = seaLevel, modifier = Modifier.width(16.5.dp).height(12.dp))
             }
         }
     }
-    Row(modifier = Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(modifier = Modifier.size(32.dp).springClickable(scaleDown = 0.88f, pressAlpha = 0.78f, onClick = onOpenExploreSearch), contentAlignment = Alignment.Center) {
-            Icon(imageVector = Icons.Default.Search, contentDescription = null, tint = Color(0xFF02141F).copy(alpha = 0.38f), modifier = Modifier.offset(y = 1.dp).size(22.dp))
-            Icon(imageVector = Icons.Default.Search, contentDescription = if (s.isArabic) "بحث" else "Rechercher", tint = Color.White, modifier = Modifier.size(22.dp))
+    Row(modifier = Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Surface(color = pillBgColor, shape = CircleShape, border = BorderStroke(0.85.dp, pillBorderColor), modifier = Modifier.size(33.dp).springClickable(scaleDown = 0.92f, pressAlpha = 0.88f, onClick = onOpenExploreSearch)) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                Icon(imageVector = Icons.Rounded.Search, contentDescription = if (s.isArabic) "بحث" else "Rechercher", tint = Color.White, modifier = Modifier.size(17.5.dp))
+            }
         }
-        Box(modifier = Modifier.size(32.dp).springClickable(scaleDown = 0.88f, pressAlpha = 0.78f) { showAlertsSheet = true }, contentAlignment = Alignment.Center) {
-            Icon(imageVector = Icons.Outlined.Notifications, contentDescription = null, tint = Color(0xFF02141F).copy(alpha = 0.38f), modifier = Modifier.offset(y = 1.dp).size(22.dp))
-            Icon(imageVector = Icons.Outlined.Notifications, contentDescription = if (s.isArabic) "التنبيهات" else "Alertes", tint = Color.White, modifier = Modifier.size(22.dp))
+        Box(contentAlignment = Alignment.Center) {
+            Surface(color = pillBgColor, shape = CircleShape, border = BorderStroke(0.85.dp, pillBorderColor), modifier = Modifier.size(33.dp).springClickable(scaleDown = 0.92f, pressAlpha = 0.88f) { showAlertsSheet = true }) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                    Icon(imageVector = Icons.Outlined.Notifications, contentDescription = if (s.isArabic) "التنبيهات" else "Alertes", tint = Color.White, modifier = Modifier.size(17.5.dp))
+                }
+            }
             if (hasUnreadAlerts) {
-                Box(modifier = Modifier.align(Alignment.TopEnd).offset(x = (-4).dp, y = 4.dp).size(8.dp).clip(CircleShape).background(Color(0xFFEF4444)).border(1.2.dp, Color.White.copy(alpha = 0.92f), CircleShape))
+                Box(modifier = Modifier.align(Alignment.TopEnd).offset(x = (-1).dp, y = 1.dp).size(7.dp).clip(CircleShape).background(Color(0xFFEF4444)).border(1.dp, Color.White.copy(alpha = 0.92f), CircleShape))
             }
         }
     }
@@ -631,7 +636,7 @@ LaunchedEffect(heroReady, hasSlideText) {
         heroTextEntered = true
     }
 }
-if (hasSlideText) { Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = waveHeight + 28.dp), contentAlignment = Alignment.Center) { AnimatedContent(targetState = if (heroTextEntered) activeHeroSlide.id else "__hero_text_init__", transitionSpec = { (fadeIn(tween(520, delayMillis = 80, easing = FastOutSlowInEasing)) + slideInVertically(tween(520, delayMillis = 80, easing = FastOutSlowInEasing)) { it / 5 }) togetherWith (fadeOut(tween(220)) + slideOutVertically(tween(220)) { -it / 5 }) }, modifier = Modifier.fillMaxWidth(), label = "heroSlideText") { targetId -> if (targetId == "__hero_text_init__") { Spacer(modifier = Modifier.height(1.dp)) } else { Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) { if (activeHeroSlide.title.isNotBlank()) { Text(text = activeHeroSlide.title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 25.5.sp, fontWeight = FontWeight.SemiBold, shadow = heroTextShadow), color = Color.White, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis) }; if (activeHeroSlide.subtitle.isNotBlank()) { Text(text = activeHeroSlide.subtitle, style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.15.sp, shadow = heroTextShadow), color = Color.White.copy(alpha = 0.92f), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis) } } } } } }
+if (hasSlideText) { Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = waveHeight + 28.dp), contentAlignment = Alignment.Center) { AnimatedContent(targetState = if (heroTextEntered) activeHeroSlide.id else "__hero_text_init__", transitionSpec = { (fadeIn(tween(520, delayMillis = 80, easing = FastOutSlowInEasing)) + slideInVertically(tween(520, delayMillis = 80, easing = FastOutSlowInEasing)) { it / 5 }) togetherWith (fadeOut(tween(220)) + slideOutVertically(tween(220)) { -it / 5 }) }, modifier = Modifier.fillMaxWidth(), label = "heroSlideText") { targetId -> if (targetId == "__hero_text_init__") { Spacer(modifier = Modifier.height(1.dp)) } else { Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) { if (activeHeroSlide.title.isNotBlank()) { Text(text = activeHeroSlide.title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 25.5.sp, fontWeight = FontWeight.SemiBold, shadow = heroTextShadow), color = Color.White, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis) }; if (activeHeroSlide.subtitle.isNotBlank()) { Text(text = activeHeroSlide.subtitle, style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.15.sp, shadow = heroTextShadow), color = Color.White.copy(alpha = 0.92f), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis) } } } } } }
                 GentleCoastalWavesDivider(
                     phase = wavePhase,
                     canvasBg = canvasBg,
