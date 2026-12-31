@@ -96,7 +96,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.Stroke; import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
@@ -1753,7 +1753,7 @@ private fun DuotoneTourismIcon(primary: Color, accent: Color, modifier: Modifier
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
-        val sx = w * 0.22f; val sy = h * 0.23f; val sr = w * 0.105f; for (i in 0 until 8) { val a = i * PI / 4.0; val ux = kotlin.math.cos(a).toFloat(); val uy = sin(a).toFloat(); drawLine(Color(0xFFFBBF24), Offset(sx + ux * sr * 1.32f, sy + uy * sr * 1.32f), Offset(sx + ux * sr * 1.64f, sy + uy * sr * 1.64f), strokeWidth = w * 0.052f, cap = StrokeCap.Round) }; drawCircle(Color(0xFFFBBF24), radius = sr, center = Offset(sx, sy)); androidx.compose.ui.graphics.drawscope.rotate(degrees = 16f, pivot = Offset(w * 0.56f, h * 0.58f)) { val canopy = Path().apply { moveTo(w * 0.24f, h * 0.49f); cubicTo(w * 0.32f, h * 0.18f, w * 0.80f, h * 0.18f, w * 0.88f, h * 0.49f); close() }; drawPath(canopy, color = accent); val centerPanel = Path().apply { moveTo(w * 0.45f, h * 0.49f); cubicTo(w * 0.49f, h * 0.22f, w * 0.63f, h * 0.22f, w * 0.67f, h * 0.49f); close() }; drawPath(centerPanel, color = Color(0xFFFDE047)); drawLine(color = Color(0xFFF59E0B), start = Offset(w * 0.56f, h * 0.47f), end = Offset(w * 0.56f, h * 0.77f), strokeWidth = w * 0.085f, cap = StrokeCap.Round) }
+        val sx = w * 0.22f; val sy = h * 0.23f; val sr = w * 0.105f; for (i in 0 until 8) { val a = i * PI / 4.0; val ux = kotlin.math.cos(a).toFloat(); val uy = sin(a).toFloat(); drawLine(Color(0xFFFBBF24), Offset(sx + ux * sr * 1.32f, sy + uy * sr * 1.32f), Offset(sx + ux * sr * 1.64f, sy + uy * sr * 1.64f), strokeWidth = w * 0.052f, cap = StrokeCap.Round) }; drawCircle(Color(0xFFFBBF24), radius = sr, center = Offset(sx, sy)); rotate(degrees = 16f, pivot = Offset(w * 0.56f, h * 0.58f)) { val canopy = Path().apply { moveTo(w * 0.24f, h * 0.49f); cubicTo(w * 0.32f, h * 0.18f, w * 0.80f, h * 0.18f, w * 0.88f, h * 0.49f); close() }; drawPath(canopy, color = accent); val centerPanel = Path().apply { moveTo(w * 0.45f, h * 0.49f); cubicTo(w * 0.49f, h * 0.22f, w * 0.63f, h * 0.22f, w * 0.67f, h * 0.49f); close() }; drawPath(centerPanel, color = Color(0xFFFDE047)); drawLine(color = Color(0xFFF59E0B), start = Offset(w * 0.56f, h * 0.47f), end = Offset(w * 0.56f, h * 0.77f), strokeWidth = w * 0.085f, cap = StrokeCap.Round) }
         val seaWave = Path().apply {
             moveTo(w * 0.12f, h * 0.78f)
             cubicTo(w * 0.30f, h * 0.66f, w * 0.44f, h * 0.86f, w * 0.62f, h * 0.76f)
