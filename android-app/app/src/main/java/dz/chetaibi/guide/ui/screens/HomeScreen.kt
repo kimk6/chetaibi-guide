@@ -513,7 +513,7 @@ fun HomeScreen(
         val sheetOverlap: Dp = 22.dp
         val shortcutTileSize = if (screenH < 720.dp) 48.dp else 54.dp
         val featuredCardWidth: Dp = ((screenW - 40.dp - 12.dp) / 2.12f).coerceIn(148.dp, 212.dp)
-        val featuredCardHeight: Dp = (screenH * 0.255f).coerceIn(186.dp, 226.dp)
+        val featuredCardHeight: Dp = (screenH * 0.275f).coerceIn(200.dp, 240.dp)
                 val heroSlides = remember(heroMoodImages, places, s.isArabic) {
             val adminSlides = heroMoodImages.filter { it.isPublished && it.imageUrl.isNotBlank() }.sortedBy { it.sortOrder }.map { item ->
                 val t = if (s.isArabic) item.captionAr.trim() else item.captionFr.trim().ifBlank { item.captionAr.trim() }
@@ -555,10 +555,12 @@ fun HomeScreen(
                 else -> if (s.isArabic) "غائم جزئياً" else "Nuageux"
             }
             val marineWaveHeight = marWeather?.waveHeight ?: 0.0
+            val displayWaveHeight = (marineWaveHeight * 10.0).roundToInt() / 10.0
             val windSpeed = curWeather?.windSpeed ?: 0.0
+            val adviceLevel = weather?.seaAdvice?.level?.lowercase().orEmpty()
             val seaLevel = when {
-                marineWaveHeight >= 1.8 || windSpeed >= 35.0 -> 2
-                marineWaveHeight >= 0.9 || windSpeed >= 20.0 -> 1
+                adviceLevel == "danger" || displayWaveHeight >= 1.8 || windSpeed >= 35.0 -> 2
+                adviceLevel == "caution" || displayWaveHeight >= 0.9 || windSpeed >= 20.0 -> 1
                 else -> 0
             }
             val seaStatusLabel = when (seaLevel) {
@@ -741,19 +743,19 @@ fun HomeScreen(
                                 Box(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .offset(x = 3.dp, y = (-3).dp)
-                                        .size(if (totalUnreadAlerts > 9) 20.dp else 18.dp)
+                                        .align(Alignment.TopStart)
+                                        .offset(x = (-2).dp, y = (-2).dp)
+                                        .size(if (totalUnreadAlerts > 9) 19.dp else 17.dp)
+                                        .shadow(elevation = 3.dp, shape = CircleShape, ambientColor = Color(0xFF7F1D1D), spotColor = Color(0xFF7F1D1D))
                                         .clip(CircleShape)
-                                        .background(Color(0xFFEF4444))
-                                        .border(1.4.dp, Color.White, CircleShape),
+                                        .background(Color(0xFFEF4444)),
                                 ) {
                                     Text(
                                         text = if (totalUnreadAlerts > 9) "9+" else "$totalUnreadAlerts",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontSize = 9.5.sp,
                                             lineHeight = 10.sp,
-                                            fontWeight = FontWeight.Black,
+                                            fontWeight = FontWeight.ExtraBold,
                                         ),
                                         color = Color.White,
                                         maxLines = 1,
@@ -768,7 +770,7 @@ fun HomeScreen(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, bottom = sheetOverlap + 14.dp),
+                            .padding(start = 16.dp, end = 16.dp, bottom = sheetOverlap + 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.Top,
                     ) {
@@ -828,10 +830,11 @@ fun HomeScreen(
 
                 val stripShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
                 val stripBg = if (isDark) Color(0xFF102433) else Color.White
-                val stripDivider = if (isDark) Color.White.copy(alpha = 0.10f) else Color(0xFFE8EFF4)
-                val metricTextColor = if (isDark) Color.White.copy(alpha = 0.88f) else Color(0xFF334155)
+                val stripDivider = if (isDark) Color.White.copy(alpha = 0.13f) else Color(0xFFE0E7EF)
+                val stripBottomBorder = if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFFDCE4EE)
+                val metricTextColor = if (isDark) Color.White.copy(alpha = 0.90f) else Color(0xFF334155)
                 val waveValText = if (marWeather != null) {
-                    val f = String.format(java.util.Locale.US, "%.1f", marineWaveHeight)
+                    val f = String.format(java.util.Locale.US, "%.1f", displayWaveHeight)
                     if (s.isArabic) "موج $f م" else "${f}m"
                 } else if (s.isArabic) "موج —" else "—"
                 val windValText = if (curWeather != null) {
@@ -849,181 +852,225 @@ fun HomeScreen(
                         .fillMaxWidth()
                         .padding(top = heroHeight - sheetOverlap)
                         .shadow(
-                            elevation = if (isDark) 0.dp else 7.dp,
+                            elevation = if (isDark) 0.dp else 6.dp,
                             shape = stripShape,
                             ambientColor = Color(0xFF0A2A38).copy(alpha = 0.12f),
                             spotColor = Color(0xFF0A2A38).copy(alpha = 0.14f),
                         )
                         .springClickable(scaleDown = 0.99f, pressAlpha = 0.95f, onClick = onOpenWeather),
                 ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Canvas(modifier = Modifier.matchParentSize()) {
+                            val w = size.width
+                            val h = size.height
+                            val steps = 48
+                            val waveColorA = if (isDark) Color(0xFF38BDF8).copy(alpha = 0.075f) else Color(0xFF0EA5E9).copy(alpha = 0.055f)
+                            val waveColorB = if (isDark) Color(0xFF2DD4BF).copy(alpha = 0.055f) else Color(0xFF06B6D4).copy(alpha = 0.042f)
+                            val pA = Path().apply {
+                                moveTo(0f, h)
+                                for (i in 0..steps) {
+                                    val t = i.toFloat() / steps
+                                    val x = t * w
+                                    val y = h * 0.56f + sin(t * PI * 1.9 + wavePhase).toFloat() * (h * 0.16f)
+                                    lineTo(x, y)
+                                }
+                                lineTo(w, h)
+                                close()
+                            }
+                            drawPath(pA, Brush.horizontalGradient(listOf(waveColorA, waveColorB, waveColorA)))
+                            val pB = Path().apply {
+                                moveTo(0f, h)
+                                for (i in 0..steps) {
+                                    val t = i.toFloat() / steps
+                                    val x = t * w
+                                    val y = h * 0.72f + sin(t * PI * 2.3 - wavePhase + 1.4).toFloat() * (h * 0.12f)
+                                    lineTo(x, y)
+                                }
+                                lineTo(w, h)
+                                close()
+                            }
+                            drawPath(pB, Brush.horizontalGradient(listOf(waveColorB, waveColorA, waveColorB)))
+                        }
+
+                        Column(modifier = Modifier.fillMaxWidth()) {
                             Row(
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 18.dp, vertical = 8.5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center,
                             ) {
-                                HeroCapsuleWeatherIcon(
-                                    code = weatherCode,
-                                    isDay = curWeather?.isDay ?: true,
-                                    isDarkPill = isDark,
-                                    modifier = Modifier.size(28.dp),
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center,
+                                ) {
+                                    HeroCapsuleWeatherIcon(
+                                        code = weatherCode,
+                                        isDay = curWeather?.isDay ?: true,
+                                        isDarkPill = isDark,
+                                        modifier = Modifier.size(26.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(7.dp))
+                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                        Text(
+                                            text = curWeather?.temperature?.let { "${it.roundToInt()}°" } ?: if (weatherLoading) "…" else "—°",
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontSize = 20.sp,
+                                                lineHeight = 22.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                            ),
+                                            color = MaterialTheme.colorScheme.onBackground,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = curWeather?.temperature?.let { "${it.roundToInt()}°" } ?: if (weatherLoading) "…" else "—°",
-                                        style = MaterialTheme.typography.titleMedium.copy(
-                                            fontSize = 19.sp,
+                                        text = weatherShortLabel,
+                                        style = MaterialTheme.typography.titleSmall.copy(
+                                            fontSize = 13.5.sp,
+                                            lineHeight = 18.sp,
+                                            fontWeight = FontWeight.Bold,
+                                        ),
+                                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.88f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .width(1.dp)
+                                        .height(20.dp)
+                                        .background(stripDivider),
+                                )
+
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center,
+                                ) {
+                                    HeroSeaWaveIcon(
+                                        tint = seaWaveTint,
+                                        seaLevel = seaLevel,
+                                        modifier = Modifier.width(25.dp).height(17.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(7.dp))
+                                    SeaStatusIndicator(
+                                        color = seaIndicatorColor,
+                                        isSummer = isSummerSeason,
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = seaStatusLabel,
+                                        style = MaterialTheme.typography.titleSmall.copy(
+                                            fontSize = 14.sp,
+                                            lineHeight = 18.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                         ),
                                         color = MaterialTheme.colorScheme.onBackground,
                                         maxLines = 1,
-                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = weatherShortLabel,
-                                    style = MaterialTheme.typography.titleSmall.copy(
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                    ),
-                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.88f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
                             }
 
                             Box(
                                 modifier = Modifier
-                                    .width(1.dp)
-                                    .height(22.dp)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp)
+                                    .height(1.dp)
                                     .background(stripDivider),
                             )
 
                             Row(
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 7.5.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center,
                             ) {
-                                HeroSeaWaveIcon(
-                                    tint = seaWaveTint,
-                                    seaLevel = seaLevel,
-                                    modifier = Modifier.width(26.dp).height(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(7.dp))
-                                SeaStatusIndicator(
-                                    color = seaIndicatorColor,
-                                    isSummer = isSummerSeason,
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = seaStatusLabel,
-                                    style = MaterialTheme.typography.titleSmall.copy(
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                    ),
-                                    color = MaterialTheme.colorScheme.onBackground,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    MiniHumidityIcon(tint = Color(0xFF38BDF8), modifier = Modifier.size(13.5.dp))
+                                    Text(
+                                        text = humidityValText,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
+                                        color = metricTextColor,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
 
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
-                                .height(0.85.dp)
-                                .background(stripDivider),
-                        )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    MiniWindIcon(tint = Color(0xFF0D9488), modifier = Modifier.size(13.5.dp))
+                                    Text(
+                                        text = windValText,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
+                                        color = metricTextColor,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
 
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 9.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                MiniWaveHeightIcon(tint = Color(0xFF0EA5E9), modifier = Modifier.size(14.dp))
-                                Text(
-                                    text = waveValText,
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    ),
-                                    color = metricTextColor,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                            }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    MiniWaveHeightIcon(tint = Color(0xFF0EA5E9), modifier = Modifier.size(13.5.dp))
+                                    Text(
+                                        text = waveValText,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
+                                        color = metricTextColor,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
 
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                MiniWindIcon(tint = Color(0xFF0D9488), modifier = Modifier.size(14.dp))
-                                Text(
-                                    text = windValText,
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    ),
-                                    color = metricTextColor,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    MiniSunEventIcon(isSunset = showSunset, modifier = Modifier.size(15.dp))
+                                    Text(
+                                        text = "$sunEventLabel $sunEventTime",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
+                                        color = metricTextColor,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
                             }
 
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                MiniHumidityIcon(tint = Color(0xFF38BDF8), modifier = Modifier.size(14.dp))
-                                Text(
-                                    text = humidityValText,
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    ),
-                                    color = metricTextColor,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                            }
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                MiniSunEventIcon(isSunset = showSunset, modifier = Modifier.size(16.dp))
-                                Text(
-                                    text = "$sunEventLabel $sunEventTime",
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    ),
-                                    color = metricTextColor,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .background(stripBottomBorder),
+                            )
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -1135,7 +1182,7 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .height(102.dp),
+                    .height(94.dp),
             )
         }
 
@@ -1715,36 +1762,32 @@ private fun DuotoneTourismIcon(primary: Color, accent: Color, modifier: Modifier
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
-        drawCircle(Color(0xFFFBBF24), radius = w * 0.13f, center = Offset(w * 0.28f, h * 0.27f))
+        drawCircle(Color(0xFFFBBF24), radius = w * 0.14f, center = Offset(w * 0.24f, h * 0.25f))
         val canopy = Path().apply {
-            moveTo(w * 0.36f, h * 0.40f)
-            cubicTo(w * 0.46f, h * 0.14f, w * 0.78f, h * 0.18f, w * 0.86f, h * 0.46f)
+            moveTo(w * 0.18f, h * 0.48f)
+            cubicTo(w * 0.26f, h * 0.16f, w * 0.78f, h * 0.16f, w * 0.86f, h * 0.48f)
             close()
         }
         drawPath(canopy, color = accent)
-        val stripe = Path().apply {
-            moveTo(w * 0.52f, h * 0.42f)
-            cubicTo(w * 0.56f, h * 0.22f, w * 0.68f, h * 0.22f, w * 0.72f, h * 0.44f)
+        val centerPanel = Path().apply {
+            moveTo(w * 0.40f, h * 0.48f)
+            cubicTo(w * 0.45f, h * 0.20f, w * 0.59f, h * 0.20f, w * 0.64f, h * 0.48f)
             close()
         }
-        drawPath(stripe, color = Color(0xFFFDE047))
+        drawPath(centerPanel, color = Color(0xFFFDE047))
         drawLine(
             color = Color(0xFFF59E0B),
-            start = Offset(w * 0.61f, h * 0.42f),
-            end = Offset(w * 0.52f, h * 0.76f),
-            strokeWidth = w * 0.075f,
+            start = Offset(w * 0.52f, h * 0.46f),
+            end = Offset(w * 0.52f, h * 0.75f),
+            strokeWidth = w * 0.085f,
             cap = StrokeCap.Round,
         )
-        drawCircle(primary, radius = w * 0.23f, center = Offset(w * 0.36f, h * 0.66f))
-        drawCircle(Color.White.copy(alpha = 0.92f), radius = w * 0.15f, center = Offset(w * 0.36f, h * 0.66f))
-        val needle = Path().apply {
-            moveTo(w * 0.43f, h * 0.59f)
-            lineTo(w * 0.38f, h * 0.69f)
-            lineTo(w * 0.29f, h * 0.73f)
-            lineTo(w * 0.34f, h * 0.63f)
-            close()
+        val seaWave = Path().apply {
+            moveTo(w * 0.12f, h * 0.78f)
+            cubicTo(w * 0.30f, h * 0.66f, w * 0.44f, h * 0.86f, w * 0.62f, h * 0.76f)
+            cubicTo(w * 0.74f, h * 0.69f, w * 0.82f, h * 0.74f, w * 0.88f, h * 0.78f)
         }
-        drawPath(needle, color = accent)
+        drawPath(seaWave, color = primary, style = Stroke(w * 0.105f, cap = StrokeCap.Round))
     }
 }
 
@@ -1753,45 +1796,38 @@ private fun DuotoneMemoryIcon(primary: Color, accent: Color, modifier: Modifier 
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
-        val corner = androidx.compose.ui.geometry.CornerRadius(w * 0.08f, w * 0.08f)
-        drawRoundRect(
-            color = primary,
-            topLeft = Offset(w * 0.14f, h * 0.18f),
-            size = androidx.compose.ui.geometry.Size(w * 0.72f, h * 0.16f),
-            cornerRadius = corner,
-        )
+        val cr = androidx.compose.ui.geometry.CornerRadius(w * 0.10f, w * 0.10f)
         drawRoundRect(
             color = accent,
-            topLeft = Offset(w * 0.18f, h * 0.32f),
-            size = androidx.compose.ui.geometry.Size(w * 0.22f, h * 0.48f),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.05f, w * 0.05f),
+            topLeft = Offset(w * 0.12f, h * 0.14f),
+            size = androidx.compose.ui.geometry.Size(w * 0.58f, h * 0.54f),
+            cornerRadius = cr,
         )
         drawRoundRect(
-            color = accent,
-            topLeft = Offset(w * 0.60f, h * 0.32f),
-            size = androidx.compose.ui.geometry.Size(w * 0.22f, h * 0.48f),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.05f, w * 0.05f),
+            color = Color(0xFFFFFBEB),
+            topLeft = Offset(w * 0.28f, h * 0.28f),
+            size = androidx.compose.ui.geometry.Size(w * 0.60f, h * 0.58f),
+            cornerRadius = cr,
         )
-        drawRect(
-            color = primary,
-            topLeft = Offset(w * 0.36f, h * 0.32f),
-            size = androidx.compose.ui.geometry.Size(w * 0.28f, h * 0.16f),
+        drawRoundRect(
+            color = primary.copy(alpha = 0.28f),
+            topLeft = Offset(w * 0.35f, h * 0.35f),
+            size = androidx.compose.ui.geometry.Size(w * 0.46f, h * 0.34f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.05f, w * 0.05f),
         )
         drawCircle(
-            color = Color(0xFFFEF3C7).copy(alpha = 0.85f),
-            radius = w * 0.11f,
-            center = Offset(w * 0.50f, h * 0.52f),
-        )
-        drawRect(
-            color = Color(0xFFFEF3C7).copy(alpha = 0.85f),
-            topLeft = Offset(w * 0.39f, h * 0.52f),
-            size = androidx.compose.ui.geometry.Size(w * 0.22f, h * 0.28f),
-        )
-        drawRoundRect(
             color = primary,
-            topLeft = Offset(w * 0.12f, h * 0.76f),
-            size = androidx.compose.ui.geometry.Size(w * 0.76f, h * 0.10f),
-            cornerRadius = corner,
+            radius = w * 0.065f,
+            center = Offset(w * 0.46f, h * 0.45f),
         )
+        val hill = Path().apply {
+            moveTo(w * 0.35f, h * 0.69f)
+            lineTo(w * 0.53f, h * 0.52f)
+            lineTo(w * 0.64f, h * 0.61f)
+            lineTo(w * 0.72f, h * 0.54f)
+            lineTo(w * 0.81f, h * 0.69f)
+            close()
+        }
+        drawPath(hill, color = accent)
     }
 }
