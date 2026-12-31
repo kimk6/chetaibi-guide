@@ -70,7 +70,7 @@ import dz.chetaibi.guide.ui.screens.HomeScreen
 import dz.chetaibi.guide.ui.screens.MapScreen
 import dz.chetaibi.guide.ui.screens.MoreHubScreen
 import dz.chetaibi.guide.ui.screens.MunicipalityHeritageScreen
-import dz.chetaibi.guide.ui.screens.NotificationsScreen
+
 import dz.chetaibi.guide.ui.screens.OnboardingScreen
 import dz.chetaibi.guide.ui.screens.PlaceDetailScreen
 import dz.chetaibi.guide.ui.screens.ReportScreen
@@ -317,7 +317,7 @@ private fun ChetaibiRoot(vm: MainViewModel, pendingRoute: String? = null, onCons
                                 },
                                 onOpenRoutes = { navController.navigate("routes") },
                                 onOpenWeather = { navController.navigate("weather") },
-                                onOpenNotifications = { navController.navigate("notifications") },
+                                
                                 onOpenDirectory = {
                                     initialExploreTab = 1
                                     exploreTabTrigger++
@@ -331,20 +331,7 @@ private fun ChetaibiRoot(vm: MainViewModel, pendingRoute: String? = null, onCons
                         onDismissHeroAnnouncements = vm::dismissHeroAnnouncements,
                             )
                         }
-                        composable("notifications") {
-                            NotificationsScreen(
-                                events = events,
-                                announcements = announcements,
-                                seenAnnouncementIds = seenAnnouncementIds,
-                                weather = weather,
-                                serverApiBase = internalMediaBase,
-                                s = s,
-                                onBack = { navController.popBackStack() },
-                                onOpenWeather = { navController.navigate("weather") },
-                                onOpenAnnouncementsArchive = { navController.navigate("announcements_archive") },
-                                onAnnouncementSeen = vm::markAnnouncementSeen,
-                            )
-                        }
+                        
                         composable("announcements_archive") {
                             AnnouncementsArchiveScreen(
                                 announcements = announcements,
