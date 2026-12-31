@@ -219,10 +219,6 @@ fun HomeScreen(
     val hourOfDay = remember { calendar.get(Calendar.HOUR_OF_DAY) }
     val minuteOfHour = remember { calendar.get(Calendar.MINUTE) }
     val currentMonth = remember { calendar.get(Calendar.MONTH) }
-    val minuteOfHour = remember { calendar.get(Calendar.MINUTE) }
-    val currentMonth = remember { calendar.get(Calendar.MONTH) }
-    val minuteOfHour = remember { calendar.get(Calendar.MINUTE) }
-    val currentMonth = remember { calendar.get(Calendar.MONTH) }
 
     val categoryNameMap = remember(categories, s.isArabic) {
         categories.associate { cat -> cat.id to (if (s.isArabic) cat.nameAr else cat.nameFr) }
