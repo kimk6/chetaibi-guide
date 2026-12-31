@@ -709,7 +709,7 @@ fun HomeScreen(
                                     modifier = Modifier.size(18.dp),
                                 )
                                 Text(
-                                    text = if (s.isArabic) "ابحث في شطايبي..." else "Rechercher à Chétaïbi...",
+                                    text = if (s.isArabic) "ابحث عن شاطئ، معلم، خدمة..." else "Plage, site, service...",
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Medium, platformStyle = PlatformTextStyle(includeFontPadding = false),
@@ -828,7 +828,7 @@ fun HomeScreen(
                     }
                 }
 
-                val stripShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+                val stripShape = RoundedCornerShape(20.dp)
                 val stripBg = if (isDark) Color(0xFF102433) else Color.White
                 val stripDivider = if (isDark) Color.White.copy(alpha = 0.13f) else Color(0xFFDCE4EE)
                 val stripBottomBorder = if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFFD5DFE9)
@@ -852,7 +852,7 @@ fun HomeScreen(
                         .fillMaxWidth()
                         .padding(top = heroHeight - sheetOverlap)
                         .shadow(
-                            elevation = if (isDark) 0.dp else 6.dp,
+                            elevation = if (isDark) 0.dp else 9.dp,
                             shape = stripShape,
                             ambientColor = Color(0xFF0A2A38).copy(alpha = 0.12f),
                             spotColor = Color(0xFF0A2A38).copy(alpha = 0.14f),
@@ -896,7 +896,7 @@ fun HomeScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 5.5.dp),
+                                    .background(Brush.verticalGradient(if (isDark) listOf(Color(0xFF15344A), stripBg) else listOf(Color(0xFFDFF2FE), Color.White))).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 5.5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Row(
@@ -1062,7 +1062,7 @@ fun HomeScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(1.dp)
+                                    .height(0.dp)
                                     .background(stripBottomBorder),
                             )
                         }
@@ -1070,7 +1070,7 @@ fun HomeScreen(
                 }
             }
 
-            Box(modifier = Modifier.fillMaxWidth().height(9.dp).background(Brush.verticalGradient(if (isDark) listOf(Color.Black.copy(alpha = 0.28f), Color.Transparent) else listOf(Color(0xFF0A2A38).copy(alpha = 0.11f), Color(0xFF0A2A38).copy(alpha = 0.035f), Color.Transparent)))); Spacer(modifier = Modifier.height(7.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -1762,7 +1762,7 @@ private fun DuotoneTourismIcon(primary: Color, accent: Color, modifier: Modifier
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
-        drawCircle(Color(0xFFFBBF24), radius = w * 0.14f, center = Offset(w * 0.24f, h * 0.25f))
+        val sx = w * 0.23f; val sy = h * 0.23f; val sr = w * 0.105f; drawCircle(Color(0xFFFDE047).copy(alpha = 0.35f), radius = sr * 1.45f, center = Offset(sx, sy)); for (i in 0 until 8) { val a = i * PI / 4.0; val ux = kotlin.math.cos(a).toFloat(); val uy = sin(a).toFloat(); drawLine(Color(0xFFFBBF24), Offset(sx + ux * sr * 1.25f, sy + uy * sr * 1.25f), Offset(sx + ux * sr * 1.85f, sy + uy * sr * 1.85f), strokeWidth = w * 0.048f, cap = StrokeCap.Round) }; drawCircle(Color(0xFFFBBF24), radius = sr, center = Offset(sx, sy)); drawCircle(Color(0xFFFEF08A), radius = sr * 0.58f, center = Offset(sx - sr * 0.15f, sy - sr * 0.15f))
         val canopy = Path().apply {
             moveTo(w * 0.18f, h * 0.48f)
             cubicTo(w * 0.26f, h * 0.16f, w * 0.78f, h * 0.16f, w * 0.86f, h * 0.48f)
