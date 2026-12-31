@@ -262,7 +262,7 @@ fun DuotoneDirectoryIcon(primary: Color, accent: Color, modifier: Modifier = Mod
         val h = size.height
         // Sleek open guide/directory folio with bookmark ribbon
         drawRoundRect(
-            color = primary.copy(alpha = 0.20f),
+            color = Color(0xFFE0F7FA),
             topLeft = Offset(w * 0.12f, h * 0.14f),
             size = Size(w * 0.76f, h * 0.72f),
             cornerRadius = CornerRadius(w * 0.12f, w * 0.12f),
@@ -319,12 +319,12 @@ fun DuotoneMapIcon(primary: Color, accent: Color, modifier: Modifier = Modifier)
             lineTo(w * 0.63f, h * 0.88f)
             close()
         }
-        drawPath(leftPanel, color = primary.copy(alpha = 0.28f))
-        drawPath(midPanel, color = primary.copy(alpha = 0.14f))
-        drawPath(rightPanel, color = primary.copy(alpha = 0.32f))
+        drawPath(leftPanel, color = Color(0xFFCCFBF1))
+        drawPath(midPanel, color = Color(0xFF99F6E4))
+        drawPath(rightPanel, color = Color(0xFFE0F2FE))
         // Subtle fold seams
-        drawLine(primary.copy(alpha = 0.65f), Offset(w * 0.37f, h * 0.18f), Offset(w * 0.37f, h * 0.76f), strokeWidth = w * 0.045f, cap = StrokeCap.Round)
-        drawLine(primary.copy(alpha = 0.65f), Offset(w * 0.63f, h * 0.28f), Offset(w * 0.63f, h * 0.86f), strokeWidth = w * 0.045f, cap = StrokeCap.Round)
+        drawLine(primary, Offset(w * 0.37f, h * 0.18f), Offset(w * 0.37f, h * 0.76f), strokeWidth = w * 0.045f, cap = StrokeCap.Round)
+        drawLine(primary, Offset(w * 0.63f, h * 0.28f), Offset(w * 0.63f, h * 0.86f), strokeWidth = w * 0.045f, cap = StrokeCap.Round)
         // Outer soft contour
         drawPath(leftPanel, color = primary, style = Stroke(width = w * 0.055f, join = StrokeJoin.Round))
         drawPath(midPanel, color = primary, style = Stroke(width = w * 0.055f, join = StrokeJoin.Round))
