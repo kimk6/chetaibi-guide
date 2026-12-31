@@ -708,16 +708,7 @@ fun HomeScreen(
                                     tint = Color.White.copy(alpha = 0.92f),
                                     modifier = Modifier.size(18.dp),
                                 )
-                                Text(
-                                    text = if (s.isArabic) "ابحث عن شاطئ، معلم، خدمة..." else "Plage, site, service...",
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Medium, platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ),
-                                    color = Color.White.copy(alpha = 0.88f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                val searchHints = if (s.isArabic) listOf("ابحث عن شاطئ...", "ابحث عن معلم...", "ابحث عن خدمة...") else listOf("Rechercher une plage...", "Rechercher un site...", "Rechercher un service..."); var searchHintIdx by remember { mutableIntStateOf(0) }; LaunchedEffect(Unit) { while (true) { delay(3400); searchHintIdx = (searchHintIdx + 1) % searchHints.size } }; AnimatedContent(targetState = searchHints[searchHintIdx], transitionSpec = { (fadeIn(tween(380)) + slideInVertically(tween(380)) { it / 2 }) togetherWith (fadeOut(tween(260)) + slideOutVertically(tween(260)) { -it / 2 }) }, label = "searchHintCycle") { hint -> Text(text = hint, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium, platformStyle = PlatformTextStyle(includeFontPadding = false)), color = Color.White.copy(alpha = 0.88f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                             }
                         }
 
@@ -847,15 +838,15 @@ fun HomeScreen(
 
                 Surface(
                     color = stripBg,
-                    shape = stripShape,
+                    shape = stripShape, border = if (isDark) BorderStroke(0.75.dp, Color.White.copy(alpha = 0.09f)) else BorderStroke(0.85.dp, Color(0xFFCBD8E6)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = heroHeight - sheetOverlap)
                         .shadow(
-                            elevation = if (isDark) 0.dp else 9.dp,
+                            elevation = if (isDark) 0.dp else 14.dp,
                             shape = stripShape,
-                            ambientColor = Color(0xFF0A2A38).copy(alpha = 0.12f),
-                            spotColor = Color(0xFF0A2A38).copy(alpha = 0.14f),
+                            ambientColor = Color(0xFF0A2A38).copy(alpha = 0.34f),
+                            spotColor = Color(0xFF0A2A38).copy(alpha = 0.42f),
                         )
                         .springClickable(scaleDown = 0.99f, pressAlpha = 0.95f, onClick = onOpenWeather),
                 ) {
@@ -942,7 +933,7 @@ fun HomeScreen(
                                     modifier = Modifier
                                         .width(1.dp)
                                         .height(17.dp)
-                                        .background(stripDivider),
+                                        .background(if (isDark) Color.White.copy(alpha = 0.18f) else Color(0xFFC2D4E4)),
                                 )
 
                                 Row(
@@ -1762,26 +1753,7 @@ private fun DuotoneTourismIcon(primary: Color, accent: Color, modifier: Modifier
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
-        val sx = w * 0.23f; val sy = h * 0.23f; val sr = w * 0.105f; drawCircle(Color(0xFFFDE047).copy(alpha = 0.35f), radius = sr * 1.45f, center = Offset(sx, sy)); for (i in 0 until 8) { val a = i * PI / 4.0; val ux = kotlin.math.cos(a).toFloat(); val uy = sin(a).toFloat(); drawLine(Color(0xFFFBBF24), Offset(sx + ux * sr * 1.25f, sy + uy * sr * 1.25f), Offset(sx + ux * sr * 1.85f, sy + uy * sr * 1.85f), strokeWidth = w * 0.048f, cap = StrokeCap.Round) }; drawCircle(Color(0xFFFBBF24), radius = sr, center = Offset(sx, sy)); drawCircle(Color(0xFFFEF08A), radius = sr * 0.58f, center = Offset(sx - sr * 0.15f, sy - sr * 0.15f))
-        val canopy = Path().apply {
-            moveTo(w * 0.18f, h * 0.48f)
-            cubicTo(w * 0.26f, h * 0.16f, w * 0.78f, h * 0.16f, w * 0.86f, h * 0.48f)
-            close()
-        }
-        drawPath(canopy, color = accent)
-        val centerPanel = Path().apply {
-            moveTo(w * 0.40f, h * 0.48f)
-            cubicTo(w * 0.45f, h * 0.20f, w * 0.59f, h * 0.20f, w * 0.64f, h * 0.48f)
-            close()
-        }
-        drawPath(centerPanel, color = Color(0xFFFDE047))
-        drawLine(
-            color = Color(0xFFF59E0B),
-            start = Offset(w * 0.52f, h * 0.46f),
-            end = Offset(w * 0.52f, h * 0.75f),
-            strokeWidth = w * 0.085f,
-            cap = StrokeCap.Round,
-        )
+        val sx = w * 0.22f; val sy = h * 0.23f; val sr = w * 0.105f; for (i in 0 until 8) { val a = i * PI / 4.0; val ux = kotlin.math.cos(a).toFloat(); val uy = sin(a).toFloat(); drawLine(Color(0xFFFBBF24), Offset(sx + ux * sr * 1.32f, sy + uy * sr * 1.32f), Offset(sx + ux * sr * 1.64f, sy + uy * sr * 1.64f), strokeWidth = w * 0.052f, cap = StrokeCap.Round) }; drawCircle(Color(0xFFFBBF24), radius = sr, center = Offset(sx, sy)); androidx.compose.ui.graphics.drawscope.rotate(degrees = 16f, pivot = Offset(w * 0.56f, h * 0.58f)) { val canopy = Path().apply { moveTo(w * 0.24f, h * 0.49f); cubicTo(w * 0.32f, h * 0.18f, w * 0.80f, h * 0.18f, w * 0.88f, h * 0.49f); close() }; drawPath(canopy, color = accent); val centerPanel = Path().apply { moveTo(w * 0.45f, h * 0.49f); cubicTo(w * 0.49f, h * 0.22f, w * 0.63f, h * 0.22f, w * 0.67f, h * 0.49f); close() }; drawPath(centerPanel, color = Color(0xFFFDE047)); drawLine(color = Color(0xFFF59E0B), start = Offset(w * 0.56f, h * 0.47f), end = Offset(w * 0.56f, h * 0.77f), strokeWidth = w * 0.085f, cap = StrokeCap.Round) }
         val seaWave = Path().apply {
             moveTo(w * 0.12f, h * 0.78f)
             cubicTo(w * 0.30f, h * 0.66f, w * 0.44f, h * 0.86f, w * 0.62f, h * 0.76f)
