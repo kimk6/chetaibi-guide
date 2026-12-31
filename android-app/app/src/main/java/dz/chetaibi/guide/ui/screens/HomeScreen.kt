@@ -507,7 +507,7 @@ fun HomeScreen(
         val screenW = maxWidth
         val screenH = maxHeight
         val isCompactFallback = screenH < 640.dp
-        val heroHeight: Dp = (screenH * 0.40f).coerceIn(286.dp, 356.dp)
+        val heroHeight: Dp = (screenH * 0.425f).coerceIn(306.dp, 380.dp)
         val waveHeight = 32.dp
         val shortcutTileSize = if (screenH < 720.dp) 48.dp else 54.dp
         val featuredCardWidth: Dp = ((screenW - 40.dp - 12.dp) / 2.12f).coerceIn(148.dp, 212.dp)
@@ -555,15 +555,16 @@ fun HomeScreen(
                 )
                 }
 }
-val hasSlideText = activeHeroSlide.title.isNotBlank() || activeHeroSlide.subtitle.isNotBlank()
                 Box(
                     modifier = Modifier
                         .matchParentSize()
                         .background(
                             Brush.verticalGradient(
-                               0.0f to Color(0xFF031D2B).copy(alpha = 0.36f),
+                                0.0f to Color(0xFF031D2B).copy(alpha = 0.36f),
                                 0.24f to Color.Transparent,
-                                0.44f to Color.Transparent, 0.66f to Color(0xFF02141F).copy(alpha = if (hasSlideText) 0.48f else 0.0f), 1.0f to Color(0xFF02141F).copy(alpha = if (hasSlideText) 0.78f else 0.0f),
+                                0.48f to Color.Transparent,
+                                0.72f to Color(0xFF02141F).copy(alpha = 0.54f),
+                                1.0f to Color(0xFF02141F).copy(alpha = 0.88f),
                             )
                         ),
                 )
@@ -571,149 +572,307 @@ val hasSlideText = activeHeroSlide.title.isNotBlank() || activeHeroSlide.subtitl
                 val curWeather = weather?.current
                 val marWeather = weather?.marine
                 val weatherCode = curWeather?.weatherCode ?: 1
-                                val weatherShortLabel = when {
-                    weatherCode >= 95 -> if (s.isArabic) "الجو عاصف" else "Orageux"
-                    weatherCode in 51..94 -> if (s.isArabic) "الجو ممطر" else "Pluvieux"
+                val weatherShortLabel = when {
+                    weatherCode == 0 -> if (s.isArabic) "صافي" else "Clair"
+                    weatherCode in 1..2 -> if (s.isArabic) "غائم جزئياً" else "Peu nuageux"
+                    weatherCode == 3 -> if (s.isArabic) "غائم" else "Nuageux"
                     weatherCode in 45..48 -> if (s.isArabic) "ضباب خفيف" else "Brumeux"
-                    weatherCode in 2..44 -> if (s.isArabic) "الجو غائم" else "Nuageux"
-                    else -> if (s.isArabic) "الجو صافي" else "Clair"
+                    weatherCode >= 95 -> if (s.isArabic) "عاصف" else "Orageux"
+                    weatherCode in 51..94 -> if (s.isArabic) "ممطر" else "Pluvieux"
+                    else -> if (s.isArabic) "غائم جزئياً" else "Nuageux"
                 }
                 val marineWaveHeight = marWeather?.waveHeight ?: 0.0
                 val windSpeed = curWeather?.windSpeed ?: 0.0
-                val seaLevel = when { marineWaveHeight >= 1.8 || windSpeed >= 35.0 -> 2; marineWaveHeight >= 0.9 || windSpeed >= 20.0 -> 1; else -> 0 }
-val (seaStatusLabel, seaStatusColor) = when (seaLevel) { 2 -> (if (s.isArabic) "البحر هائج" else "Mer agitée") to Color(0xFF60A5FA); 1 -> (if (s.isArabic) "البحر مضطرب" else "Mer peu agitée") to Color(0xFF38BDF8); else -> (if (s.isArabic) "البحر هادئ" else "Mer calme") to Color(0xFF22D3EE) }
-val pillBorderColor = Color.White.copy(alpha = 0.28f)
-val pillBgColor = if (isDark) Color(0xFF092238).copy(alpha = 0.56f) else Color(0xFF0B2C4A).copy(alpha = 0.36f)
-val pillTextColor = Color.White
-val pillDividerColor = Color.White.copy(alpha = 0.28f)
-val brandTitleShadow = Shadow(color = Color(0xFF02141F).copy(alpha = 0.42f), offset = Offset(0f, 1.5f), blurRadius = 7f)
-val hasUnreadAlerts = unseenActiveEvents.isNotEmpty() || unseenAnnCount > 0
-val capsuleEntrance = remember { Animatable(0f) }
-LaunchedEffect(Unit) { capsuleEntrance.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) }
-Box(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(start = 14.dp, end = 14.dp, top = 10.dp).align(Alignment.TopCenter).graphicsLayer { val p = capsuleEntrance.value; alpha = p; translationY = (1f - p) * (-8.dp.toPx()) }) {
-    Text(text = if (s.isArabic) "شطايبي" else "Chétaïbi", style = MaterialTheme.typography.titleSmall.copy(fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, shadow = brandTitleShadow), color = Color.White, maxLines = 1, softWrap = false, modifier = Modifier.align(Alignment.CenterStart))
-    Surface(color = pillBgColor, shape = RoundedCornerShape(999.dp), border = BorderStroke(0.85.dp, pillBorderColor), modifier = Modifier.align(Alignment.Center).height(33.dp).springClickable(scaleDown = 0.97f, pressAlpha = 0.90f, onClick = onOpenWeather)) {
-        Row(modifier = Modifier.padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.5.dp)) {
-                HeroCapsuleWeatherIcon(code = weatherCode, isDay = curWeather?.isDay ?: true, isDarkPill = true, modifier = Modifier.size(16.dp))
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { Text(text = curWeather?.temperature?.let { "${it.roundToInt()}°" } ?: if (weatherLoading) "…" else "—°", style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp), color = pillTextColor, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
-            }
-            Spacer(modifier = Modifier.width(6.5.dp))
-            Box(modifier = Modifier.width(0.85.dp).height(12.dp).clip(RoundedCornerShape(1.dp)).background(pillDividerColor))
-            Spacer(modifier = Modifier.width(6.5.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.5.dp)) {
-                Text(text = seaStatusLabel, style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp), color = pillTextColor, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-                HeroSeaWaveIcon(tint = seaStatusColor, seaLevel = seaLevel, modifier = Modifier.width(16.5.dp).height(12.dp))
-            }
-        }
-    }
-    Row(modifier = Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Surface(color = pillBgColor, shape = CircleShape, border = BorderStroke(0.85.dp, pillBorderColor), modifier = Modifier.size(33.dp).springClickable(scaleDown = 0.92f, pressAlpha = 0.88f, onClick = onOpenExploreSearch)) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                Icon(imageVector = Icons.Rounded.Search, contentDescription = if (s.isArabic) "بحث" else "Rechercher", tint = Color.White, modifier = Modifier.size(17.5.dp))
-            }
-        }
-        Box(contentAlignment = Alignment.Center) {
-            Surface(color = pillBgColor, shape = CircleShape, border = BorderStroke(0.85.dp, pillBorderColor), modifier = Modifier.size(33.dp).springClickable(scaleDown = 0.92f, pressAlpha = 0.88f) { showAlertsSheet = true }) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                    Icon(imageVector = Icons.Outlined.Notifications, contentDescription = if (s.isArabic) "التنبيهات" else "Alertes", tint = Color.White, modifier = Modifier.size(17.5.dp))
+                val seaLevel = when {
+                    marineWaveHeight >= 1.8 || windSpeed >= 35.0 -> 2
+                    marineWaveHeight >= 0.9 || windSpeed >= 20.0 -> 1
+                    else -> 0
                 }
-            }
-            if (hasUnreadAlerts) {
-                Box(modifier = Modifier.align(Alignment.TopEnd).offset(x = (-1).dp, y = 1.dp).size(7.dp).clip(CircleShape).background(Color(0xFFEF4444)).border(1.dp, Color.White.copy(alpha = 0.92f), CircleShape))
-            }
-        }
-    }
-}
+                val (seaStatusLabel, seaStatusColor) = when (seaLevel) {
+                    2 -> (if (s.isArabic) "البحر هائج" else "Mer agitée") to Color(0xFF3B82F6)
+                    1 -> (if (s.isArabic) "البحر مضطرب" else "Mer peu agitée") to Color(0xFF0EA5E9)
+                    else -> (if (s.isArabic) "البحر هادئ" else "Mer calme") to Color(0xFF06B6D4)
+                }
+                val brandTitleShadow = Shadow(color = Color(0xFF02141F).copy(alpha = 0.45f), offset = Offset(0f, 1.5f), blurRadius = 8f)
+                val hasUnreadAlerts = unseenActiveEvents.isNotEmpty() || unseenAnnCount > 0
+                val capsuleEntrance = remember { Animatable(0f) }
+                LaunchedEffect(Unit) { capsuleEntrance.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) }
 
-                
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(start = 16.dp, end = 16.dp, top = 10.dp)
+                        .align(Alignment.TopCenter)
+                        .graphicsLayer {
+                            val p = capsuleEntrance.value
+                            alpha = p
+                            translationY = (1f - p) * (-8.dp.toPx())
+                        },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = if (s.isArabic) "شطايبي" else "Chétaïbi",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            shadow = brandTitleShadow,
+                        ),
+                        color = Color.White,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
 
+                    Surface(
+                        color = Color.White.copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.38f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(38.dp)
+                            .springClickable(scaleDown = 0.98f, pressAlpha = 0.90f, onClick = onOpenExploreSearch),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = if (s.isArabic) "بحث" else "Rechercher",
+                                tint = Color.White.copy(alpha = 0.92f),
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = if (s.isArabic) "ابحث في شطايبي..." else "Rechercher à Chétaïbi...",
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = Color.White.copy(alpha = 0.88f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
 
-                var heroTextEntered by remember { mutableStateOf(false) }
-LaunchedEffect(heroReady, hasSlideText) {
-    if (heroReady && hasSlideText && !heroTextEntered) {
-        delay(120)
-        heroTextEntered = true
-    }
-}
-if (hasSlideText) { Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = waveHeight + 28.dp), contentAlignment = Alignment.Center) { AnimatedContent(targetState = if (heroTextEntered) activeHeroSlide.id else "__hero_text_init__", transitionSpec = { (fadeIn(tween(520, delayMillis = 80, easing = FastOutSlowInEasing)) + slideInVertically(tween(520, delayMillis = 80, easing = FastOutSlowInEasing)) { it / 5 }) togetherWith (fadeOut(tween(220)) + slideOutVertically(tween(220)) { -it / 5 }) }, modifier = Modifier.fillMaxWidth(), label = "heroSlideText") { targetId -> if (targetId == "__hero_text_init__") { Spacer(modifier = Modifier.height(1.dp)) } else { Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) { if (activeHeroSlide.title.isNotBlank()) { Text(text = activeHeroSlide.title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 25.5.sp, fontWeight = FontWeight.SemiBold, shadow = heroTextShadow), color = Color.White, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis) }; if (activeHeroSlide.subtitle.isNotBlank()) { Text(text = activeHeroSlide.subtitle, style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.15.sp, shadow = heroTextShadow), color = Color.White.copy(alpha = 0.92f), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis) } } } } } }
-                GentleCoastalWavesDivider(
-                    phase = wavePhase,
-                    canvasBg = canvasBg,
-                    crestTintA = palette.primary,
-                    crestTintB = palette.secondary,
-                    isDark = isDark,
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .springClickable(scaleDown = 0.90f, pressAlpha = 0.82f) { showAlertsSheet = true },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Notifications,
+                            contentDescription = if (s.isArabic) "التنبيهات" else "Alertes",
+                            tint = Color.White,
+                            modifier = Modifier.size(25.dp),
+                        )
+                        if (hasUnreadAlerts) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .offset(x = (-3).dp, y = 4.dp)
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFEF4444))
+                                    .border(1.3.dp, Color.White.copy(alpha = 0.94f), CircleShape),
+                            )
+                        }
+                    }
+                }
+
+                Row(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .height(waveHeight),
-                )
+                        .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    SquircleShortcutItem(
+                        label = if (s.isArabic) "الخريطة" else "Carte",
+                        accent = palette.primary,
+                        tileSize = shortcutTileSize,
+                        badgeCount = 0,
+                        isDark = isDark,
+                        onHero = true,
+                        onClick = onOpenMap,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        DuotoneMapIcon(primary = palette.primary, accent = palette.accent, modifier = Modifier.size(30.dp))
+                    }
+
+                    SquircleShortcutItem(
+                        label = if (s.isArabic) "الدليل" else "Annuaire",
+                        accent = palette.secondary,
+                        tileSize = shortcutTileSize,
+                        badgeCount = 0,
+                        isDark = isDark,
+                        onHero = true,
+                        onClick = onOpenDirectory,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        DuotoneDirectoryIcon(primary = palette.primary, accent = palette.secondary, modifier = Modifier.size(29.dp))
+                    }
+
+                    SquircleShortcutItem(
+                        label = if (s.isArabic) "الإعلانات" else "Annonces",
+                        accent = palette.accent,
+                        tileSize = shortcutTileSize,
+                        badgeCount = unseenAnnCount,
+                        isDark = isDark,
+                        onHero = true,
+                        onClick = {
+                            if (weeklyAnnouncements.isNotEmpty()) {
+                                posterDialogList = weeklyAnnouncements
+                                posterIndex = 0
+                            } else {
+                                onOpenAnnouncementsArchive()
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        DuotoneAnnouncementsIcon(primary = palette.primary, accent = palette.accent, modifier = Modifier.size(30.dp))
+                    }
+
+                    SquircleShortcutItem(
+                        label = if (s.isArabic) "راسلنا" else "Écrire",
+                        accent = palette.emerald,
+                        tileSize = shortcutTileSize,
+                        badgeCount = 0,
+                        isDark = isDark,
+                        onHero = true,
+                        onClick = onOpenReport,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        DuotoneCitizenVoiceIcon(primary = palette.emerald, accent = palette.accent, modifier = Modifier.size(29.dp))
+                    }
+                }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top,
+            val waveText = if (marWeather != null) {
+                val formattedWave = String.format(java.util.Locale.US, "%.1f", marineWaveHeight)
+                if (s.isArabic) "موج $formattedWave م" else "Vagues ${formattedWave}m"
+            } else null
+            val windText = if (curWeather != null) {
+                val roundedWind = windSpeed.roundToInt()
+                if (s.isArabic) "رياح $roundedWind كم/س" else "Vent $roundedWind km/h"
+            } else null
+            val seaDetailsLine = listOfNotNull(waveText, windText).joinToString(" · ")
+                .ifBlank { if (weatherLoading) (if (s.isArabic) "جاري التحديث..." else "Mise à jour...") else (if (s.isArabic) "حالة البحر المباشرة" else "État de la mer") }
+
+            Surface(
+                color = if (isDark) Color(0xFF102433) else Color.White,
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFFE7EFF4)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .shadow(
+                        elevation = if (isDark) 0.dp else 6.dp,
+                        shape = RoundedCornerShape(20.dp),
+                        ambientColor = Color(0xFF0A2A38).copy(alpha = 0.10f),
+                        spotColor = Color(0xFF0A2A38).copy(alpha = 0.12f),
+                    )
+                    .springClickable(scaleDown = 0.98f, pressAlpha = 0.94f, onClick = onOpenWeather),
             ) {
-                SquircleShortcutItem(
-                    label = if (s.isArabic) "الخريطة" else "Carte",
-                    accent = palette.primary,
-                    tileSize = shortcutTileSize,
-                    badgeCount = 0,
-                    isDark = isDark,
-                    onClick = onOpenMap,
-                    modifier = Modifier.weight(1f),
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    DuotoneMapIcon(primary = palette.primary, accent = palette.accent, modifier = Modifier.size(30.dp))
-                }
-
-                SquircleShortcutItem(
-                    label = if (s.isArabic) "الدليل" else "Annuaire",
-                    accent = palette.secondary,
-                    tileSize = shortcutTileSize,
-                    badgeCount = 0,
-                    isDark = isDark,
-                    onClick = onOpenDirectory,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    DuotoneDirectoryIcon(primary = palette.primary, accent = palette.secondary, modifier = Modifier.size(29.dp))
-                }
-
-                SquircleShortcutItem(
-                    label = if (s.isArabic) "الإعلانات" else "Annonces",
-                    accent = palette.accent,
-                    tileSize = shortcutTileSize,
-                    badgeCount = unseenAnnCount,
-                    isDark = isDark,
-                    onClick = {
-                        if (weeklyAnnouncements.isNotEmpty()) {
-                            posterDialogList = weeklyAnnouncements
-                            posterIndex = 0
-                        } else {
-                            onOpenAnnouncementsArchive()
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        HeroCapsuleWeatherIcon(
+                            code = weatherCode,
+                            isDay = curWeather?.isDay ?: true,
+                            isDarkPill = isDark,
+                            modifier = Modifier.size(34.dp),
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Text(
+                                    text = curWeather?.temperature?.let { "${it.roundToInt()}°" } ?: if (weatherLoading) "…" else "—°",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    ),
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                            Text(
+                                text = weatherShortLabel,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
                         }
-                    },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    DuotoneAnnouncementsIcon(primary = palette.primary, accent = palette.accent, modifier = Modifier.size(30.dp))
-                }
+                    }
 
-                SquircleShortcutItem(
-                    label = if (s.isArabic) "راسلنا" else "Écrire",
-                    accent = palette.emerald,
-                    tileSize = shortcutTileSize,
-                    badgeCount = 0,
-                    isDark = isDark,
-                    onClick = onOpenReport,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    DuotoneCitizenVoiceIcon(primary = palette.emerald, accent = palette.accent, modifier = Modifier.size(29.dp))
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(32.dp)
+                            .background(if (isDark) Color.White.copy(alpha = 0.12f) else Color(0xFFE5EDF2)),
+                    )
+                    Spacer(modifier = Modifier.width(14.dp))
+
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        HeroSeaWaveIcon(
+                            tint = seaStatusColor,
+                            seaLevel = seaLevel,
+                            modifier = Modifier.width(30.dp).height(22.dp),
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = seaStatusLabel,
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                ),
+                                color = MaterialTheme.colorScheme.onBackground,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = seaDetailsLine,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(22.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -991,15 +1150,33 @@ private fun SquircleShortcutItem(
     tileSize: Dp,
     badgeCount: Int,
     isDark: Boolean,
+    onHero: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     iconContent: @Composable () -> Unit,
 ) {
-    val bgTop = if (isDark) accent.copy(alpha = 0.24f) else accent.copy(alpha = 0.13f)
-    val bgBottom = if (isDark) accent.copy(alpha = 0.12f) else accent.copy(alpha = 0.05f)
-    val borderColor = if (badgeCount > 0) accent.copy(alpha = 0.72f)
-    else if (isDark) accent.copy(alpha = 0.22f)
-    else accent.copy(alpha = 0.22f)
+    val bgBrush = if (onHero) {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = 0.28f),
+                Color.White.copy(alpha = 0.16f),
+            )
+        )
+    } else {
+        val bgTop = if (isDark) accent.copy(alpha = 0.24f) else accent.copy(alpha = 0.13f)
+        val bgBottom = if (isDark) accent.copy(alpha = 0.12f) else accent.copy(alpha = 0.05f)
+        Brush.verticalGradient(listOf(bgTop, bgBottom))
+    }
+    val borderColor = if (onHero) {
+        Color.White.copy(alpha = 0.38f)
+    } else if (badgeCount > 0) {
+        accent.copy(alpha = 0.72f)
+    } else {
+        accent.copy(alpha = 0.22f)
+    }
+    val labelShadow = if (onHero) {
+        Shadow(color = Color(0xFF02131C).copy(alpha = 0.65f), offset = Offset(0f, 1.5f), blurRadius = 8f)
+    } else null
 
     Column(
         modifier = modifier
@@ -1013,14 +1190,19 @@ private fun SquircleShortcutItem(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(tileSize)
-                    .shadow(
-                        elevation = if (isDark) 0.dp else 4.dp,
-                        shape = RoundedCornerShape(18.dp),
-                        ambientColor = accent.copy(alpha = 0.28f),
-                        spotColor = accent.copy(alpha = 0.32f),
+                    .then(
+                        if (!onHero && !isDark) {
+                            Modifier.shadow(
+                                elevation = 4.dp,
+                                shape = RoundedCornerShape(18.dp),
+                                ambientColor = accent.copy(alpha = 0.28f),
+                                spotColor = accent.copy(alpha = 0.32f),
+                            )
+                        } else Modifier
                     )
                     .clip(RoundedCornerShape(18.dp))
-                    .background(Brush.verticalGradient(listOf(bgTop, bgBottom)))
+                    .then(if (onHero) Modifier.background(Color(0xFF071B29).copy(alpha = 0.30f)) else Modifier)
+                    .background(bgBrush)
                     .border(1.dp, borderColor, RoundedCornerShape(18.dp)),
             ) {
                 iconContent()
@@ -1034,7 +1216,7 @@ private fun SquircleShortcutItem(
                         .size(if (badgeCount > 9) 21.dp else 19.dp)
                         .clip(CircleShape)
                         .background(Color(0xFFEF4444))
-                        .border(1.5.dp, MaterialTheme.colorScheme.background, CircleShape),
+                        .border(1.5.dp, if (onHero) Color.White else MaterialTheme.colorScheme.background, CircleShape),
                 ) {
                     Text(
                         text = if (badgeCount > 9) "9+" else "$badgeCount",
@@ -1048,9 +1230,12 @@ private fun SquircleShortcutItem(
         }
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontSize = if (onHero) 12.5.sp else 12.sp,
+                shadow = labelShadow,
+            ),
             fontWeight = FontWeight.ExtraBold,
-            color = MaterialTheme.colorScheme.onBackground,
+            color = if (onHero) Color.White else MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
