@@ -583,26 +583,30 @@ Row(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(start = 18.dp
     Text(text = if (s.isArabic) "شطايبي" else "Chétaïbi", style = MaterialTheme.typography.titleSmall.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold, shadow = brandTitleShadow), color = Color.White, maxLines = 1, softWrap = false)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Surface(color = pillBgColor, shape = RoundedCornerShape(999.dp), border = BorderStroke(0.85.dp, pillBorderColor), modifier = Modifier.width(fixedCapsuleWidth).height(36.dp).springClickable(scaleDown = 0.97f, pressAlpha = 0.90f) { val notice = activeHeroNotice; if (notice != null) notice.onClick() else onOpenWeather() }) {
-            AnimatedContent(targetState = activeHeroNotice?.key ?: "weather_mode", transitionSpec = { fadeIn(tween(320)) togetherWith fadeOut(tween(220)) }, modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp), label = "heroDynamicIslandBar") { _ ->
+            AnimatedContent(targetState = activeHeroNotice?.key ?: "weather_mode", transitionSpec = { (fadeIn(tween(380, easing = FastOutSlowInEasing)) + slideInVertically(tween(380, easing = FastOutSlowInEasing)) { it / 2 }) togetherWith (fadeOut(tween(240, easing = FastOutSlowInEasing)) + slideOutVertically(tween(240, easing = FastOutSlowInEasing)) { -it / 2 }) }, modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp), label = "heroDynamicIslandBar") { _ ->
                 val notice = activeHeroNotice
                 if (notice != null) {
-                    Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                        LivePulsingDot(color = notice.accentColor)
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(text = notice.phrase.take(typedNoticeChars), style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Bold), color = pillTextColor, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Row(modifier = Modifier.fillMaxSize().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        HeroNoticeCustomIcon(type = notice.iconType, tint = notice.accentColor, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(text = notice.phrase, style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Bold), color = pillTextColor, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         Spacer(modifier = Modifier.width(3.dp))
-                        Icon(imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = pillTextColor.copy(alpha = 0.80f), modifier = Modifier.size(14.dp).graphicsLayer { alpha = noticeArrowAlpha })
+                        Icon(imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = pillTextColor.copy(alpha = 0.80f), modifier = Modifier.size(14.dp))
                     }
                 } else {
-                    Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            HeroSeaWaveIcon(tint = seaStatusColor, seaLevel = seaLevel, modifier = Modifier.width(19.dp).height(14.dp))
-                            Text(text = seaStatusLabel, style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp), color = pillTextColor, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                    Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(modifier = Modifier.weight(1.42f), contentAlignment = Alignment.Center) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                HeroSeaWaveIcon(tint = seaStatusColor, seaLevel = seaLevel, modifier = Modifier.width(19.dp).height(14.dp))
+                                Text(text = seaStatusLabel, style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp), color = pillTextColor, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                            }
                         }
                         Box(modifier = Modifier.width(0.85.dp).height(14.dp).clip(RoundedCornerShape(1.dp)).background(pillDividerColor))
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { Text(text = curWeather?.temperature?.let { "${it.roundToInt()}°" } ?: if (weatherLoading) "…" else "—°", style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.5.sp), color = pillTextColor, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
-                            HeroCapsuleWeatherIcon(code = weatherCode, isDay = curWeather?.isDay ?: true, isDarkPill = true, modifier = Modifier.size(18.dp))
+                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { Text(text = curWeather?.temperature?.let { "${it.roundToInt()}°" } ?: if (weatherLoading) "…" else "—°", style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.5.sp), color = pillTextColor, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+                                HeroCapsuleWeatherIcon(code = weatherCode, isDay = curWeather?.isDay ?: true, isDarkPill = true, modifier = Modifier.size(18.dp))
+                            }
                         }
                     }
                 }
@@ -703,7 +707,7 @@ if (hasSlideText) { Box(modifier = Modifier.align(Alignment.BottomCenter).fillMa
                 }
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(22.dp))
 
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -785,9 +789,9 @@ if (hasSlideText) { Box(modifier = Modifier.align(Alignment.BottomCenter).fillMa
                                     Text(
                                         text = cleanName,
                                         style = MaterialTheme.typography.titleSmall.copy(
-                                            fontSize = 14.5.sp,
-                                            lineHeight = 19.sp,
-                                            fontWeight = FontWeight.Black,
+                                            fontSize = 14.sp,
+                                            lineHeight = 18.sp,
+                                            fontWeight = FontWeight.Bold,
                                         ),
                                         color = Color.White,
                                         maxLines = 2,
