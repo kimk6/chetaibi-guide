@@ -15,7 +15,7 @@ export const TRANSLATIONS: Record<Lang, Record<string, string>> = {
     navPlacesHub: 'الأماكن',
     navMediaHub: 'الواجهة',
     navMuniHub: 'البلدية',
-    navCommunityHub: 'المجتمع',
+    navCommunityHub: 'الإدارة',
     navMap: 'الخريطة',
     navPlaces: 'المعالم والشواطئ',
     navItineraries: 'المسارات السياحية',
