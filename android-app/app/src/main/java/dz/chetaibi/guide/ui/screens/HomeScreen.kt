@@ -105,7 +105,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import dz.chetaibi.guide.R
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.PlatformTextStyle; import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -509,11 +509,11 @@ fun HomeScreen(
     ) {
         val screenW = maxWidth
         val screenH = maxHeight
-        val heroHeight: Dp = (screenH * 0.42f).coerceIn(298.dp, 368.dp)
-        val sheetOverlap: Dp = 22.dp
+        val heroHeight: Dp = (screenH * 0.415f).coerceIn(294.dp, 364.dp)
+        val sheetOverlap: Dp = 18.dp
         val shortcutTileSize = if (screenH < 720.dp) 48.dp else 54.dp
         val featuredCardWidth: Dp = ((screenW - 40.dp - 12.dp) / 2.12f).coerceIn(148.dp, 212.dp)
-        val featuredCardHeight: Dp = (screenH * 0.275f).coerceIn(200.dp, 240.dp)
+        val featuredCardHeight: Dp = (screenH * 0.292f).coerceIn(210.dp, 256.dp)
                 val heroSlides = remember(heroMoodImages, places, s.isArabic) {
             val adminSlides = heroMoodImages.filter { it.isPublished && it.imageUrl.isNotBlank() }.sortedBy { it.sortOrder }.map { item ->
                 val t = if (s.isArabic) item.captionAr.trim() else item.captionFr.trim().ifBlank { item.captionAr.trim() }
@@ -532,7 +532,7 @@ fun HomeScreen(
         val uriHandler = LocalUriHandler.current
         val triggerHeroCta: (String) -> Unit = { raw -> when { raw == "map" -> onOpenMap(); raw == "directory" -> onOpenDirectory(); raw == "announcements" -> onOpenAnnouncementsArchive(); raw == "municipality" -> onOpenMunicipality(0); raw == "weather" -> onOpenWeather(); raw.startsWith("place:") -> onOpenPlace(raw.removePrefix("place:")); raw.startsWith("url:") -> runCatching { uriHandler.openUri(raw.removePrefix("url:")) } } }
         LaunchedEffect(heroSlides.size, heroSwipeTick) {
-            if (heroSlides.size > 1) {
+            if (false && heroSlides.size > 1) {
                 while (true) {
                     delay(6500)
                     heroSlideIndex = (heroSlideIndex + 1) % heroSlides.size
@@ -610,7 +610,7 @@ fun HomeScreen(
                         .height(heroHeight)
                         .background(Brush.linearGradient(palette.heroGradient))
                         .pointerInput(heroSlides.size) {
-                            if (heroSlides.size > 1) {
+                            if (false && heroSlides.size > 1) {
                                 var dragTotal = 0f
                                 detectHorizontalDragGestures(
                                     onDragStart = { dragTotal = 0f },
@@ -679,7 +679,7 @@ fun HomeScreen(
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontSize = 22.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                shadow = brandTitleShadow,
+                                shadow = brandTitleShadow, platformStyle = PlatformTextStyle(includeFontPadding = false),
                             ),
                             color = Color.White,
                             maxLines = 1,
@@ -712,7 +712,7 @@ fun HomeScreen(
                                     text = if (s.isArabic) "ابحث في شطايبي..." else "Rechercher à Chétaïbi...",
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         fontSize = 13.sp,
-                                        fontWeight = FontWeight.Medium,
+                                        fontWeight = FontWeight.Medium, platformStyle = PlatformTextStyle(includeFontPadding = false),
                                     ),
                                     color = Color.White.copy(alpha = 0.88f),
                                     maxLines = 1,
@@ -797,7 +797,7 @@ fun HomeScreen(
                             onClick = onOpenRoutes,
                             modifier = Modifier.weight(1f),
                         ) {
-                            DuotoneTourismIcon(primary = palette.primary, accent = palette.accent, modifier = Modifier.size(30.dp))
+                            DuotoneTourismIcon(primary = palette.primary, accent = palette.accent, modifier = Modifier.size(34.dp))
                         }
 
                         SquircleShortcutItem(
@@ -828,10 +828,10 @@ fun HomeScreen(
                     }
                 }
 
-                val stripShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+                val stripShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
                 val stripBg = if (isDark) Color(0xFF102433) else Color.White
-                val stripDivider = if (isDark) Color.White.copy(alpha = 0.13f) else Color(0xFFE0E7EF)
-                val stripBottomBorder = if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFFDCE4EE)
+                val stripDivider = if (isDark) Color.White.copy(alpha = 0.13f) else Color(0xFFDCE4EE)
+                val stripBottomBorder = if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFFD5DFE9)
                 val metricTextColor = if (isDark) Color.White.copy(alpha = 0.90f) else Color(0xFF334155)
                 val waveValText = if (marWeather != null) {
                     val f = String.format(java.util.Locale.US, "%.1f", displayWaveHeight)
@@ -842,7 +842,7 @@ fun HomeScreen(
                     if (s.isArabic) "$w كم/س" else "$w km/h"
                 } else "—"
                 val humidityValText = curWeather?.humidity?.let {
-                    if (s.isArabic) "رطوبة $it%" else "$it%"
+                    if (s.isArabic) "رطوبة\u00A0\u2009$it%" else "$it%"
                 } ?: if (s.isArabic) "رطوبة —" else "—"
 
                 Surface(
@@ -860,7 +860,7 @@ fun HomeScreen(
                         .springClickable(scaleDown = 0.99f, pressAlpha = 0.95f, onClick = onOpenWeather),
                 ) {
                     Box(modifier = Modifier.fillMaxWidth()) {
-                        Canvas(modifier = Modifier.matchParentSize()) {
+                        if (false) Canvas(modifier = Modifier.matchParentSize()) {
                             val w = size.width
                             val h = size.height
                             val steps = 48
@@ -896,7 +896,7 @@ fun HomeScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 18.dp, vertical = 8.5.dp),
+                                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 5.5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Row(
@@ -908,16 +908,16 @@ fun HomeScreen(
                                         code = weatherCode,
                                         isDay = curWeather?.isDay ?: true,
                                         isDarkPill = isDark,
-                                        modifier = Modifier.size(26.dp),
+                                        modifier = Modifier.size(24.dp),
                                     )
                                     Spacer(modifier = Modifier.width(7.dp))
                                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                         Text(
                                             text = curWeather?.temperature?.let { "${it.roundToInt()}°" } ?: if (weatherLoading) "…" else "—°",
                                             style = MaterialTheme.typography.titleMedium.copy(
-                                                fontSize = 20.sp,
-                                                lineHeight = 22.sp,
-                                                fontWeight = FontWeight.ExtraBold,
+                                                fontSize = 19.sp,
+                                                lineHeight = 20.sp,
+                                                fontWeight = FontWeight.ExtraBold, platformStyle = PlatformTextStyle(includeFontPadding = false),
                                             ),
                                             color = MaterialTheme.colorScheme.onBackground,
                                             maxLines = 1,
@@ -929,8 +929,8 @@ fun HomeScreen(
                                         text = weatherShortLabel,
                                         style = MaterialTheme.typography.titleSmall.copy(
                                             fontSize = 13.5.sp,
-                                            lineHeight = 18.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            lineHeight = 16.sp,
+                                            fontWeight = FontWeight.Bold, platformStyle = PlatformTextStyle(includeFontPadding = false),
                                         ),
                                         color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.88f),
                                         maxLines = 1,
@@ -941,7 +941,7 @@ fun HomeScreen(
                                 Box(
                                     modifier = Modifier
                                         .width(1.dp)
-                                        .height(20.dp)
+                                        .height(17.dp)
                                         .background(stripDivider),
                                 )
 
@@ -953,7 +953,7 @@ fun HomeScreen(
                                     HeroSeaWaveIcon(
                                         tint = seaWaveTint,
                                         seaLevel = seaLevel,
-                                        modifier = Modifier.width(25.dp).height(17.dp),
+                                        modifier = Modifier.width(24.dp).height(16.dp),
                                     )
                                     Spacer(modifier = Modifier.width(7.dp))
                                     SeaStatusIndicator(
@@ -964,9 +964,9 @@ fun HomeScreen(
                                     Text(
                                         text = seaStatusLabel,
                                         style = MaterialTheme.typography.titleSmall.copy(
-                                            fontSize = 14.sp,
-                                            lineHeight = 18.sp,
-                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 13.5.sp,
+                                            lineHeight = 16.sp,
+                                            fontWeight = FontWeight.ExtraBold, platformStyle = PlatformTextStyle(includeFontPadding = false),
                                         ),
                                         color = MaterialTheme.colorScheme.onBackground,
                                         maxLines = 1,
@@ -978,15 +978,15 @@ fun HomeScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 20.dp)
-                                    .height(1.dp)
+                                    .padding(horizontal = 16.dp)
+                                    .height(0.85.dp)
                                     .background(stripDivider),
                             )
 
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 20.dp, vertical = 7.5.dp),
+                                    .padding(horizontal = 16.dp, vertical = 5.5.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -999,7 +999,7 @@ fun HomeScreen(
                                         text = humidityValText,
                                         style = MaterialTheme.typography.labelMedium.copy(
                                             fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
+                                            fontWeight = FontWeight.SemiBold, lineHeight = 14.sp, platformStyle = PlatformTextStyle(includeFontPadding = false),
                                         ),
                                         color = metricTextColor,
                                         maxLines = 1,
@@ -1016,7 +1016,7 @@ fun HomeScreen(
                                         text = windValText,
                                         style = MaterialTheme.typography.labelMedium.copy(
                                             fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
+                                            fontWeight = FontWeight.SemiBold, lineHeight = 14.sp, platformStyle = PlatformTextStyle(includeFontPadding = false),
                                         ),
                                         color = metricTextColor,
                                         maxLines = 1,
@@ -1033,7 +1033,7 @@ fun HomeScreen(
                                         text = waveValText,
                                         style = MaterialTheme.typography.labelMedium.copy(
                                             fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
+                                            fontWeight = FontWeight.SemiBold, lineHeight = 14.sp, platformStyle = PlatformTextStyle(includeFontPadding = false),
                                         ),
                                         color = metricTextColor,
                                         maxLines = 1,
@@ -1050,7 +1050,7 @@ fun HomeScreen(
                                         text = "$sunEventLabel $sunEventTime",
                                         style = MaterialTheme.typography.labelMedium.copy(
                                             fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
+                                            fontWeight = FontWeight.SemiBold, lineHeight = 14.sp, platformStyle = PlatformTextStyle(includeFontPadding = false),
                                         ),
                                         color = metricTextColor,
                                         maxLines = 1,
@@ -1070,7 +1070,7 @@ fun HomeScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Box(modifier = Modifier.fillMaxWidth().height(9.dp).background(Brush.verticalGradient(if (isDark) listOf(Color.Black.copy(alpha = 0.28f), Color.Transparent) else listOf(Color(0xFF0A2A38).copy(alpha = 0.11f), Color(0xFF0A2A38).copy(alpha = 0.035f), Color.Transparent)))); Spacer(modifier = Modifier.height(7.dp))
 
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -1810,7 +1810,7 @@ private fun DuotoneMemoryIcon(primary: Color, accent: Color, modifier: Modifier 
             cornerRadius = cr,
         )
         drawRoundRect(
-            color = primary.copy(alpha = 0.28f),
+            color = Color(0xFFFEF3C7),
             topLeft = Offset(w * 0.35f, h * 0.35f),
             size = androidx.compose.ui.geometry.Size(w * 0.46f, h * 0.34f),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.05f, w * 0.05f),
