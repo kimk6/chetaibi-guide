@@ -82,7 +82,7 @@ object ChetaibiNotificationHelper {
         notificationId: Int,
         title: String,
         body: String,
-        route: String = "notifications",
+        route: String = "home",
     ) {
         if (!hasSystemPermission(context)) return
         ensureChannels(context)
@@ -118,7 +118,7 @@ object ChetaibiNotificationHelper {
             notificationId = 9001,
             title = title,
             body = body,
-            route = "notifications",
+            route = "home",
         )
         return true
     }
@@ -161,7 +161,7 @@ object ChetaibiNotificationHelper {
                 notificationId = ("ann:${ann.id}").hashCode(),
                 title = title,
                 body = heading,
-                route = "notifications",
+                route = "announcements_archive",
             )
             newlyNotified.add("ann:${ann.id}")
         }
@@ -184,7 +184,7 @@ object ChetaibiNotificationHelper {
                 notificationId = ("evt:${evt.id}").hashCode(),
                 title = title,
                 body = body,
-                route = "notifications",
+                route = "home",
             )
             newlyNotified.add("evt:${evt.id}")
         }
