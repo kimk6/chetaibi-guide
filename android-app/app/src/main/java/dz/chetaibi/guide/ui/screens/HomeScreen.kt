@@ -569,30 +569,6 @@ fun HomeScreen(
                         ),
                 )
 
-                val curWeather = weather?.current
-                val marWeather = weather?.marine
-                val weatherCode = curWeather?.weatherCode ?: 1
-                val weatherShortLabel = when {
-                    weatherCode == 0 -> if (s.isArabic) "صافي" else "Clair"
-                    weatherCode in 1..2 -> if (s.isArabic) "غائم جزئياً" else "Peu nuageux"
-                    weatherCode == 3 -> if (s.isArabic) "غائم" else "Nuageux"
-                    weatherCode in 45..48 -> if (s.isArabic) "ضباب خفيف" else "Brumeux"
-                    weatherCode >= 95 -> if (s.isArabic) "عاصف" else "Orageux"
-                    weatherCode in 51..94 -> if (s.isArabic) "ممطر" else "Pluvieux"
-                    else -> if (s.isArabic) "غائم جزئياً" else "Nuageux"
-                }
-                val marineWaveHeight = marWeather?.waveHeight ?: 0.0
-                val windSpeed = curWeather?.windSpeed ?: 0.0
-                val seaLevel = when {
-                    marineWaveHeight >= 1.8 || windSpeed >= 35.0 -> 2
-                    marineWaveHeight >= 0.9 || windSpeed >= 20.0 -> 1
-                    else -> 0
-                }
-                val (seaStatusLabel, seaStatusColor) = when (seaLevel) {
-                    2 -> (if (s.isArabic) "البحر هائج" else "Mer agitée") to Color(0xFF3B82F6)
-                    1 -> (if (s.isArabic) "البحر مضطرب" else "Mer peu agitée") to Color(0xFF0EA5E9)
-                    else -> (if (s.isArabic) "البحر هادئ" else "Mer calme") to Color(0xFF06B6D4)
-                }
                 val brandTitleShadow = Shadow(color = Color(0xFF02141F).copy(alpha = 0.45f), offset = Offset(0f, 1.5f), blurRadius = 8f)
                 val hasUnreadAlerts = unseenActiveEvents.isNotEmpty() || unseenAnnCount > 0
                 val capsuleEntrance = remember { Animatable(0f) }
@@ -756,6 +732,30 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
+                val curWeather = weather?.current
+                val marWeather = weather?.marine
+                val weatherCode = curWeather?.weatherCode ?: 1
+                val weatherShortLabel = when {
+                    weatherCode == 0 -> if (s.isArabic) "صافي" else "Clair"
+                    weatherCode in 1..2 -> if (s.isArabic) "غائم جزئياً" else "Peu nuageux"
+                    weatherCode == 3 -> if (s.isArabic) "غائم" else "Nuageux"
+                    weatherCode in 45..48 -> if (s.isArabic) "ضباب خفيف" else "Brumeux"
+                    weatherCode >= 95 -> if (s.isArabic) "عاصف" else "Orageux"
+                    weatherCode in 51..94 -> if (s.isArabic) "ممطر" else "Pluvieux"
+                    else -> if (s.isArabic) "غائم جزئياً" else "Nuageux"
+                }
+                val marineWaveHeight = marWeather?.waveHeight ?: 0.0
+                val windSpeed = curWeather?.windSpeed ?: 0.0
+                val seaLevel = when {
+                    marineWaveHeight >= 1.8 || windSpeed >= 35.0 -> 2
+                    marineWaveHeight >= 0.9 || windSpeed >= 20.0 -> 1
+                    else -> 0
+                }
+                val (seaStatusLabel, seaStatusColor) = when (seaLevel) {
+                    2 -> (if (s.isArabic) "البحر هائج" else "Mer agitée") to Color(0xFF3B82F6)
+                    1 -> (if (s.isArabic) "البحر مضطرب" else "Mer peu agitée") to Color(0xFF0EA5E9)
+                    else -> (if (s.isArabic) "البحر هادئ" else "Mer calme") to Color(0xFF06B6D4)
+                }
             val waveText = if (marWeather != null) {
                 val formattedWave = String.format(java.util.Locale.US, "%.1f", marineWaveHeight)
                 if (s.isArabic) "موج $formattedWave م" else "Vagues ${formattedWave}m"
