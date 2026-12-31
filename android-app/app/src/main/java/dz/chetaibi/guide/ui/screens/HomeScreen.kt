@@ -63,7 +63,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Search
-
+import androidx.compose.material.icons.rounded.Article
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -482,9 +487,9 @@ fun HomeScreen(
 
     val heroTextShadow = remember {
         Shadow(
-            color = Color(0xFF02131C).copy(alpha = 0.65f),
+            color = Color(0xFF02131C).copy(alpha = 0.72f),
             offset = Offset(0f, 2f),
-            blurRadius = 8f,
+            blurRadius = 12f,
         )
     }
 
@@ -552,7 +557,7 @@ val hasSlideText = activeHeroSlide.title.isNotBlank() || activeHeroSlide.subtitl
                             Brush.verticalGradient(
                                0.0f to Color(0xFF031D2B).copy(alpha = 0.36f),
                                 0.24f to Color.Transparent,
-                                0.30f to Color.Transparent, 0.62f to Color(0xFF02141F).copy(alpha = if (hasSlideText) 0.36f else 0.0f), 1.0f to Color(0xFF02141F).copy(alpha = if (hasSlideText) 0.72f else 0.0f),
+                                0.44f to Color.Transparent, 0.66f to Color(0xFF02141F).copy(alpha = if (hasSlideText) 0.48f else 0.0f), 1.0f to Color(0xFF02141F).copy(alpha = if (hasSlideText) 0.78f else 0.0f),
                             )
                         ),
                 )
@@ -571,23 +576,24 @@ val hasSlideText = activeHeroSlide.title.isNotBlank() || activeHeroSlide.subtitl
                 val windSpeed = curWeather?.windSpeed ?: 0.0
                 val seaLevel = when { marineWaveHeight >= 1.8 || windSpeed >= 35.0 -> 2; marineWaveHeight >= 0.9 || windSpeed >= 20.0 -> 1; else -> 0 }
 val (seaStatusLabel, seaStatusColor) = when (seaLevel) { 2 -> (if (s.isArabic) "البحر هائج" else "Mer agitée") to Color(0xFF60A5FA); 1 -> (if (s.isArabic) "البحر مضطرب" else "Mer peu agitée") to Color(0xFF38BDF8); else -> (if (s.isArabic) "البحر هادئ" else "Mer calme") to Color(0xFF22D3EE) }
-val pillBorderColor = Color.White.copy(alpha = 0.32f)
-val pillBgColor = if (isDark) Color(0xFF0A2033).copy(alpha = 0.54f) else Color(0xFF0C2A44).copy(alpha = 0.30f)
+val pillBorderColor = Color.White.copy(alpha = 0.34f)
+val pillBgColor = if (isDark) Color(0xFF092238).copy(alpha = 0.56f) else Color(0xFF0B2C4A).copy(alpha = 0.38f)
 val pillTextColor = Color.White
-val pillDividerColor = Color.White.copy(alpha = 0.28f)
-val brandTitleShadow = Shadow(color = Color(0xFF02141F).copy(alpha = 0.36f), offset = Offset(0f, 1.5f), blurRadius = 6f)
+val pillDividerColor = Color.White.copy(alpha = 0.30f)
+val brandTitleShadow = Shadow(color = Color(0xFF02141F).copy(alpha = 0.40f), offset = Offset(0f, 1.5f), blurRadius = 7f)
 val capsuleEntrance = remember { Animatable(0f) }
 LaunchedEffect(Unit) { capsuleEntrance.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) }
 val fixedCapsuleWidth = (screenW - 184.dp).coerceIn(148.dp, 162.dp)
 Row(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(start = 18.dp, end = 18.dp, top = 10.dp).align(Alignment.TopCenter).graphicsLayer { val p = capsuleEntrance.value; alpha = p; translationY = (1f - p) * (-8.dp.toPx()) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-    Text(text = if (s.isArabic) "شطايبي" else "Chétaïbi", style = MaterialTheme.typography.titleSmall.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold, shadow = brandTitleShadow), color = Color.White, maxLines = 1, softWrap = false)
+    Text(text = if (s.isArabic) "شطايبي" else "Chétaïbi", style = MaterialTheme.typography.titleSmall.copy(fontSize = 20.5.sp, fontWeight = FontWeight.ExtraBold, shadow = brandTitleShadow), color = Color.White, maxLines = 1, softWrap = false)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Surface(color = pillBgColor, shape = RoundedCornerShape(999.dp), border = BorderStroke(0.85.dp, pillBorderColor), modifier = Modifier.width(fixedCapsuleWidth).height(36.dp).springClickable(scaleDown = 0.97f, pressAlpha = 0.90f) { val notice = activeHeroNotice; if (notice != null) notice.onClick() else onOpenWeather() }) {
             AnimatedContent(targetState = activeHeroNotice?.key ?: "weather_mode", transitionSpec = { (fadeIn(tween(380, easing = FastOutSlowInEasing)) + slideInVertically(tween(380, easing = FastOutSlowInEasing)) { it / 2 }) togetherWith (fadeOut(tween(240, easing = FastOutSlowInEasing)) + slideOutVertically(tween(240, easing = FastOutSlowInEasing)) { -it / 2 }) }, modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp), label = "heroDynamicIslandBar") { _ ->
                 val notice = activeHeroNotice
                 if (notice != null) {
                     Row(modifier = Modifier.fillMaxSize().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                        HeroNoticeCustomIcon(type = notice.iconType, tint = notice.accentColor, modifier = Modifier.size(16.dp))
+                        val noticeVec = when (notice.iconType.lowercase()) { "announcement" -> Icons.Rounded.Campaign; "urgent" -> Icons.Rounded.WarningAmber; "alert" -> Icons.Rounded.NotificationsActive; "event", "festival" -> Icons.Rounded.Event; "note", "heritage", "season" -> Icons.Rounded.AutoAwesome; else -> Icons.Rounded.Article }
+                        Box(modifier = Modifier.size(20.dp).clip(CircleShape).background(notice.accentColor.copy(alpha = 0.24f)).border(0.6.dp, notice.accentColor.copy(alpha = 0.48f), CircleShape), contentAlignment = Alignment.Center) { Icon(imageVector = noticeVec, contentDescription = null, tint = notice.accentColor, modifier = Modifier.size(12.5.dp)) }
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(text = notice.phrase, style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Bold), color = pillTextColor, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         Spacer(modifier = Modifier.width(3.dp))
