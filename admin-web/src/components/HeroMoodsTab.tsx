@@ -143,8 +143,8 @@ export const HeroMoodsTab: React.FC<HeroMoodsTabProps> = ({ canEdit, items, onRe
       <div className="panel">
         <div className="panel-head">
           <div>
-            <h2 className="panel-title">صور الواجهة الرئيسية</h2>
-            <p className="panel-desc">الصور والنصوص التي تظهر في أعلى الشاشة الرئيسية للتطبيق.</p>
+            <h2 className="panel-title">صورة الواجهة الرئيسية</h2>
+            <p className="panel-desc">الصورة الرئيسية التي تظهر في أعلى الشاشة الرئيسية للتطبيق (يتم عرض أول صورة نشطة).</p>
           </div>
           <div className="panel-meta-badges">
             <span className="badge badge-teal">النشطة: {publishedCount}</span>
