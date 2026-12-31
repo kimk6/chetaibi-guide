@@ -63,7 +63,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.Notifications
+
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -186,7 +186,7 @@ fun HomeScreen(
     onOpenMunicipality: (Int) -> Unit,
     onOpenRoutes: () -> Unit,
     onOpenWeather: () -> Unit,
-    onOpenNotifications: () -> Unit = {},
+    
     onOpenDirectory: () -> Unit = {},
     onOpenReport: () -> Unit = {},
     onOpenAnnouncementsArchive: () -> Unit = {},
@@ -575,51 +575,42 @@ val pillBorderColor = Color.White.copy(alpha = 0.32f)
 val pillBgColor = if (isDark) Color(0xFF0A2033).copy(alpha = 0.54f) else Color(0xFF0C2A44).copy(alpha = 0.30f)
 val pillTextColor = Color.White
 val pillDividerColor = Color.White.copy(alpha = 0.28f)
-val hasUnreadTopNotif = unseenActiveEvents.isNotEmpty() || unseenAnnCount > 0
+val brandTitleShadow = Shadow(color = Color(0xFF02141F).copy(alpha = 0.36f), offset = Offset(0f, 1.5f), blurRadius = 6f)
 val capsuleEntrance = remember { Animatable(0f) }
 LaunchedEffect(Unit) { capsuleEntrance.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) }
-val fixedCapsuleWidth = (screenW - 140.dp).coerceIn(174.dp, 198.dp)
+val fixedCapsuleWidth = (screenW - 184.dp).coerceIn(148.dp, 162.dp)
 Row(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(start = 18.dp, end = 18.dp, top = 10.dp).align(Alignment.TopCenter).graphicsLayer { val p = capsuleEntrance.value; alpha = p; translationY = (1f - p) * (-8.dp.toPx()) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-    Surface(color = pillBgColor, shape = RoundedCornerShape(999.dp), border = BorderStroke(0.85.dp, pillBorderColor), modifier = Modifier.width(fixedCapsuleWidth).height(38.dp).springClickable(scaleDown = 0.97f, pressAlpha = 0.90f) { val notice = activeHeroNotice; if (notice != null) notice.onClick() else onOpenWeather() }) {
-        AnimatedContent(targetState = activeHeroNotice?.key ?: "weather_mode", transitionSpec = { fadeIn(tween(320)) togetherWith fadeOut(tween(220)) }, modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp), label = "heroDynamicIslandBar") { _ ->
-            val notice = activeHeroNotice
-            if (notice != null) {
-                Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                    LivePulsingDot(color = notice.accentColor)
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(text = notice.phrase.take(typedNoticeChars), style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold), color = pillTextColor, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Icon(imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = pillTextColor.copy(alpha = 0.80f), modifier = Modifier.size(15.dp).graphicsLayer { alpha = noticeArrowAlpha })
-                }
-            } else {
-                Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        HeroSeaWaveIcon(tint = seaStatusColor, seaLevel = seaLevel, modifier = Modifier.width(22.dp).height(15.dp))
-                        Text(text = seaStatusLabel, style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp), color = pillTextColor, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-                    }
-                    Box(modifier = Modifier.width(0.85.dp).height(15.dp).clip(RoundedCornerShape(1.dp)).background(pillDividerColor))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { Text(text = curWeather?.temperature?.let { "${it.roundToInt()}°" } ?: if (weatherLoading) "…" else "—°", style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp), color = pillTextColor, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
-                        HeroCapsuleWeatherIcon(code = weatherCode, isDay = curWeather?.isDay ?: true, isDarkPill = true, modifier = Modifier.size(20.dp))
-                    }
-                }
-            }
-        }
-    }
+    Text(text = if (s.isArabic) "شطايبي" else "Chétaïbi", style = MaterialTheme.typography.titleSmall.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold, shadow = brandTitleShadow), color = Color.White, maxLines = 1, softWrap = false)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(contentAlignment = Alignment.Center) {
-            Surface(color = pillBgColor, shape = CircleShape, border = BorderStroke(0.85.dp, pillBorderColor), modifier = Modifier.size(38.dp).springClickable(scaleDown = 0.92f, pressAlpha = 0.88f, onClick = onOpenNotifications)) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                    Icon(imageVector = Icons.Outlined.Notifications, contentDescription = if (s.isArabic) "التنبيهات" else "Notifications", tint = Color.White, modifier = Modifier.size(19.dp))
+        Surface(color = pillBgColor, shape = RoundedCornerShape(999.dp), border = BorderStroke(0.85.dp, pillBorderColor), modifier = Modifier.width(fixedCapsuleWidth).height(36.dp).springClickable(scaleDown = 0.97f, pressAlpha = 0.90f) { val notice = activeHeroNotice; if (notice != null) notice.onClick() else onOpenWeather() }) {
+            AnimatedContent(targetState = activeHeroNotice?.key ?: "weather_mode", transitionSpec = { fadeIn(tween(320)) togetherWith fadeOut(tween(220)) }, modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp), label = "heroDynamicIslandBar") { _ ->
+                val notice = activeHeroNotice
+                if (notice != null) {
+                    Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                        LivePulsingDot(color = notice.accentColor)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(text = notice.phrase.take(typedNoticeChars), style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Bold), color = pillTextColor, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Icon(imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = pillTextColor.copy(alpha = 0.80f), modifier = Modifier.size(14.dp).graphicsLayer { alpha = noticeArrowAlpha })
+                    }
+                } else {
+                    Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            HeroSeaWaveIcon(tint = seaStatusColor, seaLevel = seaLevel, modifier = Modifier.width(19.dp).height(14.dp))
+                            Text(text = seaStatusLabel, style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp), color = pillTextColor, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                        }
+                        Box(modifier = Modifier.width(0.85.dp).height(14.dp).clip(RoundedCornerShape(1.dp)).background(pillDividerColor))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { Text(text = curWeather?.temperature?.let { "${it.roundToInt()}°" } ?: if (weatherLoading) "…" else "—°", style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.5.sp), color = pillTextColor, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+                            HeroCapsuleWeatherIcon(code = weatherCode, isDay = curWeather?.isDay ?: true, isDarkPill = true, modifier = Modifier.size(18.dp))
+                        }
+                    }
                 }
             }
-            if (hasUnreadTopNotif) {
-                Box(modifier = Modifier.align(Alignment.TopEnd).offset(x = (-1).dp, y = 1.dp).size(8.dp).clip(CircleShape).background(Color(0xFFEF4444)).border(1.2.dp, Color.White.copy(alpha = 0.92f), CircleShape))
-            }
         }
-        Surface(color = pillBgColor, shape = CircleShape, border = BorderStroke(0.85.dp, pillBorderColor), modifier = Modifier.size(38.dp).springClickable(scaleDown = 0.92f, pressAlpha = 0.88f, onClick = onOpenExploreSearch)) {
+        Surface(color = pillBgColor, shape = CircleShape, border = BorderStroke(0.85.dp, pillBorderColor), modifier = Modifier.size(36.dp).springClickable(scaleDown = 0.92f, pressAlpha = 0.88f, onClick = onOpenExploreSearch)) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                Icon(imageVector = Icons.Default.Search, contentDescription = if (s.isArabic) "بحث" else "Rechercher", tint = Color.White, modifier = Modifier.size(19.dp))
+                Icon(imageVector = Icons.Default.Search, contentDescription = if (s.isArabic) "بحث" else "Rechercher", tint = Color.White, modifier = Modifier.size(18.dp))
             }
         }
     }
