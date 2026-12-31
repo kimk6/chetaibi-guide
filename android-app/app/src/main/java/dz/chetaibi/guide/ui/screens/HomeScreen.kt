@@ -71,6 +71,10 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -247,6 +251,7 @@ fun HomeScreen(
     var posterIndex by remember { mutableStateOf<Int?>(null) }
     var posterDialogList by remember { mutableStateOf<List<AnnouncementEntity>>(emptyList()) }
     var selectedNoticeEvent by remember { mutableStateOf<EventEntity?>(null) }
+    var showAlertsSheet by remember { mutableStateOf(false) }
     val unseenWeeklyAnnouncements = remember(weeklyAnnouncements, seenAnnouncementIds) {
         weeklyAnnouncements.filter { !seenAnnouncementIds.contains(it.id) }
     }
@@ -580,47 +585,37 @@ val pillBorderColor = Color.White.copy(alpha = 0.34f)
 val pillBgColor = if (isDark) Color(0xFF092238).copy(alpha = 0.56f) else Color(0xFF0B2C4A).copy(alpha = 0.38f)
 val pillTextColor = Color.White
 val pillDividerColor = Color.White.copy(alpha = 0.30f)
-val brandTitleShadow = Shadow(color = Color(0xFF02141F).copy(alpha = 0.40f), offset = Offset(0f, 1.5f), blurRadius = 7f)
+val brandTitleShadow = Shadow(color = Color(0xFF02141F).copy(alpha = 0.42f), offset = Offset(0f, 1.5f), blurRadius = 7f)
+val hasUnreadAlerts = unseenActiveEvents.isNotEmpty() || unseenAnnCount > 0
 val capsuleEntrance = remember { Animatable(0f) }
 LaunchedEffect(Unit) { capsuleEntrance.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) }
-val fixedCapsuleWidth = (screenW - 184.dp).coerceIn(148.dp, 162.dp)
-Row(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(start = 18.dp, end = 18.dp, top = 10.dp).align(Alignment.TopCenter).graphicsLayer { val p = capsuleEntrance.value; alpha = p; translationY = (1f - p) * (-8.dp.toPx()) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-    Text(text = if (s.isArabic) "شطايبي" else "Chétaïbi", style = MaterialTheme.typography.titleSmall.copy(fontSize = 20.5.sp, fontWeight = FontWeight.ExtraBold, shadow = brandTitleShadow), color = Color.White, maxLines = 1, softWrap = false)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Surface(color = pillBgColor, shape = RoundedCornerShape(999.dp), border = BorderStroke(0.85.dp, pillBorderColor), modifier = Modifier.width(fixedCapsuleWidth).height(36.dp).springClickable(scaleDown = 0.97f, pressAlpha = 0.90f) { val notice = activeHeroNotice; if (notice != null) notice.onClick() else onOpenWeather() }) {
-            AnimatedContent(targetState = activeHeroNotice?.key ?: "weather_mode", transitionSpec = { (fadeIn(tween(380, easing = FastOutSlowInEasing)) + slideInVertically(tween(380, easing = FastOutSlowInEasing)) { it / 2 }) togetherWith (fadeOut(tween(240, easing = FastOutSlowInEasing)) + slideOutVertically(tween(240, easing = FastOutSlowInEasing)) { -it / 2 }) }, modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp), label = "heroDynamicIslandBar") { _ ->
-                val notice = activeHeroNotice
-                if (notice != null) {
-                    Row(modifier = Modifier.fillMaxSize().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                        val noticeVec = when (notice.iconType.lowercase()) { "announcement" -> Icons.Rounded.Campaign; "urgent" -> Icons.Rounded.WarningAmber; "alert" -> Icons.Rounded.NotificationsActive; "event", "festival" -> Icons.Rounded.Event; "note", "heritage", "season" -> Icons.Rounded.AutoAwesome; else -> Icons.Rounded.Article }
-                        Box(modifier = Modifier.size(20.dp).clip(CircleShape).background(notice.accentColor.copy(alpha = 0.24f)).border(0.6.dp, notice.accentColor.copy(alpha = 0.48f), CircleShape), contentAlignment = Alignment.Center) { Icon(imageVector = noticeVec, contentDescription = null, tint = notice.accentColor, modifier = Modifier.size(12.5.dp)) }
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(text = notice.phrase, style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Bold), color = pillTextColor, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Icon(imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = pillTextColor.copy(alpha = 0.80f), modifier = Modifier.size(14.dp))
-                    }
-                } else {
-                    Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                        Box(modifier = Modifier.weight(1.42f), contentAlignment = Alignment.Center) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                HeroSeaWaveIcon(tint = seaStatusColor, seaLevel = seaLevel, modifier = Modifier.width(19.dp).height(14.dp))
-                                Text(text = seaStatusLabel, style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp), color = pillTextColor, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-                            }
-                        }
-                        Box(modifier = Modifier.width(0.85.dp).height(14.dp).clip(RoundedCornerShape(1.dp)).background(pillDividerColor))
-                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { Text(text = curWeather?.temperature?.let { "${it.roundToInt()}°" } ?: if (weatherLoading) "…" else "—°", style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.5.sp), color = pillTextColor, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
-                                HeroCapsuleWeatherIcon(code = weatherCode, isDay = curWeather?.isDay ?: true, isDarkPill = true, modifier = Modifier.size(18.dp))
-                            }
-                        }
-                    }
-                }
+Box(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 10.dp).align(Alignment.TopCenter).graphicsLayer { val p = capsuleEntrance.value; alpha = p; translationY = (1f - p) * (-8.dp.toPx()) }) {
+    Text(text = if (s.isArabic) "شطايبي" else "Chétaïbi", style = MaterialTheme.typography.titleSmall.copy(fontSize = 19.5.sp, fontWeight = FontWeight.ExtraBold, shadow = brandTitleShadow), color = Color.White, maxLines = 1, softWrap = false, modifier = Modifier.align(Alignment.CenterStart))
+    Surface(color = pillBgColor, shape = RoundedCornerShape(999.dp), border = BorderStroke(0.85.dp, pillBorderColor), modifier = Modifier.align(Alignment.Center).height(35.dp).springClickable(scaleDown = 0.97f, pressAlpha = 0.90f, onClick = onOpenWeather)) {
+        Row(modifier = Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                HeroCapsuleWeatherIcon(code = weatherCode, isDay = curWeather?.isDay ?: true, isDarkPill = true, modifier = Modifier.size(17.dp))
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { Text(text = curWeather?.temperature?.let { "${it.roundToInt()}°" } ?: if (weatherLoading) "…" else "—°", style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp), color = pillTextColor, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Box(modifier = Modifier.width(0.85.dp).height(13.dp).clip(RoundedCornerShape(1.dp)).background(pillDividerColor))
+            Spacer(modifier = Modifier.width(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(text = seaStatusLabel, style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp), color = pillTextColor, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                HeroSeaWaveIcon(tint = seaStatusColor, seaLevel = seaLevel, modifier = Modifier.width(18.dp).height(13.dp))
             }
         }
-        Surface(color = pillBgColor, shape = CircleShape, border = BorderStroke(0.85.dp, pillBorderColor), modifier = Modifier.size(36.dp).springClickable(scaleDown = 0.92f, pressAlpha = 0.88f, onClick = onOpenExploreSearch)) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                Icon(imageVector = Icons.Default.Search, contentDescription = if (s.isArabic) "بحث" else "Rechercher", tint = Color.White, modifier = Modifier.size(18.dp))
+    }
+    Row(modifier = Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(modifier = Modifier.size(32.dp).springClickable(scaleDown = 0.88f, pressAlpha = 0.78f, onClick = onOpenExploreSearch), contentAlignment = Alignment.Center) {
+            Icon(imageVector = Icons.Default.Search, contentDescription = null, tint = Color(0xFF02141F).copy(alpha = 0.38f), modifier = Modifier.offset(y = 1.dp).size(22.dp))
+            Icon(imageVector = Icons.Default.Search, contentDescription = if (s.isArabic) "بحث" else "Rechercher", tint = Color.White, modifier = Modifier.size(22.dp))
+        }
+        Box(modifier = Modifier.size(32.dp).springClickable(scaleDown = 0.88f, pressAlpha = 0.78f) { showAlertsSheet = true }, contentAlignment = Alignment.Center) {
+            Icon(imageVector = Icons.Outlined.Notifications, contentDescription = null, tint = Color(0xFF02141F).copy(alpha = 0.38f), modifier = Modifier.offset(y = 1.dp).size(22.dp))
+            Icon(imageVector = Icons.Outlined.Notifications, contentDescription = if (s.isArabic) "التنبيهات" else "Alertes", tint = Color.White, modifier = Modifier.size(22.dp))
+            if (hasUnreadAlerts) {
+                Box(modifier = Modifier.align(Alignment.TopEnd).offset(x = (-4).dp, y = 4.dp).size(8.dp).clip(CircleShape).background(Color(0xFFEF4444)).border(1.2.dp, Color.White.copy(alpha = 0.92f), CircleShape))
             }
         }
     }
@@ -845,6 +840,30 @@ if (hasSlideText) { Box(modifier = Modifier.align(Alignment.BottomCenter).fillMa
             onDismiss = { selectedNoticeEvent = null },
         )
     }
+    if (showAlertsSheet) {
+        HomeAlertsBottomSheet(
+            events = activeEvents,
+            announcements = weeklyAnnouncements,
+            seenEventIds = seenEventIds,
+            seenAnnouncementIds = seenAnnouncementIds,
+            isArabic = s.isArabic,
+            onOpenEvent = { evt ->
+                showAlertsSheet = false
+                onEventSeen(evt.id)
+                selectedNoticeEvent = evt
+            },
+            onOpenAnnouncement = { idx ->
+                showAlertsSheet = false
+                posterDialogList = weeklyAnnouncements
+                posterIndex = idx
+            },
+            onOpenArchive = {
+                showAlertsSheet = false
+                onOpenAnnouncementsArchive()
+            },
+            onDismiss = { showAlertsSheet = false },
+        )
+    }
 }
 
 @Composable private fun HeroCapsuleWeatherIcon(code: Int, isDay: Boolean, isDarkPill: Boolean, modifier: Modifier = Modifier) { val anim = rememberInfiniteTransition(label = "heroWeatherAnim"); val sunAngle by anim.animateFloat(0f, (2f * PI).toFloat(), infiniteRepeatable(tween(36000, easing = LinearEasing), RepeatMode.Restart), label = "sunRot"); val cloudDrift by anim.animateFloat(-1f, 1f, infiniteRepeatable(tween(5200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "cloudFlt"); val rainCycle by anim.animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Restart), label = "rainFl"); val flashCycle by anim.animateFloat(0f, 1f, infiniteRepeatable(tween(3400, easing = LinearEasing), RepeatMode.Restart), label = "flash"); val cloudTop = if (isDarkPill) Color(0xFFF1F7FF) else Color(0xFF9AC5E8); val cloudBot = if (isDarkPill) Color(0xFFB5D4F0) else Color(0xFF6B9FCE); val sunIn = Color(0xFFFDE047); val sunOut = Color(0xFFF59E0B); val rainCol = if (isDarkPill) Color(0xFF38BDF8) else Color(0xFF0EA5E9); val bgCol = if (isDarkPill) Color(0xFF0E1F2D) else Color.White; val isClear = code == 0; val isPartly = code in 1..2; val isFog = code in 45..48; val isThunder = code in 95..99; val isRain = code in 51..67 || code in 80..82 || isThunder; Canvas(modifier = modifier) { val w = size.width; val h = size.height; val dxCloud = cloudDrift * w * 0.045f; if (isClear || isPartly) { val cx = if (isClear) w * 0.50f else w * 0.34f; val cy = if (isClear) h * 0.50f else h * 0.35f; val r = if (isClear) w * 0.23f else w * 0.175f; if (isDay) { drawCircle(sunOut.copy(alpha = 0.20f + 0.08f * kotlin.math.abs(cloudDrift)), r * 1.48f, Offset(cx, cy)); drawCircle(Brush.radialGradient(listOf(sunIn, sunOut), Offset(cx - r * 0.2f, cy - r * 0.2f), r * 1.4f), r, Offset(cx, cy)); val inner = r * 1.32f; val outer = if (isClear) r * 1.84f else r * 1.70f; for (i in 0 until 8) { val a = i * PI / 4.0 + sunAngle; val ux = kotlin.math.cos(a).toFloat(); val uy = sin(a).toFloat(); drawLine(sunOut, Offset(cx + ux * inner, cy + uy * inner), Offset(cx + ux * outer, cy + uy * outer), w * 0.075f, StrokeCap.Round) } } else { drawCircle(Color(0xFFFCD34D), r * 1.25f, Offset(cx, cy)); drawCircle(bgCol, r * 0.98f, Offset(cx + r * 0.44f, cy - r * 0.34f)); drawCircle(Color(0xFFFDE68A).copy(alpha = 0.45f + 0.55f * kotlin.math.abs(cloudDrift)), w * 0.055f, Offset(w * 0.78f, h * 0.24f)) } }; if (!isClear) { val top = when { isRain -> h * 0.12f; isFog -> h * 0.16f; else -> h * 0.24f }; val cp = Path().apply { moveTo(w * 0.22f + dxCloud, top + h * 0.46f); cubicTo(w * 0.06f + dxCloud, top + h * 0.46f, w * 0.06f + dxCloud, top + h * 0.20f, w * 0.26f + dxCloud, top + h * 0.20f); cubicTo(w * 0.30f + dxCloud, top + h * 0.01f, w * 0.58f + dxCloud, top + h * 0.00f, w * 0.65f + dxCloud, top + h * 0.17f); cubicTo(w * 0.88f + dxCloud, top + h * 0.15f, w * 0.93f + dxCloud, top + h * 0.46f, w * 0.77f + dxCloud, top + h * 0.46f); close() }; drawPath(cp, Brush.verticalGradient(listOf(cloudTop, cloudBot), top, top + h * 0.48f)) }; if (isFog) { val ms = cloudDrift * w * 0.06f; drawLine(cloudBot.copy(alpha = 0.75f), Offset(w * 0.18f + ms, h * 0.74f), Offset(w * 0.82f + ms, h * 0.74f), w * 0.08f, StrokeCap.Round); drawLine(cloudTop.copy(alpha = 0.85f), Offset(w * 0.28f - ms, h * 0.88f), Offset(w * 0.72f - ms, h * 0.88f), w * 0.075f, StrokeCap.Round) }; if (isRain && !isThunder) { listOf(Triple(0.32f, 0f, 0.66f), Triple(0.52f, 0.33f, 0.68f), Triple(0.71f, 0.66f, 0.66f)).forEach { (xf, po, yb) -> val t = (rainCycle + po) % 1f; val da = if (t < 0.75f) 1f else (1f - (t - 0.75f) / 0.25f); val y0 = h * yb + t * h * 0.16f; val x0 = w * xf - t * w * 0.04f; drawLine(rainCol.copy(alpha = da.coerceIn(0f, 1f)), Offset(x0, y0), Offset(x0 - w * 0.05f, y0 + h * 0.13f), w * 0.08f, StrokeCap.Round) } }; if (isThunder) { val ba = if (flashCycle in 0.08f..0.24f || flashCycle in 0.32f..0.42f) 1f else 0.55f; val bolt = Path().apply { moveTo(w * 0.54f, h * 0.55f); lineTo(w * 0.40f, h * 0.74f); lineTo(w * 0.52f, h * 0.74f); lineTo(w * 0.45f, h * 0.95f); lineTo(w * 0.64f, h * 0.68f); lineTo(w * 0.52f, h * 0.68f); close() }; drawPath(bolt, sunOut.copy(alpha = ba)) } } }
@@ -1035,3 +1054,178 @@ private fun SquircleShortcutItem(
     }
 }
 private data class HeroSlideItem(val id: String, val imageUrl: String, val fallbackKey: String, val title: String, val subtitle: String, val ctaLabel: String = "", val ctaTarget: String = "")
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomeAlertsBottomSheet(
+    events: List<EventEntity>,
+    announcements: List<AnnouncementEntity>,
+    seenEventIds: Set<String>,
+    seenAnnouncementIds: Set<String>,
+    isArabic: Boolean,
+    onOpenEvent: (EventEntity) -> Unit,
+    onOpenAnnouncement: (Int) -> Unit,
+    onOpenArchive: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val palette = LocalChetaibiPalette.current
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = if (isDark) Color(0xFF0C1D2A) else Color.White,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (isArabic) "التنبيهات والإعلانات" else "Alertes et annonces",
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.ExtraBold),
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                if (announcements.isNotEmpty()) {
+                    Text(
+                        text = if (isArabic) "الأرشيف" else "Archives",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = palette.primary,
+                        modifier = Modifier.springClickable(scaleDown = 0.94f, pressAlpha = 0.78f, onClick = onOpenArchive),
+                    )
+                }
+            }
+            if (events.isEmpty() && announcements.isEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier.size(48.dp).clip(CircleShape).background(palette.primary.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(imageVector = Icons.Outlined.Notifications, contentDescription = null, tint = palette.primary, modifier = Modifier.size(24.dp))
+                    }
+                    Text(
+                        text = if (isArabic) "لا توجد تنبيهات جديدة حالياً" else "Aucune alerte pour le moment",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    Text(
+                        text = if (isArabic) "ستظهر هنا إعلانات البلدية والتنبيهات المهمة فور صدورها" else "Les avis communaux et alertes apparaîtront ici",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            } else {
+                events.forEach { evt ->
+                    val isUnseen = !seenEventIds.contains(evt.id)
+                    val accent = when (evt.eventType.lowercase()) {
+                        "urgent" -> Color(0xFFEF4444)
+                        "alert" -> Color(0xFFF59E0B)
+                        "event", "festival" -> Color(0xFF10B981)
+                        else -> palette.primary
+                    }
+                    val iconVec = when (evt.eventType.lowercase()) {
+                        "urgent" -> Icons.Rounded.WarningAmber
+                        "alert" -> Icons.Rounded.NotificationsActive
+                        "event", "festival" -> Icons.Rounded.Event
+                        "note", "heritage", "season" -> Icons.Rounded.AutoAwesome
+                        else -> Icons.Rounded.Article
+                    }
+                    Surface(
+                        color = if (isDark) Color.White.copy(alpha = 0.06f) else Color(0xFFF6FAFC),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, if (isUnseen) accent.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                        modifier = Modifier.fillMaxWidth().springClickable(scaleDown = 0.98f, pressAlpha = 0.90f) { onOpenEvent(evt) },
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier.size(38.dp).clip(CircleShape).background(accent.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(imageVector = iconVec, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                            }
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = if (isArabic) evt.titleAr else evt.titleFr.ifBlank { evt.titleAr },
+                                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp, fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                val sub = if (isArabic) evt.descriptionAr else evt.descriptionFr.ifBlank { evt.descriptionAr }
+                                if (sub.isNotBlank()) {
+                                    Text(
+                                        text = sub,
+                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            if (isUnseen) {
+                                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(accent))
+                            }
+                        }
+                    }
+                }
+                announcements.take(5).forEachIndexed { idx, ann ->
+                    val isUnseen = !seenAnnouncementIds.contains(ann.id)
+                    val accent = Color(0xFFF97316)
+                    Surface(
+                        color = if (isDark) Color.White.copy(alpha = 0.06f) else Color(0xFFF6FAFC),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, if (isUnseen) accent.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                        modifier = Modifier.fillMaxWidth().springClickable(scaleDown = 0.98f, pressAlpha = 0.90f) { onOpenAnnouncement(idx) },
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier.size(38.dp).clip(CircleShape).background(accent.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(imageVector = Icons.Rounded.Campaign, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                            }
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = if (isArabic) ann.titleAr else ann.titleFr.ifBlank { ann.titleAr },
+                                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp, fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = if (isArabic) "إعلان من البلدية" else "Annonce communale",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            if (isUnseen) {
+                                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(accent))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
