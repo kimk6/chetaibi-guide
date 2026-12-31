@@ -877,7 +877,6 @@ export default function App() {
       <div className="login-shell">
         <div className="login-card">
           <div className="login-hero">
-            <div className="login-brand-pill" aria-hidden="true">ش</div>
             <h1>{t.brandTitle}</h1>
             <p>{t.brandSubtitle}</p>
           </div>
@@ -929,7 +928,7 @@ export default function App() {
     places_hub: 'الأماكن والخدمات',
     media_hub: 'الواجهة والأخبار',
     muni_hub: 'البلدية والتراث',
-    community_hub: 'المجتمع والإدارة',
+    community_hub: 'الإدارة',
   };
 
   const navItems: { id: Hub; label: string; icon: JSX.Element; badge?: number }[] = [
@@ -951,7 +950,6 @@ export default function App() {
       {/* Sleek Desktop Slim Rail */}
       <aside className="desktop-rail" aria-label="التنقل الرئيسي">
         <div className="rail-brand">
-          <div className="topbar-logo" style={{ display: 'grid' }} aria-hidden="true">ش</div>
           <div className="rail-brand-text">
             <strong>{t.brandTitle}</strong>
             <span>{t.brandSubtitle}</span>
@@ -988,7 +986,6 @@ export default function App() {
       <div className="workspace-column">
         <header className="topbar">
           <div className="topbar-brand">
-            <div className="topbar-logo" aria-hidden="true">ش</div>
             <div className="topbar-title-wrap">
               <h1 className="topbar-title">{hubTitle[hub]}</h1>
             </div>
@@ -1041,9 +1038,6 @@ export default function App() {
               <section className="home-header-card">
                 <div>
                   <h2 className="home-greeting">أهلاً، {user.full_name}</h2>
-                  <p className="home-sub">
-                    {stats?.sync ? `آخر مزامنة للنسخة #${stats.sync.global_version}` : 'لوحة إدارة محتوى دليل شطايبي'}
-                  </p>
                 </div>
                 {totalAttention > 0 ? (
                   <button
@@ -1630,7 +1624,7 @@ export default function App() {
           {/* ==================== 5. COMMUNITY & ADMIN HUB ==================== */}
           {hub === 'community_hub' && (
             <div className="section-stack">
-              <div className="hub-subtabs" role="tablist" aria-label="أقسام المجتمع والإدارة">
+              <div className="hub-subtabs" role="tablist" aria-label="أقسام الإدارة">
                 <button type="button" className={`subtab-pill ${communitySub === 'reports' ? 'active' : ''}`} onClick={() => setCommunitySub('reports')}>
                   <span>البلاغات</span>
                   {openReportsList.length > 0 && <span className="subtab-badge">{openReportsList.length}</span>}
