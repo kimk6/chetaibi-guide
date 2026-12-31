@@ -1168,7 +1168,7 @@ private fun HomeAlertsBottomSheet(
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                val sub = if (isArabic) evt.descriptionAr else evt.descriptionFr.ifBlank { evt.descriptionAr }
+                                val sub = if (isArabic) evt.bodyAr else evt.bodyFr.ifBlank { evt.bodyAr }
                                 if (sub.isNotBlank()) {
                                     Text(
                                         text = sub,
