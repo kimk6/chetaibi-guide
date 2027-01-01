@@ -90,6 +90,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -513,7 +514,7 @@ fun HomeScreen(
         val sheetOverlap: Dp = 24.dp
         val shortcutTileSize = if (screenH < 720.dp) 54.dp else 60.dp
         val featuredCardWidth: Dp = ((screenW - 40.dp - 12.dp) / 2.12f).coerceIn(148.dp, 212.dp)
-        val featuredCardHeight: Dp = (screenH * 0.235f).coerceIn(176.dp, 214.dp)
+        val featuredCardHeight: Dp = (screenH - heroHeight - shortcutTileSize - 210.dp).coerceIn(188.dp, 272.dp)
                 val heroSlides = remember(heroMoodImages, places, s.isArabic) {
             val adminSlides = heroMoodImages.filter { it.isPublished && it.imageUrl.isNotBlank() }.sortedBy { it.sortOrder }.map { item ->
                 val t = if (s.isArabic) item.captionAr.trim() else item.captionFr.trim().ifBlank { item.captionAr.trim() }
@@ -608,7 +609,7 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(heroHeight).graphicsLayer { clip = true }
-                        .background(Brush.linearGradient(palette.heroGradient))
+                        .background(Color(0xFF031826))
                         .pointerInput(heroSlides.size) {
                             if (false && heroSlides.size > 1) {
                                 var dragTotal = 0f
@@ -629,7 +630,7 @@ fun HomeScreen(
                         AnimatedContent(
                             targetState = activeHeroSlide.id,
                             transitionSpec = { fadeIn(tween(750, easing = FastOutSlowInEasing)) togetherWith fadeOut(tween(650, easing = FastOutSlowInEasing)) },
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxWidth().height(heroHeight * 0.84f).align(Alignment.TopCenter),
                             label = "heroSlidePhoto",
                         ) { _ ->
                             PlaceMediaImage(
@@ -637,7 +638,7 @@ fun HomeScreen(
                                 fallbackKey = activeHeroSlide.fallbackKey,
                                 serverApiBase = serverApiBase,
                                 contentDescription = activeHeroSlide.title.ifBlank { if (s.isArabic) "دليل شطايبي" else "Guide Chétaïbi" },
-                                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.08f; scaleY = 1.08f; translationY = -12.dp.toPx() }, alignment = androidx.compose.ui.BiasAlignment(0f, -0.35f),
+                                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.04f; scaleY = 1.04f; translationY = -6.dp.toPx() }, alignment = androidx.compose.ui.BiasAlignment(0f, -0.35f),
                             )
                         }
                     }
@@ -647,11 +648,13 @@ fun HomeScreen(
                             .matchParentSize()
                             .background(
                                 Brush.verticalGradient(
-                                    0.0f to Color(0xFF031D2B).copy(alpha = 0.34f),
-                                    0.22f to Color.Transparent,
-                                    0.40f to Color.Transparent, 0.58f to Color(0xFF031826).copy(alpha = 0.34f),
-                                    0.76f to Color(0xFF02141F).copy(alpha = 0.72f),
-                                    1.0f to Color(0xFF02141F).copy(alpha = 0.92f),
+                                    0.0f to Color(0xFF031D2B).copy(alpha = 0.30f),
+                                    0.20f to Color.Transparent,
+                                    0.48f to Color.Transparent,
+                                    0.64f to Color(0xFF031826).copy(alpha = 0.45f),
+                                    0.78f to Color(0xFF031826).copy(alpha = 0.94f),
+                                    0.84f to Color(0xFF031826),
+                                    1.0f to Color(0xFF031826),
                                 )
                             ),
                     )
@@ -708,7 +711,7 @@ fun HomeScreen(
                                     tint = Color.White.copy(alpha = 0.92f),
                                     modifier = Modifier.size(18.dp),
                                 )
-                                val searchHints = if (s.isArabic) listOf("ابحث عن شاطئ...", "ابحث عن معلم...", "ابحث عن خدمة...") else listOf("Rechercher une plage...", "Rechercher un site...", "Rechercher un service..."); var searchHintIdx by remember { mutableIntStateOf(0) }; LaunchedEffect(Unit) { while (true) { delay(3400); searchHintIdx = (searchHintIdx + 1) % searchHints.size } }; AnimatedContent(targetState = searchHints[searchHintIdx], transitionSpec = { (fadeIn(tween(380)) + slideInVertically(tween(380)) { it / 2 }) togetherWith (fadeOut(tween(260)) + slideOutVertically(tween(260)) { -it / 2 }) }, label = "searchHintCycle") { hint -> Text(text = hint, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium, platformStyle = PlatformTextStyle(includeFontPadding = false)), color = Color.White.copy(alpha = 0.88f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                val searchHints = if (s.isArabic) listOf("ابحث عن شاطئ...", "ابحث عن معلم...", "ابحث عن خدمة...") else listOf("Rechercher une plage...", "Rechercher un site...", "Rechercher un service..."); var searchHintIdx by remember { mutableIntStateOf(0) }; val hintReveal = remember { Animatable(0f) }; val hintExitAlpha = remember { Animatable(1f) }; LaunchedEffect(s.isArabic) { searchHintIdx = 0; while (true) { hintExitAlpha.snapTo(1f); hintReveal.snapTo(0f); hintReveal.animateTo(1f, tween(durationMillis = 1200, easing = FastOutSlowInEasing)); delay(5600); hintExitAlpha.animateTo(0f, tween(durationMillis = 480, easing = LinearEasing)); searchHintIdx = (searchHintIdx + 1) % searchHints.size } }; Text(text = searchHints[searchHintIdx], style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium, platformStyle = PlatformTextStyle(includeFontPadding = false)), color = Color.White.copy(alpha = 0.88f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen; alpha = hintExitAlpha.value }.drawWithContent { drawContent(); val p = hintReveal.value; val w = size.width; if (w > 0f && p < 1f) { val brush = if (s.isArabic) Brush.horizontalGradient(colors = listOf(Color.Transparent, Color.Black), startX = (1f - p * 1.28f) * w, endX = (1.28f - p * 1.28f) * w) else Brush.horizontalGradient(colors = listOf(Color.Black, Color.Transparent), startX = (p * 1.28f - 0.28f) * w, endX = (p * 1.28f) * w); drawRect(brush = brush, blendMode = androidx.compose.ui.graphics.BlendMode.DstIn) } })
                             }
                         }
 
@@ -1097,12 +1100,7 @@ private fun SquircleShortcutItem(
                     .size(tileSize)
                     .then(
                         if (!onHero && !isDark) {
-                            Modifier.shadow(
-                                elevation = 6.dp,
-                                shape = RoundedCornerShape(18.dp),
-                                ambientColor = Color(0xFF0F293A).copy(alpha = 0.14f),
-                                spotColor = Color(0xFF0F293A).copy(alpha = 0.22f),
-                            )
+                            Modifier.shadow(elevation = 8.dp, shape = RoundedCornerShape(18.dp), ambientColor = Color(0xFF0B2233).copy(alpha = 0.36f), spotColor = Color(0xFF0B2233).copy(alpha = 0.56f))
                         } else Modifier
                     )
                     .clip(RoundedCornerShape(18.dp))
