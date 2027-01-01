@@ -509,11 +509,11 @@ fun HomeScreen(
     ) {
         val screenW = maxWidth
         val screenH = maxHeight
-        val heroHeight: Dp = (screenH * 0.415f).coerceIn(294.dp, 364.dp)
-        val sheetOverlap: Dp = 18.dp
-        val shortcutTileSize = if (screenH < 720.dp) 48.dp else 54.dp
+        val heroHeight: Dp = (screenH * 0.405f).coerceIn(290.dp, 358.dp)
+        val sheetOverlap: Dp = 24.dp
+        val shortcutTileSize = if (screenH < 720.dp) 54.dp else 60.dp
         val featuredCardWidth: Dp = ((screenW - 40.dp - 12.dp) / 2.12f).coerceIn(148.dp, 212.dp)
-        val featuredCardHeight: Dp = (screenH * 0.292f).coerceIn(210.dp, 256.dp)
+        val featuredCardHeight: Dp = (screenH * 0.29f).coerceIn(210.dp, 254.dp)
                 val heroSlides = remember(heroMoodImages, places, s.isArabic) {
             val adminSlides = heroMoodImages.filter { it.isPublished && it.imageUrl.isNotBlank() }.sortedBy { it.sortOrder }.map { item ->
                 val t = if (s.isArabic) item.captionAr.trim() else item.captionFr.trim().ifBlank { item.captionAr.trim() }
@@ -757,311 +757,13 @@ fun HomeScreen(
                         }
                     }
 
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, bottom = sheetOverlap + 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        SquircleShortcutItem(
-                            label = if (s.isArabic) "الخريطة" else "Carte",
-                            accent = palette.primary,
-                            tileSize = shortcutTileSize,
-                            badgeCount = 0,
-                            isDark = isDark,
-                            onHero = true,
-                            onClick = onOpenMap,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            DuotoneMapIcon(primary = palette.primary, accent = palette.accent, modifier = Modifier.size(30.dp))
-                        }
-
-                        SquircleShortcutItem(
-                            label = if (s.isArabic) "السياحة" else "Tourisme",
-                            accent = palette.accent,
-                            tileSize = shortcutTileSize,
-                            badgeCount = 0,
-                            isDark = isDark,
-                            onHero = true,
-                            onClick = onOpenRoutes,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            DuotoneTourismIcon(primary = palette.primary, accent = palette.accent, modifier = Modifier.size(34.dp))
-                        }
-
-                        SquircleShortcutItem(
-                            label = if (s.isArabic) "الدليل" else "Annuaire",
-                            accent = palette.secondary,
-                            tileSize = shortcutTileSize,
-                            badgeCount = 0,
-                            isDark = isDark,
-                            onHero = true,
-                            onClick = onOpenDirectory,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            DuotoneDirectoryIcon(primary = palette.primary, accent = palette.secondary, modifier = Modifier.size(29.dp))
-                        }
-
-                        SquircleShortcutItem(
-                            label = if (s.isArabic) "الذاكرة" else "Mémoire",
-                            accent = Color(0xFFF59E0B),
-                            tileSize = shortcutTileSize,
-                            badgeCount = 0,
-                            isDark = isDark,
-                            onHero = true,
-                            onClick = { onOpenMunicipality(3) },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            DuotoneMemoryIcon(primary = Color(0xFFF59E0B), accent = Color(0xFFD97706), modifier = Modifier.size(30.dp))
-                        }
-                    }
+                    val waveValText = if (marWeather != null) { val f = String.format(java.util.Locale.US, "%.1f", displayWaveHeight); if (s.isArabic) "موج $f م" else "${f}m" } else if (s.isArabic) "موج —" else "—"; val windValText = if (curWeather != null) { val w = windSpeed.roundToInt(); if (s.isArabic) "$w كم/س" else "$w km/h" } else "—"; val humidityValText = curWeather?.humidity?.let { if (s.isArabic) "رطوبة\u00A0\u2009$it%" else "$it%" } ?: if (s.isArabic) "رطوبة —" else "—"; val glassShape = RoundedCornerShape(20.dp); val noPad = PlatformTextStyle(includeFontPadding = false); Surface(color = Color(0xFF061B2A).copy(alpha = 0.56f), shape = glassShape, border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)), modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = sheetOverlap + 12.dp).springClickable(scaleDown = 0.99f, pressAlpha = 0.92f, onClick = onOpenWeather)) { Column(modifier = Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.02f))))) { Row(modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 7.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) { Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) { HeroCapsuleWeatherIcon(code = weatherCode, isDay = curWeather?.isDay ?: true, isDarkPill = true, modifier = Modifier.size(24.dp)); Spacer(modifier = Modifier.width(6.dp)); CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { Text(text = curWeather?.temperature?.let { "${it.roundToInt()}°" } ?: if (weatherLoading) "…" else "—°", style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp, lineHeight = 20.sp, fontWeight = FontWeight.ExtraBold, platformStyle = noPad), color = Color.White, maxLines = 1, softWrap = false) }; Spacer(modifier = Modifier.width(6.dp)); Text(text = weatherShortLabel, style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, platformStyle = noPad), color = Color.White.copy(alpha = 0.92f), maxLines = 1, overflow = TextOverflow.Ellipsis) }; Box(modifier = Modifier.width(1.dp).height(18.dp).background(Color.White.copy(alpha = 0.24f))); Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) { HeroSeaWaveIcon(tint = Color(0xFF38BDF8), seaLevel = seaLevel, modifier = Modifier.width(24.dp).height(16.dp)); Spacer(modifier = Modifier.width(6.dp)); SeaStatusIndicator(color = seaIndicatorColor, isSummer = isSummerSeason); Spacer(modifier = Modifier.width(6.dp)); Text(text = seaStatusLabel, style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp, lineHeight = 16.sp, fontWeight = FontWeight.ExtraBold, platformStyle = noPad), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis) } }; Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(0.75.dp).background(Color.White.copy(alpha = 0.18f))); Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { MiniHumidityIcon(tint = Color(0xFF7DD3FC), modifier = Modifier.size(13.dp)); Text(text = humidityValText, style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, platformStyle = noPad), color = Color.White.copy(alpha = 0.92f), maxLines = 1, softWrap = false) }; Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { MiniWindIcon(tint = Color(0xFF5EEAD4), modifier = Modifier.size(13.dp)); Text(text = windValText, style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, platformStyle = noPad), color = Color.White.copy(alpha = 0.92f), maxLines = 1, softWrap = false) }; Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { MiniWaveHeightIcon(tint = Color(0xFF38BDF8), modifier = Modifier.size(13.dp)); Text(text = waveValText, style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, platformStyle = noPad), color = Color.White.copy(alpha = 0.92f), maxLines = 1, softWrap = false) }; Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { MiniSunEventIcon(isSunset = showSunset, modifier = Modifier.size(14.5.dp)); Text(text = "$sunEventLabel $sunEventTime", style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, platformStyle = noPad), color = Color.White.copy(alpha = 0.92f), maxLines = 1, softWrap = false) } } } }; Canvas(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(sheetOverlap)) { val w = size.width; val h = size.height; val steps = 56; fun wavePath(base: Float, amp: Float, phase: Double) = Path().apply { moveTo(0f, h + 2f); for (i in 0..steps) { val t = i.toFloat() / steps; lineTo(t * w, h * base + sin(t * PI * 2.0 + phase).toFloat() * (h * amp)) }; lineTo(w, h + 2f); close() }; drawPath(wavePath(0.34f, 0.15f, wavePhase.toDouble()), if (isDark) Color(0xFF38BDF8).copy(alpha = 0.20f) else Color(0xFF38BDF8).copy(alpha = 0.24f)); drawPath(wavePath(0.54f, 0.13f, -wavePhase.toDouble() + 1.8), if (isDark) Color(0xFF1A3A4F).copy(alpha = 0.62f) else Color.White.copy(alpha = 0.68f)); drawPath(wavePath(0.74f, 0.11f, wavePhase.toDouble() + 3.4), canvasBg) }
                 }
 
-                val stripShape = RoundedCornerShape(20.dp)
-                val stripBg = if (isDark) Color(0xFF102433) else Color.White
-                val stripDivider = if (isDark) Color.White.copy(alpha = 0.13f) else Color(0xFFDCE4EE)
-                val stripBottomBorder = if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFFD5DFE9)
-                val metricTextColor = if (isDark) Color.White.copy(alpha = 0.90f) else Color(0xFF334155)
-                val waveValText = if (marWeather != null) {
-                    val f = String.format(java.util.Locale.US, "%.1f", displayWaveHeight)
-                    if (s.isArabic) "موج $f م" else "${f}m"
-                } else if (s.isArabic) "موج —" else "—"
-                val windValText = if (curWeather != null) {
-                    val w = windSpeed.roundToInt()
-                    if (s.isArabic) "$w كم/س" else "$w km/h"
-                } else "—"
-                val humidityValText = curWeather?.humidity?.let {
-                    if (s.isArabic) "رطوبة\u00A0\u2009$it%" else "$it%"
-                } ?: if (s.isArabic) "رطوبة —" else "—"
-
-                Surface(
-                    color = stripBg,
-                    shape = stripShape, border = if (isDark) BorderStroke(0.75.dp, Color.White.copy(alpha = 0.09f)) else BorderStroke(0.85.dp, Color(0xFFCBD8E6)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = heroHeight - sheetOverlap)
-                        .shadow(
-                            elevation = if (isDark) 0.dp else 14.dp,
-                            shape = stripShape,
-                            ambientColor = Color(0xFF0A2A38).copy(alpha = 0.34f),
-                            spotColor = Color(0xFF0A2A38).copy(alpha = 0.42f),
-                        )
-                        .springClickable(scaleDown = 0.99f, pressAlpha = 0.95f, onClick = onOpenWeather),
-                ) {
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        if (false) Canvas(modifier = Modifier.matchParentSize()) {
-                            val w = size.width
-                            val h = size.height
-                            val steps = 48
-                            val waveColorA = if (isDark) Color(0xFF38BDF8).copy(alpha = 0.075f) else Color(0xFF0EA5E9).copy(alpha = 0.055f)
-                            val waveColorB = if (isDark) Color(0xFF2DD4BF).copy(alpha = 0.055f) else Color(0xFF06B6D4).copy(alpha = 0.042f)
-                            val pA = Path().apply {
-                                moveTo(0f, h)
-                                for (i in 0..steps) {
-                                    val t = i.toFloat() / steps
-                                    val x = t * w
-                                    val y = h * 0.56f + sin(t * PI * 1.9 + wavePhase).toFloat() * (h * 0.16f)
-                                    lineTo(x, y)
-                                }
-                                lineTo(w, h)
-                                close()
-                            }
-                            drawPath(pA, Brush.horizontalGradient(listOf(waveColorA, waveColorB, waveColorA)))
-                            val pB = Path().apply {
-                                moveTo(0f, h)
-                                for (i in 0..steps) {
-                                    val t = i.toFloat() / steps
-                                    val x = t * w
-                                    val y = h * 0.72f + sin(t * PI * 2.3 - wavePhase + 1.4).toFloat() * (h * 0.12f)
-                                    lineTo(x, y)
-                                }
-                                lineTo(w, h)
-                                close()
-                            }
-                            drawPath(pB, Brush.horizontalGradient(listOf(waveColorB, waveColorA, waveColorB)))
-                        }
-
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(Brush.verticalGradient(if (isDark) listOf(Color(0xFF15344A), stripBg) else listOf(Color(0xFFDFF2FE), Color.White))).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 5.5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Row(
-                                    modifier = Modifier.weight(1f),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center,
-                                ) {
-                                    HeroCapsuleWeatherIcon(
-                                        code = weatherCode,
-                                        isDay = curWeather?.isDay ?: true,
-                                        isDarkPill = isDark,
-                                        modifier = Modifier.size(24.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(7.dp))
-                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                        Text(
-                                            text = curWeather?.temperature?.let { "${it.roundToInt()}°" } ?: if (weatherLoading) "…" else "—°",
-                                            style = MaterialTheme.typography.titleMedium.copy(
-                                                fontSize = 19.sp,
-                                                lineHeight = 20.sp,
-                                                fontWeight = FontWeight.ExtraBold, platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                            ),
-                                            color = MaterialTheme.colorScheme.onBackground,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = weatherShortLabel,
-                                        style = MaterialTheme.typography.titleSmall.copy(
-                                            fontSize = 13.5.sp,
-                                            lineHeight = 16.sp,
-                                            fontWeight = FontWeight.Bold, platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                        ),
-                                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.88f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-
-                                Box(
-                                    modifier = Modifier
-                                        .width(1.dp)
-                                        .height(17.dp)
-                                        .background(if (isDark) Color.White.copy(alpha = 0.18f) else Color(0xFFC2D4E4)),
-                                )
-
-                                Row(
-                                    modifier = Modifier.weight(1f),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center,
-                                ) {
-                                    HeroSeaWaveIcon(
-                                        tint = seaWaveTint,
-                                        seaLevel = seaLevel,
-                                        modifier = Modifier.width(24.dp).height(16.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(7.dp))
-                                    SeaStatusIndicator(
-                                        color = seaIndicatorColor,
-                                        isSummer = isSummerSeason,
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = seaStatusLabel,
-                                        style = MaterialTheme.typography.titleSmall.copy(
-                                            fontSize = 13.5.sp,
-                                            lineHeight = 16.sp,
-                                            fontWeight = FontWeight.ExtraBold, platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                        ),
-                                        color = MaterialTheme.colorScheme.onBackground,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp)
-                                    .height(0.85.dp)
-                                    .background(stripDivider),
-                            )
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 5.5.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    MiniHumidityIcon(tint = Color(0xFF38BDF8), modifier = Modifier.size(13.5.dp))
-                                    Text(
-                                        text = humidityValText,
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.SemiBold, lineHeight = 14.sp, platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                        ),
-                                        color = metricTextColor,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                    )
-                                }
-
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    MiniWindIcon(tint = Color(0xFF0D9488), modifier = Modifier.size(13.5.dp))
-                                    Text(
-                                        text = windValText,
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.SemiBold, lineHeight = 14.sp, platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                        ),
-                                        color = metricTextColor,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                    )
-                                }
-
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    MiniWaveHeightIcon(tint = Color(0xFF0EA5E9), modifier = Modifier.size(13.5.dp))
-                                    Text(
-                                        text = waveValText,
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.SemiBold, lineHeight = 14.sp, platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                        ),
-                                        color = metricTextColor,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                    )
-                                }
-
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    MiniSunEventIcon(isSunset = showSunset, modifier = Modifier.size(15.dp))
-                                    Text(
-                                        text = "$sunEventLabel $sunEventTime",
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.SemiBold, lineHeight = 14.sp, platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                        ),
-                                        color = metricTextColor,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                    )
-                                }
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(0.dp)
-                                    .background(stripBottomBorder),
-                            )
-                        }
-                    }
-                }
+                Row(modifier = Modifier.fillMaxWidth().padding(top = heroHeight + 10.dp, start = 16.dp, end = 16.dp, bottom = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) { SquircleShortcutItem(label = if (s.isArabic) "الخريطة" else "Carte", accent = Color(0xFF06B6D4), tileSize = shortcutTileSize, badgeCount = 0, isDark = isDark, onHero = false, onClick = onOpenMap, modifier = Modifier.weight(1f)) { DuotoneMapIcon(primary = palette.primary, accent = palette.accent, modifier = Modifier.size(31.dp)) }; SquircleShortcutItem(label = if (s.isArabic) "السياحة" else "Tourisme", accent = Color(0xFFF97316), tileSize = shortcutTileSize, badgeCount = 0, isDark = isDark, onHero = false, onClick = onOpenRoutes, modifier = Modifier.weight(1f)) { DuotoneTourismIcon(primary = palette.primary, accent = palette.accent, modifier = Modifier.size(35.dp)) }; SquircleShortcutItem(label = if (s.isArabic) "الدليل" else "Annuaire", accent = Color(0xFF0EA5E9), tileSize = shortcutTileSize, badgeCount = 0, isDark = isDark, onHero = false, onClick = onOpenDirectory, modifier = Modifier.weight(1f)) { DuotoneDirectoryIcon(primary = palette.primary, accent = palette.secondary, modifier = Modifier.size(30.dp)) }; SquircleShortcutItem(label = if (s.isArabic) "الذاكرة" else "Mémoire", accent = Color(0xFFF59E0B), tileSize = shortcutTileSize, badgeCount = 0, isDark = isDark, onHero = false, onClick = { onOpenMunicipality(3) }, modifier = Modifier.weight(1f)) { DuotoneMemoryIcon(primary = Color(0xFFF59E0B), accent = Color(0xFFD97706), modifier = Modifier.size(31.dp)) } }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -1365,8 +1067,8 @@ private fun SquircleShortcutItem(
             )
         )
     } else {
-        val bgTop = if (isDark) accent.copy(alpha = 0.24f) else accent.copy(alpha = 0.13f)
-        val bgBottom = if (isDark) accent.copy(alpha = 0.12f) else accent.copy(alpha = 0.05f)
+        val bgTop = if (isDark) accent.copy(alpha = 0.24f) else accent.copy(alpha = 0.16f)
+        val bgBottom = if (isDark) accent.copy(alpha = 0.12f) else accent.copy(alpha = 0.08f)
         Brush.verticalGradient(listOf(bgTop, bgBottom))
     }
     val borderColor = if (onHero) {
@@ -1374,7 +1076,7 @@ private fun SquircleShortcutItem(
     } else if (badgeCount > 0) {
         accent.copy(alpha = 0.72f)
     } else {
-        accent.copy(alpha = 0.22f)
+        if (isDark) accent.copy(alpha = 0.34f) else accent.copy(alpha = 0.36f)
     }
     val labelShadow = if (onHero) {
         Shadow(color = Color(0xFF02131C).copy(alpha = 0.65f), offset = Offset(0f, 1.5f), blurRadius = 8f)
@@ -1403,9 +1105,9 @@ private fun SquircleShortcutItem(
                         } else Modifier
                     )
                     .clip(RoundedCornerShape(18.dp))
-                    .then(if (onHero) Modifier.background(Color(0xFF071B29).copy(alpha = 0.30f)) else Modifier)
+                    .then(if (onHero) Modifier.background(Color(0xFF071B29).copy(alpha = 0.30f)) else Modifier.background(if (isDark) Color(0xFF102433) else Color.White))
                     .background(bgBrush)
-                    .border(1.dp, borderColor, RoundedCornerShape(18.dp)),
+                    .border(1.1.dp, borderColor, RoundedCornerShape(18.dp)),
             ) {
                 iconContent()
             }
@@ -1433,7 +1135,7 @@ private fun SquircleShortcutItem(
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium.copy(
-                fontSize = if (onHero) 12.5.sp else 12.sp,
+                fontSize = 12.5.sp, platformStyle = PlatformTextStyle(includeFontPadding = false),
                 shadow = labelShadow,
             ),
             fontWeight = FontWeight.ExtraBold,
