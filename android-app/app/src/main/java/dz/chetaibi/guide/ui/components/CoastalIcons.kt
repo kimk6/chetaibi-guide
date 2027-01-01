@@ -262,11 +262,12 @@ fun DuotoneDirectoryIcon(primary: Color, accent: Color, modifier: Modifier = Mod
         val h = size.height
         // Sleek open guide/directory folio with bookmark ribbon
         drawRoundRect(
-            color = Color(0xFFE0F7FA),
+            color = Color.White,
             topLeft = Offset(w * 0.12f, h * 0.14f),
             size = Size(w * 0.76f, h * 0.72f),
             cornerRadius = CornerRadius(w * 0.12f, w * 0.12f),
         )
+        drawRoundRect(color = primary.copy(alpha = 0.35f), topLeft = Offset(w * 0.12f, h * 0.14f), size = Size(w * 0.76f, h * 0.72f), cornerRadius = CornerRadius(w * 0.12f, w * 0.12f), style = Stroke(width = w * 0.045f))
         drawRoundRect(
             color = primary,
             topLeft = Offset(w * 0.12f, h * 0.14f),
@@ -319,16 +320,16 @@ fun DuotoneMapIcon(primary: Color, accent: Color, modifier: Modifier = Modifier)
             lineTo(w * 0.63f, h * 0.88f)
             close()
         }
-        drawPath(leftPanel, color = Color(0xFFCCFBF1))
-        drawPath(midPanel, color = Color(0xFF99F6E4))
-        drawPath(rightPanel, color = Color(0xFFE0F2FE))
+        drawPath(leftPanel, color = Color.White)
+        drawPath(midPanel, color = Color(0xFFF0FDFA))
+        drawPath(rightPanel, color = Color.White)
         // Subtle fold seams
         drawLine(primary, Offset(w * 0.37f, h * 0.18f), Offset(w * 0.37f, h * 0.76f), strokeWidth = w * 0.045f, cap = StrokeCap.Round)
         drawLine(primary, Offset(w * 0.63f, h * 0.28f), Offset(w * 0.63f, h * 0.86f), strokeWidth = w * 0.045f, cap = StrokeCap.Round)
         // Outer soft contour
-        drawPath(leftPanel, color = primary, style = Stroke(width = w * 0.055f, join = StrokeJoin.Round))
-        drawPath(midPanel, color = primary, style = Stroke(width = w * 0.055f, join = StrokeJoin.Round))
-        drawPath(rightPanel, color = primary, style = Stroke(width = w * 0.055f, join = StrokeJoin.Round))
+        drawPath(leftPanel, color = primary, style = Stroke(width = w * 0.062f, join = StrokeJoin.Round))
+        drawPath(midPanel, color = primary, style = Stroke(width = w * 0.062f, join = StrokeJoin.Round))
+        drawPath(rightPanel, color = primary, style = Stroke(width = w * 0.062f, join = StrokeJoin.Round))
         // Accent location pin hovering cleanly on top center-end
         val px = w * 0.64f
         val py = h * 0.36f
