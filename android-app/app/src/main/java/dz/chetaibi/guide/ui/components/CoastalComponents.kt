@@ -322,6 +322,7 @@ fun PlaceMediaImage(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
+    alignment: Alignment = Alignment.Center,
 ) {
     val context = LocalContext.current
     val resolvedUrl = remember(imageUrl, serverApiBase) {
@@ -414,6 +415,7 @@ fun PlaceMediaImage(
                 bitmap = previousBitmap!!.asImageBitmap(),
                 contentDescription = contentDescription,
                 contentScale = contentScale,
+            alignment = alignment,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -422,6 +424,7 @@ fun PlaceMediaImage(
                 bitmap = currentBitmap!!.asImageBitmap(),
                 contentDescription = contentDescription,
                 contentScale = contentScale,
+            alignment = alignment,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer { alpha = imageAlpha },
