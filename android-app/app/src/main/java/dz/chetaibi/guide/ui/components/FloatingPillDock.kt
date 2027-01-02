@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dz.chetaibi.guide.ui.theme.LocalChetaibiPalette
+import dz.chetaibi.guide.ui.theme.CairoDisplay
 
 data class DockNavItem(
     val route: String,
@@ -149,11 +150,11 @@ fun FloatingPillDock(
                         )
                         Text(
                             text = item.label,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.5.sp,
-                                lineHeight = 12.sp,
+                            style = MaterialTheme.typography.labelSmall.copy( fontFamily = CairoDisplay,
+                                fontSize = 11.sp,
+                                lineHeight = 13.sp,
                             ),
-                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                             color = fgColor,
                             maxLines = 1,
                             softWrap = false,
