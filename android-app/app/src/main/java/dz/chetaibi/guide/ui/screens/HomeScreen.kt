@@ -604,6 +604,7 @@ fun HomeScreen(
             val sunEventTime = (if (showSunset) sunsetHHmm else sunriseHHmm).ifBlank { "—:—" }
 
             val totalUnreadAlerts = unseenActiveEvents.size + unseenAnnCount
+                    val openingDone = remember { homeOpeningAnimated }; val openingProgress = remember { Animatable(if (openingDone) 1f else 0f) }; LaunchedEffect(Unit) { if (!openingDone) { homeOpeningAnimated = true; openingProgress.animateTo(1f, tween(680, easing = FastOutSlowInEasing)) } }; val pTop = ((openingProgress.value - 0.00f) / 0.48f).coerceIn(0f, 1f); val pWeather = ((openingProgress.value - 0.14f) / 0.48f).coerceIn(0f, 1f); val pS0 = ((openingProgress.value - 0.24f) / 0.42f).coerceIn(0f, 1f); val pS1 = ((openingProgress.value - 0.30f) / 0.42f).coerceIn(0f, 1f); val pS2 = ((openingProgress.value - 0.36f) / 0.42f).coerceIn(0f, 1f); val pS3 = ((openingProgress.value - 0.42f) / 0.42f).coerceIn(0f, 1f); val pFeatured = ((openingProgress.value - 0.44f) / 0.52f).coerceIn(0f, 1f)
 
             Box(modifier = Modifier.fillMaxWidth()) {
                 Box(
@@ -661,7 +662,6 @@ fun HomeScreen(
                     )
 
                     val brandTitleShadow = Shadow(color = Color(0xFF02141F).copy(alpha = 0.45f), offset = Offset(0f, 1.5f), blurRadius = 8f)
-                    val openingDone = remember { homeOpeningAnimated }; val openingProgress = remember { Animatable(if (openingDone) 1f else 0f) }; LaunchedEffect(Unit) { if (!openingDone) { homeOpeningAnimated = true; openingProgress.animateTo(1f, tween(680, easing = FastOutSlowInEasing)) } }; val pTop = ((openingProgress.value - 0.00f) / 0.48f).coerceIn(0f, 1f); val pWeather = ((openingProgress.value - 0.14f) / 0.48f).coerceIn(0f, 1f); val pS0 = ((openingProgress.value - 0.24f) / 0.42f).coerceIn(0f, 1f); val pS1 = ((openingProgress.value - 0.30f) / 0.42f).coerceIn(0f, 1f); val pS2 = ((openingProgress.value - 0.36f) / 0.42f).coerceIn(0f, 1f); val pS3 = ((openingProgress.value - 0.42f) / 0.42f).coerceIn(0f, 1f); val pFeatured = ((openingProgress.value - 0.44f) / 0.52f).coerceIn(0f, 1f)
                     
 
                     Row(
