@@ -604,7 +604,7 @@ fun HomeScreen(
             val sunEventTime = (if (showSunset) sunsetHHmm else sunriseHHmm).ifBlank { "—:—" }
 
             val totalUnreadAlerts = unseenActiveEvents.size + unseenAnnCount
-                    val openingDone = remember { homeOpeningAnimated }; val openingProgress = remember { Animatable(if (openingDone) 1f else 0f) }; LaunchedEffect(Unit) { if (!openingDone) { homeOpeningAnimated = true; openingProgress.animateTo(1f, tween(560, easing = FastOutSlowInEasing)) } }; val pTop = 1f; val pWeather = ((openingProgress.value - 0.00f) / 0.55f).coerceIn(0f, 1f); val pS0 = ((openingProgress.value - 0.06f) / 0.52f).coerceIn(0f, 1f); val pS1 = ((openingProgress.value - 0.11f) / 0.52f).coerceIn(0f, 1f); val pS2 = ((openingProgress.value - 0.16f) / 0.52f).coerceIn(0f, 1f); val pS3 = ((openingProgress.value - 0.21f) / 0.52f).coerceIn(0f, 1f); val pFeatured = ((openingProgress.value - 0.24f) / 0.58f).coerceIn(0f, 1f)
+                    val openingDone = remember { homeOpeningAnimated }; val openingProgress = remember { Animatable(if (openingDone) 1f else 0f) }; LaunchedEffect(Unit) { if (!openingDone) { try { openingProgress.animateTo(1f, tween(540, easing = LinearEasing)) } finally { homeOpeningAnimated = true } } }; fun easeOut(x: Float): Float { val u = 1f - x.coerceIn(0f, 1f); return 1f - u * u * u }; val pTop = 1f; val pWeather = easeOut(openingProgress.value / 0.55f); val pFeatured = easeOut((openingProgress.value - 0.06f) / 0.78f)
 
             Box(modifier = Modifier.fillMaxWidth()) {
                 Box(
@@ -765,7 +765,7 @@ fun HomeScreen(
                     drawPath(wavePath(0.34f, 0.15f, wavePhase.toDouble()), if (isDark) Color(0xFF38BDF8).copy(alpha = 0.20f) else Color(0xFF38BDF8).copy(alpha = 0.24f)); drawPath(wavePath(0.54f, 0.13f, -wavePhase.toDouble() + 1.8), if (isDark) Color(0xFF1A3A4F).copy(alpha = 0.62f) else Color.White.copy(alpha = 0.68f)); drawPath(wavePath(0.74f, 0.11f, wavePhase.toDouble() + 3.4), canvasBg) }
                 }
 
-                Row(modifier = Modifier.fillMaxWidth().padding(top = heroHeight + 12.dp, start = 16.dp, end = 16.dp, bottom = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) { SquircleShortcutItem(label = if (s.isArabic) "الخريطة" else "Carte", accent = Color(0xFF06B6D4), tileSize = shortcutTileSize, badgeCount = 0, isDark = isDark, onHero = false, onClick = onOpenMap, modifier = Modifier.weight(1f).graphicsLayer { translationY = (1f - pS0) * 16.dp.toPx() }) { DuotoneMapIcon(primary = palette.primary, accent = palette.accent, modifier = Modifier.size(31.dp)) }; SquircleShortcutItem(label = if (s.isArabic) "السياحة" else "Tourisme", accent = Color(0xFFF97316), tileSize = shortcutTileSize, badgeCount = 0, isDark = isDark, onHero = false, onClick = onOpenRoutes, modifier = Modifier.weight(1f).graphicsLayer { translationY = (1f - pS1) * 16.dp.toPx() }) { DuotoneTourismIcon(primary = palette.primary, accent = palette.accent, modifier = Modifier.size(35.dp)) }; SquircleShortcutItem(label = if (s.isArabic) "الدليل" else "Annuaire", accent = Color(0xFF0EA5E9), tileSize = shortcutTileSize, badgeCount = 0, isDark = isDark, onHero = false, onClick = onOpenDirectory, modifier = Modifier.weight(1f).graphicsLayer { translationY = (1f - pS2) * 16.dp.toPx() }) { DuotoneDirectoryIcon(primary = palette.primary, accent = palette.secondary, modifier = Modifier.size(30.dp)) }; SquircleShortcutItem(label = if (s.isArabic) "الذاكرة" else "Mémoire", accent = Color(0xFFF59E0B), tileSize = shortcutTileSize, badgeCount = 0, isDark = isDark, onHero = false, onClick = { onOpenMunicipality(3) }, modifier = Modifier.weight(1f).graphicsLayer { translationY = (1f - pS3) * 16.dp.toPx() }) { DuotoneMemoryIcon(primary = Color(0xFFF59E0B), accent = Color(0xFFD97706), modifier = Modifier.size(33.dp)) } }
+                Row(modifier = Modifier.fillMaxWidth().padding(top = heroHeight + 12.dp, start = 16.dp, end = 16.dp, bottom = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) { SquircleShortcutItem(label = if (s.isArabic) "الخريطة" else "Carte", accent = Color(0xFF06B6D4), tileSize = shortcutTileSize, badgeCount = 0, isDark = isDark, onHero = false, onClick = onOpenMap, modifier = Modifier.weight(1f)) { DuotoneMapIcon(primary = palette.primary, accent = palette.accent, modifier = Modifier.size(31.dp)) }; SquircleShortcutItem(label = if (s.isArabic) "السياحة" else "Tourisme", accent = Color(0xFFF97316), tileSize = shortcutTileSize, badgeCount = 0, isDark = isDark, onHero = false, onClick = onOpenRoutes, modifier = Modifier.weight(1f)) { DuotoneTourismIcon(primary = palette.primary, accent = palette.accent, modifier = Modifier.size(35.dp)) }; SquircleShortcutItem(label = if (s.isArabic) "الدليل" else "Annuaire", accent = Color(0xFF0EA5E9), tileSize = shortcutTileSize, badgeCount = 0, isDark = isDark, onHero = false, onClick = onOpenDirectory, modifier = Modifier.weight(1f)) { DuotoneDirectoryIcon(primary = palette.primary, accent = palette.secondary, modifier = Modifier.size(30.dp)) }; SquircleShortcutItem(label = if (s.isArabic) "الذاكرة" else "Mémoire", accent = Color(0xFFF59E0B), tileSize = shortcutTileSize, badgeCount = 0, isDark = isDark, onHero = false, onClick = { onOpenMunicipality(3) }, modifier = Modifier.weight(1f)) { DuotoneMemoryIcon(primary = Color(0xFFF59E0B), accent = Color(0xFFD97706), modifier = Modifier.size(33.dp)) } }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -811,7 +811,7 @@ fun HomeScreen(
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxWidth().height(featuredCardHeight).graphicsLayer { translationX = (1f - pFeatured) * (if (s.isArabic) 34.dp.toPx() else -34.dp.toPx()) },
+                        modifier = Modifier.fillMaxWidth().height(featuredCardHeight),
                     ) {
                         itemsIndexed(featured, key = { _, p -> p.id }) { _, place ->
                             val cleanName = (if (s.isArabic) place.nameAr else place.nameFr)
@@ -824,6 +824,7 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .width(featuredCardWidth)
                                     .fillMaxSize()
+                                    .graphicsLayer { translationX = (1f - pFeatured) * (if (s.isArabic) 28.dp.toPx() else -28.dp.toPx()) }
                                     .springClickable(scaleDown = 0.97f, pressAlpha = 0.96f) { onOpenPlace(place.id) }
                                     .shadow(
                                         elevation = if (isDark) 0.dp else 6.dp,
