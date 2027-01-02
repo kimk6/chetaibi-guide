@@ -869,8 +869,8 @@ fun HomeScreen(
                             }
                         }
                     }
-                }
-            } else { Row(modifier = Modifier.fillMaxWidth().height(featuredCardHeight).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { repeat(2) { Box(modifier = Modifier.width(featuredCardWidth).fillMaxSize().clip(RoundedCornerShape(20.dp)).background(if (isDark) Color(0xFF102433) else Color(0xFFDDE7F0))) } } }
+                } else { Row(modifier = Modifier.fillMaxWidth().height(featuredCardHeight).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { repeat(2) { Box(modifier = Modifier.width(featuredCardWidth).fillMaxSize().clip(RoundedCornerShape(20.dp)).background(if (isDark) Color(0xFF102433) else Color(0xFFDDE7F0))) } } }
+            }
 
             Spacer(
                 modifier = Modifier
