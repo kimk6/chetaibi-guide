@@ -814,37 +814,27 @@ fun HomeScreen(
                     )
                 }
                 if (featured.isNotEmpty()) {
-                    val featuredListState = rememberLazyListState()
-                    val featuredDensity = LocalDensity.current
-                    LaunchedEffect(featured.size) {
-                        if (!homeFeaturedNudged && featured.size > 1) {
+                    val featuredDone = remember { homeFeaturedNudged }
+                    val featuredGlide = remember { Animatable(if (featuredDone) 1f else 0f) }
+                    LaunchedEffect(Unit) {
+                        if (!featuredDone) {
                             try {
-                                delay(380)
-                                val peekPx = with(featuredDensity) { 26.dp.toPx() }
-                                featuredListState.animateScrollBy(
-                                    value = peekPx,
-                                    animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
-                                )
-                                delay(70)
-                                featuredListState.animateScrollBy(
-                                    value = -peekPx,
-                                    animationSpec = spring(
-                                        dampingRatio = 0.72f,
-                                        stiffness = Spring.StiffnessMediumLow,
-                                    ),
-                                )
+                                featuredGlide.animateTo(1f, tween(durationMillis = 640, easing = LinearEasing))
                             } finally {
                                 homeFeaturedNudged = true
                             }
                         }
                     }
                     LazyRow(
-                        state = featuredListState,
                         contentPadding = PaddingValues(horizontal = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxWidth().height(featuredCardHeight),
                     ) {
-                        itemsIndexed(featured, key = { _, p -> p.id }) { _, place ->
+                        itemsIndexed(featured, key = { _, p -> p.id }) { idx, place ->
+                            val cardDelay = (idx.coerceAtMost(3)) * 0.11f
+                            val cardT = ((featuredGlide.value - cardDelay) / (1f - cardDelay)).coerceIn(0f, 1f)
+                            val u = 1f - cardT
+                            val cardEase = 1f - u * u * u * u
                             val cleanName = (if (s.isArabic) place.nameAr else place.nameFr)
                                 .replace("(رحلة مجاورة)", "")
                                 .replace("(Excursion)", "", ignoreCase = true)
@@ -855,6 +845,9 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .width(featuredCardWidth)
                                     .fillMaxSize()
+                                    .graphicsLayer {
+                                        translationX = (1f - cardEase) * (if (s.isArabic) 42.dp.toPx() else -42.dp.toPx())
+                                    }
                                     .springClickable(scaleDown = 0.97f, pressAlpha = 0.96f) { onOpenPlace(place.id) }
                                     .shadow(
                                         elevation = if (isDark) 0.dp else 6.dp,
