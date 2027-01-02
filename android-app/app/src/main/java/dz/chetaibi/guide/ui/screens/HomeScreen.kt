@@ -55,6 +55,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -140,6 +145,7 @@ import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
 private var homeOpeningAnimated = false
+private var homeFeaturedNudged = false
 
 private data class HeroNoticeItem(
     val key: String,
@@ -604,7 +610,7 @@ fun HomeScreen(
             val sunEventTime = (if (showSunset) sunsetHHmm else sunriseHHmm).ifBlank { "—:—" }
 
             val totalUnreadAlerts = unseenActiveEvents.size + unseenAnnCount
-                    val openingDone = remember { homeOpeningAnimated }; val openingProgress = remember { Animatable(if (openingDone) 1f else 0f) }; LaunchedEffect(Unit) { if (!openingDone) { try { openingProgress.animateTo(1f, tween(540, easing = LinearEasing)) } finally { homeOpeningAnimated = true } } }; fun easeOut(x: Float): Float { val u = 1f - x.coerceIn(0f, 1f); return 1f - u * u * u }; val pTop = 1f; val pWeather = easeOut(openingProgress.value / 0.55f); val pFeatured = easeOut((openingProgress.value - 0.06f) / 0.78f)
+                    val openingDone = remember { homeOpeningAnimated }; val openingProgress = remember { Animatable(if (openingDone) 1f else 0f) }; LaunchedEffect(Unit) { if (!openingDone) { try { openingProgress.animateTo(1f, tween(540, easing = LinearEasing)) } finally { homeOpeningAnimated = true } } }; fun easeOut(x: Float): Float { val u = 1f - x.coerceIn(0f, 1f); return 1f - u * u * u }; val pTop = 1f; val pWeather = easeOut(openingProgress.value / 0.55f)
 
             Box(modifier = Modifier.fillMaxWidth()) {
                 Box(
@@ -808,7 +814,32 @@ fun HomeScreen(
                     )
                 }
                 if (featured.isNotEmpty()) {
+                    val featuredListState = rememberLazyListState()
+                    val featuredDensity = LocalDensity.current
+                    LaunchedEffect(featured.size) {
+                        if (!homeFeaturedNudged && featured.size > 1) {
+                            try {
+                                delay(380)
+                                val peekPx = with(featuredDensity) { 26.dp.toPx() }
+                                featuredListState.animateScrollBy(
+                                    value = peekPx,
+                                    animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                                )
+                                delay(70)
+                                featuredListState.animateScrollBy(
+                                    value = -peekPx,
+                                    animationSpec = spring(
+                                        dampingRatio = 0.72f,
+                                        stiffness = Spring.StiffnessMediumLow,
+                                    ),
+                                )
+                            } finally {
+                                homeFeaturedNudged = true
+                            }
+                        }
+                    }
                     LazyRow(
+                        state = featuredListState,
                         contentPadding = PaddingValues(horizontal = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxWidth().height(featuredCardHeight),
@@ -824,7 +855,6 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .width(featuredCardWidth)
                                     .fillMaxSize()
-                                    .graphicsLayer { translationX = (1f - pFeatured) * (if (s.isArabic) 28.dp.toPx() else -28.dp.toPx()) }
                                     .springClickable(scaleDown = 0.97f, pressAlpha = 0.96f) { onOpenPlace(place.id) }
                                     .shadow(
                                         elevation = if (isDark) 0.dp else 6.dp,
